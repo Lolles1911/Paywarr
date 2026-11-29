@@ -99,6 +99,12 @@ Then, in Paymenter: **Admin → Servers → New** with the extension **Wizarr**,
 and a product on that server. Every step, from an empty Paymenter to the first
 customer, is in **[Setting up Paywarr](docs/setup.md)**.
 
+## Docker (Unraid)
+
+Everything in one container (Paymenter, Paywarr, Paywarr Stats, Paywarr
+Seasons and the WaffleHub theme), with SQLite or MariaDB, an Unraid template
+and a weekly check of new Paymenter versions: **[docker/README.md](docker/README.md)**.
+
 ## Updating
 
 What changed in each version is on the

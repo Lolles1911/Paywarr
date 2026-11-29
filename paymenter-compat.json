@@ -1,0 +1,5 @@
+{
+  "tested": ["1.5.9"],
+  "broken": [],
+  "note": "Paymenter versions Paywarr was started and clicked through with (docker/smoke-test.sh). Kept up to date by .github/workflows/paymenter-check.yml; Paywarr → Updates reads it."
+}

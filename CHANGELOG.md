@@ -3,6 +3,20 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.42.0 (2026-11-29)
+
+- **Paywarr complete in Docker (Unraid)**: Paymenter with Paywarr, Paywarr
+  Stats, Paywarr Seasons and the WaffleHub theme in one container: the web
+  server, the queue and the scheduler inside, SQLite or MariaDB, an Unraid
+  template, and `paywarr-admin` for the first admin. See
+  [docker/README.md](docker/README.md), also for moving the Paymenter you have.
+- **Paymenter updates, checked**: every Monday GitHub builds Paywarr on the
+  newest Paymenter, starts it and clicks through Paymenter's and Paywarr's
+  pages. **Paywarr → Updates** now also shows Paymenter: installed, newest,
+  and "safe to update" once the check passed (or that it doesn't work yet).
+  In Docker, Updates says how to update the image instead of `git pull`.
+- Includes 1.41.1.
+
 ## 1.41.1 (2026-11-29)
 
 - **Sign in with Plex finishes now**: after approving in the Plex window, the

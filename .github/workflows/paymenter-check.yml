@@ -1,0 +1,121 @@
+name: Paymenter check
+
+# Every Monday: is there a Paymenter newer than the ones Paywarr was tested
+# with? Then build Paywarr complete on it (without the private Seasons), start
+# it and click through Paymenter's and Paywarr's pages (docker/smoke-test.sh).
+# Passed: the version is added to paymenter-compat.json, which Paywarr →
+# Updates reads. Failed: an issue says so. A change to docker/ is tested on
+# the Paymenter in the Dockerfile.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      paymenter:
+        description: 'Paymenter version to test, e.g. v1.6.0 (empty: the newest)'
+        required: false
+  push:
+    branches: [main]
+    paths: ['docker/**', '.github/workflows/paymenter-check.yml']
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: paymenter-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      IN_PAYMENTER: ${{ inputs.paymenter }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which Paymenter
+        id: which
+        run: |
+          set -euo pipefail
+          pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+          if [ "${{ github.event_name }}" = push ]; then
+            version="$pinned"
+          else
+            version="${IN_PAYMENTER:-$(git ls-remote --tags --sort=-v:refname https://github.com/Paymenter/Paymenter 'v*' | grep -v '\^{}' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)}"
+          fi
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $version" >&2; exit 1; }
+          known="$(jq -r --arg v "${version#v}" '(.tested + .broken) | index($v) != null' paymenter-compat.json)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = schedule ] && [ "$known" = true ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Paymenter $version is already checked." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stats and the theme
+        if: steps.which.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          stats="$(git ls-remote --tags --sort=-v:refname https://github.com/Lolles1911/Paywarr-stats 'v*' | grep -v '\^{}' | head -1 | sed 's#.*refs/tags/##')"
+          git clone -q --depth 1 --branch "$stats" https://github.com/Lolles1911/Paywarr-stats build/stats
+          git clone -q --depth 1 https://github.com/Lolles1911/paymenter-theme-wafflehub build/theme
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.which.outputs.skip == 'false'
+
+      - name: Build on Paymenter ${{ steps.which.outputs.version }}
+        if: steps.which.outputs.skip == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          push: false
+          tags: paywarr-complete:check
+          build-args: |
+            PAYMENTER_VERSION=${{ steps.which.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/setup-node@v4
+        if: steps.which.outputs.skip == 'false'
+        with:
+          node-version: '22'
+
+      - name: Start it and click through
+        id: smoke
+        if: steps.which.outputs.skip == 'false'
+        run: |
+          set -o pipefail
+          npm install --no-save --no-package-lock playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          bash docker/smoke-test.sh paywarr-complete:check 2>&1 | tee smoke.log
+
+      - name: 'Passed: remember the version'
+        if: steps.which.outputs.skip == 'false' && success() && github.event_name != 'push'
+        run: |
+          set -euo pipefail
+          v="${{ steps.which.outputs.version }}"; v="${v#v}"
+          jq --arg v "$v" '.tested = ((.tested + [$v]) | unique) | .broken = (.broken - [$v])' paymenter-compat.json > compat.tmp && mv compat.tmp paymenter-compat.json
+          if ! git diff --quiet paymenter-compat.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add paymenter-compat.json
+            git commit -m "Paymenter $v works with Paywarr (Paymenter check)"
+            git push
+          fi
+          echo "Paymenter $v passed." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 'Failed: say so in an issue'
+        if: failure() && steps.which.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          v="${{ steps.which.outputs.version }}"
+          title="Paymenter $v: Paywarr's check failed"
+          if [ -z "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
+            { echo "The weekly check built Paywarr complete on Paymenter $v and it failed."; echo; echo '```'; tail -n 60 smoke.log 2>/dev/null || echo "(no log; see the run)"; echo '```'; echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo; echo "Stay on the Paymenter in docker/Dockerfile until this is fixed."; } > body.md
+            gh issue create --title "$title" --body-file body.md
+          fi
