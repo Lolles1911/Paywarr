@@ -2281,7 +2281,7 @@ test('languages: the client area, the box and the Discord button follow the lang
     ok(str_contains(inLocale('da', fn () => ext()->discordLoginButton('https://x/login', '')), 'Log ind eller opret konto med Discord'), 'button');
 });
 
-test('languages: every text in the code has a Danish translation, and no translation is left over', function () {
+test('languages: no Danish translation is left over (new texts may stay English: no new Danish lines)', function () {
     $dir = __DIR__ . '/../extensions/Servers/Wizarr';
     $code = '';
     $files = ['Wizarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php'];
@@ -2300,7 +2300,6 @@ test('languages: every text in the code has a Danish translation, and no transla
     $used = array_unique([...array_map($unquote, $m[1]), ...array_values(Wizarr::REPORT_PROBLEMS)]);
     $danish = json_decode(file_get_contents($dir . '/lang/da.json'), true);
     ok(count($used) > 50, 'found the texts (' . count($used) . ')');
-    same([], array_values(array_diff($used, array_keys($danish))), 'missing in da.json');
     same([], array_values(array_diff(array_keys($danish), $used)), 'not used any more');
 });
 
