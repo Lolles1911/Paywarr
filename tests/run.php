@@ -173,7 +173,7 @@ function discordSettings(array $overrides = []): array
         'discord_client_id' => 'client',
         'discord_client_secret' => 'secret',
         'discord_bot_token' => 'bot-token',
-        'discord_invite_url' => 'https://discord.gg/waffle',
+        'discord_invite_url' => 'https://discord.gg/example',
     ];
 }
 
@@ -3511,12 +3511,12 @@ test('admin: a forgiven trial no longer counts at checkout', function () {
 
 test('admin: the summary shows users, trial and Discord from what is stored, without calls', function () {
     $service = adminCustomer();
-    $service->user->properties()->updateOrCreate(['key' => 'discord_username'], ['name' => 'Discord', 'value' => 'waffle.fan']);
+    $service->user->properties()->updateOrCreate(['key' => 'discord_username'], ['name' => 'Discord', 'value' => 'movie.fan']);
     $service->user->properties()->updateOrCreate(['key' => 'discord_id'], ['name' => 'Discord ID', 'value' => '4242']);
     stub('/_test/clear-requests');
     $summary = ext()->adminSummary($service);
     same([['mette']], array_column($summary['grants'], 'users'), 'the user');
-    same(['waffle.fan', '4242', null, false], [$summary['discord'], $summary['discord_id'], $summary['trial'], $summary['new_link']], 'Discord; not a trial');
+    same(['movie.fan', '4242', null, false], [$summary['discord'], $summary['discord_id'], $summary['trial'], $summary['new_link']], 'Discord; not a trial');
     same([], state()['requests'], 'no calls to Wizarr');
 });
 
@@ -3525,14 +3525,14 @@ test('admin: the inventory shows each Wizarr with its servers, libraries, users 
     $waiting = wizarrService(2);                    // customer2, an unused invitation
     ext()->createServer($waiting, settings(), []);
     stub('/_test/add-user', ['username' => 'stranger', 'server_id' => 1]);
-    $server = (object) ['id' => 7, 'name' => 'WaffleHub Jellyfin', 'settings' => ['host' => $GLOBALS['STUB'] . '/', 'api_key' => 'stub-key', 'public_url' => 'https://join.example.com/']];
-    $twin = (object) ['id' => 8, 'name' => 'WaffleHub Plex', 'settings' => $server->settings];
+    $server = (object) ['id' => 7, 'name' => 'Home Jellyfin', 'settings' => ['host' => $GLOBALS['STUB'] . '/', 'api_key' => 'stub-key', 'public_url' => 'https://join.example.com/']];
+    $twin = (object) ['id' => 8, 'name' => 'Home Plex', 'settings' => $server->settings];
     foreach ([$service, $waiting] as $s) {
         $s->product->server->id = 7;
         $s->product->server->settings = $server->settings;
     }
     [$backend] = ext()->adminInventory([$server, $twin], [$service, $waiting]);
-    same([true, [7 => 'WaffleHub Jellyfin', 8 => 'WaffleHub Plex']], [$backend['ok'], $backend['paymenter']], 'one Wizarr behind two Paymenter servers');
+    same([true, [7 => 'Home Jellyfin', 8 => 'Home Plex']], [$backend['ok'], $backend['paymenter']], 'one Wizarr behind two Paymenter servers');
     same(['Jellyfin' => [2, 2], 'Plex' => [0, 1]], array_intersect_key(array_combine(array_column($backend['servers'], 'name'), array_map(fn ($x) => [$x['users'], $x['libraries']], $backend['servers'])), ['Jellyfin' => 1, 'Plex' => 1]), 'users and libraries per media server');
     same([['mette', 1], ['stranger', null]], array_map(fn ($u) => [$u['username'], $u['owner']['service'] ?? null], $backend['users']), 'a user with and one without a subscription');
     same([[1, 'used'], [2, 'pending']], array_map(fn ($i) => [$i['owner']['service'] ?? null, $i['status']], $backend['invitations']), 'invitations with their subscription');
@@ -3628,7 +3628,7 @@ test('admin: a password link for Jellyfin users, never for Plex; the log keeps w
 
 test('admin: the health check finds what is wrong in the setup', function () {
     $service = adminCustomer();
-    $server = (object) ['id' => 7, 'name' => 'WaffleHub Jellyfin', 'settings' => ['host' => $GLOBALS['STUB'] . '/', 'api_key' => 'stub-key', 'discord_guild_id' => '1', 'discord_bot_token' => 'x']];
+    $server = (object) ['id' => 7, 'name' => 'Home Jellyfin', 'settings' => ['host' => $GLOBALS['STUB'] . '/', 'api_key' => 'stub-key', 'discord_guild_id' => '1', 'discord_bot_token' => 'x']];
     $service->product->server->id = 7;
     $service->product->server->settings = $server->settings;
     $inventory = ext()->adminInventory([$server], [$service]);
@@ -3640,8 +3640,8 @@ test('admin: the health check finds what is wrong in the setup', function () {
     ];
     $rows = ext()->adminHealth($inventory, [$server], $products, [$service]);
     $whats = array_column($rows, 'what');
-    foreach (['Product "No server" has no media server', 'Media server "Unverified" is not verified', 'Server "WaffleHub Jellyfin" has no public address',
-        'Discord is half set up on "WaffleHub Jellyfin"', 'Product "Gone libraries" has libraries that are gone', 'Trial product "Trial" has no "Per user limit"'] as $needle) {
+    foreach (['Product "No server" has no media server', 'Media server "Unverified" is not verified', 'Server "Home Jellyfin" has no public address',
+        'Discord is half set up on "Home Jellyfin"', 'Product "Gone libraries" has libraries that are gone', 'Trial product "Trial" has no "Per user limit"'] as $needle) {
         ok(in_array($needle, $whats, true), 'finds: ' . $needle);
     }
     ok(!array_filter($whats, fn ($w) => str_contains($w, 'Gift card')), 'a gift card needs no media server');
@@ -3725,9 +3725,9 @@ test('mail center: every automatic mail in a list; your own words with {placehol
     $W::setMailChoice('welcome', ['subject' => 'Velkommen!']);
     same('Velkommen!', $W::mailSubject('welcome', 'Welcome'), 'an HTML mail: your subject');
     same(1, count(array_filter(array_keys($W::mailCatalog()), fn ($id) => $id === 'welcome')), 'welcome is in the list');
-    $W::storePut('mail_design', ['colour' => '#ff0055', 'logo' => 'name', 'footer' => 'WaffleHub ApS, Somewhere 1']);
+    $W::storePut('mail_design', ['colour' => '#ff0055', 'logo' => 'name', 'footer' => 'Example Media ApS, Somewhere 1']);
     $html = ext()->mailLayout('Hi', '<p>x</p>', ['Go', 'https://x']);
-    ok(str_contains($html, '#ff0055') && str_contains($html, 'WaffleHub ApS, Somewhere 1'), 'the design: colour and the line at the bottom');
+    ok(str_contains($html, '#ff0055') && str_contains($html, 'Example Media ApS, Somewhere 1'), 'the design: colour and the line at the bottom');
     \App\Models\Property::$rows = $keep;
 });
 
@@ -3974,11 +3974,11 @@ test('welcome mail: link, steps, apps for the media server, Discord and your own
     \Illuminate\Support\Facades\Mail::$sent = [];
     $service = wizarrService(60);
     $service->product->name = 'Jellyfin Plus';
-    $welcome = ext(['welcome_mail' => '1', 'welcome_text' => "Velkommen til familien!\nHusk at hygge.", 'discord_invite_url' => 'https://discord.gg/waffle']);
+    $welcome = ext(['welcome_mail' => '1', 'welcome_text' => "Velkommen til familien!\nHusk at hygge.", 'discord_invite_url' => 'https://discord.gg/example']);
     $data = $welcome->createServer($service, settings(), []);
     [$mail] = mailsTo('customer60@example.com');
     same('Welcome to Jellyfin Plus', $mail['subject'], 'subject');
-    foreach ([$data['invite_url'], 'Create your user on Jellyfin', 'Velkommen til familien!<br />', 'jellyfin.org/downloads/clients', 'https://discord.gg/waffle', 'Getting started', 'jellyfin.example.com'] as $needle) {
+    foreach ([$data['invite_url'], 'Create your user on Jellyfin', 'Velkommen til familien!<br />', 'jellyfin.org/downloads/clients', 'https://discord.gg/example', 'Getting started', 'jellyfin.example.com'] as $needle) {
         ok(str_contains($mail['html'], $needle), 'has ' . $needle);
     }
     \App\Helpers\NotificationHelper::$sent = [];
@@ -4300,14 +4300,14 @@ test('messages: to everyone active, a status, or one customer; by mail and the b
 test('status: a media server down twice in a row gets a notice by itself, ended when it is back; your own notices too', function () {
     \App\Models\Property::$rows = [];
     $now = time();
-    $down = [['server_name' => 'Wafflehub Jellyfin', 'server_type' => 'jellyfin', 'status' => 'down', 'historical' => false]];
-    $up = [['server_name' => 'Wafflehub Jellyfin', 'server_type' => 'jellyfin', 'status' => 'up', 'historical' => false]];
+    $down = [['server_name' => 'Home Jellyfin', 'server_type' => 'jellyfin', 'status' => 'down', 'historical' => false]];
+    $up = [['server_name' => 'Home Jellyfin', 'server_type' => 'jellyfin', 'status' => 'up', 'historical' => false]];
     ext()->monitorStatus($now, $down, []);
     same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now), 'once down: could be a blip');
     $state = ext()->monitorStatus($now + 60, $down, [7 => ['Silo', true]]);
     $active = \Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now + 60);
-    same(['Wafflehub Jellyfin is down', 'outage', ['jellyfin']], [$active[0]['title'] ?? null, $active[0]['kind'] ?? null, $active[0]['types'] ?? null], 'twice: a notice for Jellyfin users');
-    same([false, true], [$state['tracearr:Wafflehub Jellyfin']['up'], $state['silo:7']['up']], 'the state per server');
+    same(['Home Jellyfin is down', 'outage', ['jellyfin']], [$active[0]['title'] ?? null, $active[0]['kind'] ?? null, $active[0]['types'] ?? null], 'twice: a notice for Jellyfin users');
+    same([false, true], [$state['tracearr:Home Jellyfin']['up'], $state['silo:7']['up']], 'the state per server');
     ext()->monitorStatus($now + 120, $up, []);
     same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now + 121), 'back up: ended');
     $notice = ext()->addNotice('Maintenance Sunday', 'From 2 to 4 at night.', 'maintenance', [], $now + 3600, $now + 7200);
@@ -4861,7 +4861,7 @@ test('Plex: not set up says so; set up, it tests the server and never shows the 
 
     $W::updateGlobalSettings(['plex_url' => $STUB, 'plex_token' => 'plex-token']);
     ok(ext()->plexConfigured(), 'set up');
-    same(['name' => 'Waffle Plex', 'version' => '1.41.0', 'machine' => 'machine-1', 'owner' => 'waffle-owner'], ext()->plexTest(), 'tested');
+    same(['name' => 'Home Plex', 'version' => '1.41.0', 'machine' => 'machine-1', 'owner' => 'plex-owner'], ext()->plexTest(), 'tested');
     same('machine-1', $W::storeGet('plex_machine'), 'machine remembered');
     ok(str_starts_with((string) $W::storeGet('settings')['plex_token'], 'enc:'), 'token stored encrypted');
 

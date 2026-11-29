@@ -19,8 +19,10 @@ install -m 700 /opt/paywarr/tools/backup-paymenter.sh /usr/local/sbin/backup-pay
 Run it once by hand to see that it works: `/usr/local/sbin/backup-paymenter`.
 It supports MariaDB/MySQL and SQLite.
 
-On Docker, back up the compose folder (it holds `.env`, `extensions` and
-`themes`) and dump the database from its container, from the compose folder:
+With Paywarr's own image ([docker/README.md](../docker/README.md#backups)), back up its `var`
+folder (and your MariaDB, if you use one). With Paymenter's own compose setup,
+back up the compose folder (it holds `.env`, `extensions` and `themes`) and
+dump the database from its container, from the compose folder:
 
 ```bash
 docker compose exec -T database sh -c 'mariadb-dump --single-transaction -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' > paymenter.sql

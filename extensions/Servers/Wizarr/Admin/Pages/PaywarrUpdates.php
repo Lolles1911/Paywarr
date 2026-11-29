@@ -51,7 +51,7 @@ class PaywarrUpdates extends Page
     public function getSubheading(): ?string
     {
         return Wizarr::inDocker()
-            ? 'Checked on GitHub every 6 hours. In Docker, updating is building the image again (below).'
+            ? 'Checked on GitHub every 6 hours. In Docker, a new release comes as a new image (below).'
             : 'Checked on GitHub every 6 hours. Updating is done on the server, with the commands below.';
     }
 
@@ -87,8 +87,8 @@ class PaywarrUpdates extends Page
         $sections[] = $this->paymenterSection();
         if ($commands && Wizarr::inDocker()) {
             $sections[] = Section::make('Update the Docker image')->schema([Text::make(new HtmlString(
-                'On GitHub: <strong>paywarr-seasons → Actions → Docker (Paywarr complete) → Run workflow</strong> (it takes the newest releases). '
-                . 'Then in Unraid: <strong>Docker → Check for Updates → apply update</strong>.'))]);
+                'A release gets a new image by itself, within a day. Back up, then apply it: in Unraid <strong>Docker → Check for Updates → apply update</strong>; '
+                . 'with docker compose <code>docker compose pull &amp;&amp; docker compose up -d</code>.'))]);
         } elseif ($commands) {
             $commands[] = 'cd /opt/paymenter && sudo -u www-data XDG_CONFIG_HOME=/tmp php artisan optimize:clear';
             $commands[] = 'sudo systemctl restart php8.3-fpm paymenter';
@@ -113,8 +113,8 @@ class PaywarrUpdates extends Page
             default => ['warning', 'Not checked with Paywarr yet. The weekly check (Mondays) tries it; wait for "safe to update" here.'],
         };
         $how = !$newer || in_array($p['state'], ['broken', 'unknown'], true) ? '' : (Wizarr::inDocker()
-            ? 'Docker: on GitHub <strong>paywarr-seasons → Actions → Docker (Paywarr complete) → Run workflow</strong>, with <strong>Paymenter version</strong> v' . e((string) $p['latest'])
-                . '. Then in Unraid: <strong>Check for Updates → apply update</strong>. Back up first; to go back, run it again with v' . e($p['installed']) . '.'
+            ? 'Docker: the image moves to ' . e((string) $p['latest']) . ' by itself within a day of the check passing. Back up, then apply the update '
+                . '(Unraid: <strong>Check for Updates</strong>; docker compose: <code>docker compose pull &amp;&amp; docker compose up -d</code>).'
             : 'Follow Paymenter\'s own update guide (paymenter.org → Docs → Updating), then run <code>bash install.sh</code> for Paywarr again.');
 
         return Section::make('Paymenter')->columns(['default' => 1, 'lg' => 3])->schema([

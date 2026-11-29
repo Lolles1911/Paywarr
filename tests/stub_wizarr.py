@@ -88,7 +88,7 @@ def fresh_state() -> dict:
             # role id -> position; the bot's own role sits at 50
             "roles": {"100000000000000111": {"name": "@everyone", "position": 0}, "500": {"name": "Paid user", "position": 10},
                       "600": {"name": "Trial", "position": 9}, "700": {"name": "Admin", "position": 90},
-                      "800": {"name": "WaffleBot", "position": 50, "managed": True}},
+                      "800": {"name": "PaywarrBot", "position": 50, "managed": True}},
             "member_roles": {}, "manage_roles": True,
         },
         "next_invitation_id": 1,
@@ -509,7 +509,7 @@ class Handler(BaseHTTPRequestHandler):
             if token != p["token"]:
                 self.send_json(401, {"error": "unauthorized"})
             else:
-                self.send_json(200, {"MediaContainer": {"machineIdentifier": p["machine"], "friendlyName": "Waffle Plex", "version": "1.41.0"}})
+                self.send_json(200, {"MediaContainer": {"machineIdentifier": p["machine"], "friendlyName": "Home Plex", "version": "1.41.0"}})
             return True
         if path == "/plextv/api/v2/pins" and method == "POST":
             self.send_json(201, {"id": 4242, "code": "pin-code"})
@@ -523,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(401, {"error": "unauthorized"})
             return True
         if path == "/plextv/api/v2/user":
-            self.send_json(200, {"username": "waffle-owner"})
+            self.send_json(200, {"username": "plex-owner"})
         elif path == "/plexclients/api/v2/shared_servers/owned/accepted":
             self.send_json(200, p["shares"])
         elif path.startswith("/plexclients/api/v2/shared_servers/") and method == "DELETE":
@@ -544,7 +544,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != f"Bot {d['token']}":
             return self.send_json(401, {"message": "401: Unauthorized", "code": 0})
         if method == "GET" and path == "/users/@me":
-            return self.send_json(200, {"id": d["bot_id"], "username": "WaffleBot", "bot": True})
+            return self.send_json(200, {"id": d["bot_id"], "username": "PaywarrBot", "bot": True})
         parts = path.strip("/").split("/")
         # Direct messages: a DM channel with the user, then a message in it.
         if method == "POST" and path == "/users/@me/channels":

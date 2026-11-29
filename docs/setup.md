@@ -2,7 +2,11 @@
 
 From an empty Paymenter to the first customer, and what to do when something doesn't work.
 
-## Installation
+**With Docker or Unraid** ([docker/README.md](../docker/README.md)), Paymenter
+and Paywarr are already installed: put a reverse proxy in front
+([step 5](#5-reverse-proxy)), then go to **[Set up in Paymenter](#set-up-in-paymenter)**.
+
+## Installation without Docker
 
 The order matters: Paymenter must be up and have run once before the extension
 is added. Paymenter only copies its built-in extensions (Stripe, PayPal …) into
@@ -80,6 +84,8 @@ two things; see [For theme authors](development.md#for-theme-authors).
 Customers must be able to reach Paymenter over HTTPS. Add the proxy's IP under
 **Admin → Settings → Security** (trusted proxies); otherwise Paymenter builds
 wrong links. `APP_URL` must be the public `https://` address.
+
+## Set up in Paymenter
 
 ### 6. Connect Paymenter to Wizarr
 

@@ -1,10 +1,10 @@
 name: Paymenter check
 
 # Every Monday: is there a Paymenter newer than the ones Paywarr was tested
-# with? Then build Paywarr complete on it (without the private Seasons), start
-# it and click through Paymenter's and Paywarr's pages (docker/smoke-test.sh).
-# Passed: the version is added to paymenter-compat.json, which Paywarr →
-# Updates reads. Failed: an issue says so. A change to docker/ is tested on
+# with? Then build the Paywarr image on it, start it and click through
+# Paymenter's and Paywarr's pages (docker/smoke-test.sh). Passed: the version
+# is added to paymenter-compat.json, which Paywarr → Updates reads, and the
+# image moves to it (docker.yml). Failed: an issue says so. A change to docker/ is tested on
 # the Paymenter in the Dockerfile.
 on:
   schedule:
@@ -55,13 +55,12 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Stats and the theme
+      - name: Paywarr Stats
         if: steps.which.outputs.skip == 'false'
         run: |
           set -euo pipefail
           stats="$(git ls-remote --tags --sort=-v:refname https://github.com/Lolles1911/Paywarr-stats 'v*' | grep -v '\^{}' | head -1 | sed 's#.*refs/tags/##')"
           git clone -q --depth 1 --branch "$stats" https://github.com/Lolles1911/Paywarr-stats build/stats
-          git clone -q --depth 1 https://github.com/Lolles1911/paymenter-theme-wafflehub build/theme
 
       - uses: docker/setup-buildx-action@v3
         if: steps.which.outputs.skip == 'false'
@@ -74,7 +73,7 @@ jobs:
           file: docker/Dockerfile
           load: true
           push: false
-          tags: paywarr-complete:check
+          tags: paywarr:check
           build-args: |
             PAYMENTER_VERSION=${{ steps.which.outputs.version }}
           cache-from: type=gha
@@ -92,7 +91,7 @@ jobs:
           set -o pipefail
           npm install --no-save --no-package-lock playwright@1.49.1 >/dev/null
           npx playwright install --with-deps chromium >/dev/null
-          bash docker/smoke-test.sh paywarr-complete:check 2>&1 | tee smoke.log
+          bash docker/smoke-test.sh paywarr:check 2>&1 | tee smoke.log
 
       - name: 'Passed: remember the version'
         if: steps.which.outputs.skip == 'false' && success() && github.event_name != 'push'
@@ -116,6 +115,6 @@ jobs:
           v="${{ steps.which.outputs.version }}"
           title="Paymenter $v: Paywarr's check failed"
           if [ -z "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
-            { echo "The weekly check built Paywarr complete on Paymenter $v and it failed."; echo; echo '```'; tail -n 60 smoke.log 2>/dev/null || echo "(no log; see the run)"; echo '```'; echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo; echo "Stay on the Paymenter in docker/Dockerfile until this is fixed."; } > body.md
+            { echo "The weekly check built Paywarr on Paymenter $v and it failed."; echo; echo '```'; tail -n 60 smoke.log 2>/dev/null || echo "(no log; see the run)"; echo '```'; echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo; echo "The image stays on the Paymenter it has until this is fixed."; } > body.md
             gh issue create --title "$title" --body-file body.md
           fi

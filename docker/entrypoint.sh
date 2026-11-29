@@ -1,5 +1,5 @@
 #!/bin/ash
-# Starts Paywarr (complete). Everything kept lives in /app/var (settings, key,
+# Starts Paywarr. Everything kept lives in /app/var (settings, key,
 # and the SQLite database), /app/storage/app/public (uploads) and
 # /app/storage/logs.
 #

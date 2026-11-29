@@ -3,6 +3,18 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.44.0 (2026-11-29)
+
+- **Easy to install: a public image.** `ghcr.io/lolles1911/paywarr` has
+  Paymenter, Paywarr and Paywarr Stats, with no login. On Unraid: add the
+  template, fill in the address, Apply, and `paywarr-admin`. docker compose
+  works the same way. See [docker/README.md](docker/README.md).
+- **The image keeps itself current**: a new release of Paywarr or Paywarr
+  Stats gets a new image by itself, and so does a new Paymenter once the
+  weekly check passed. **Paywarr → Updates** says to apply it.
+- A shorter README with installing first; "How it works" moved to
+  [docs/how-it-works.md](docs/how-it-works.md).
+
 ## 1.43.0 (2026-11-29)
 
 - **Planned maintenance** (Paywarr → Service status):
@@ -23,10 +35,9 @@ release on GitHub (`.github/release-notes.sh` puts it there).
 
 ## 1.42.0 (2026-11-29)
 
-- **Paywarr complete in Docker (Unraid)**: Paymenter with Paywarr, Paywarr
-  Stats, Paywarr Seasons and the WaffleHub theme in one container: the web
-  server, the queue and the scheduler inside, SQLite or MariaDB, an Unraid
-  template, and `paywarr-admin` for the first admin. See
+- **Paywarr in Docker (Unraid)**: Paymenter with Paywarr and Paywarr Stats in
+  one container: the web server, the queue and the scheduler inside, SQLite or
+  MariaDB, an Unraid template, and `paywarr-admin` for the first admin. See
   [docker/README.md](docker/README.md), also for moving the Paymenter you have.
 - **Paymenter updates, checked**: every Monday GitHub builds Paywarr on the
   newest Paymenter, starts it and clicks through Paymenter's and Paywarr's
@@ -302,7 +313,7 @@ In admin:
 
 ## 1.31.0 (2026-11-22)
 
-- **New: My <site name>** ("My" and the site name from Settings, e.g. My WaffleHub): one page with everything
+- **New: My <site name>** ("My" and the site name from Settings, e.g. My Example): one page with everything
   for the customer, as cards: Open buttons, their subscriptions, the service
   status, the movie night, the challenge, the friend pass, Invite a friend,
   and shortcuts to Requests, My stats, Help, Report a problem and Discord.

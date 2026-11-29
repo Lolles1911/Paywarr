@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Starts an image of Paywarr complete with SQLite, makes an admin and a Wizarr
+# Starts a Paywarr image with SQLite, makes an admin and a Wizarr
 # server, signs in and opens Paymenter's and Paywarr's pages. Exit 0 when all
 # answer without errors. Used by the weekly Paymenter check.
 #
-#   bash docker/smoke-test.sh paywarr-complete:test
+#   bash docker/smoke-test.sh paywarr:test
 set -euo pipefail
 IMAGE="$1"
 NAME="paywarr-smoke-$$"

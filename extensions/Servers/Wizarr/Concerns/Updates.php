@@ -91,7 +91,7 @@ trait Updates
         }
     }
 
-    /** Paywarr complete in Docker (the image writes this file). */
+    /** Paywarr's Docker image (it writes this file). */
     public static function inDocker(): bool
     {
         return is_file('/app/paywarr-versions.txt');

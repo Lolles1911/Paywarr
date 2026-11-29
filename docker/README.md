@@ -1,118 +1,110 @@
-# Paywarr complete (Docker, Unraid)
+# Paywarr in Docker
 
-The files for the image live here; the private image itself is built by the
-**paywarr-seasons** repository (it adds Seasons).
+One container with **Paymenter**, **Paywarr** and **Paywarr Stats**. The web
+server, the queue and the scheduler all run inside it, and the database is
+built in (SQLite) unless you give it your MariaDB.
 
-One container with everything: **Paymenter** (v1.5.9) with **Paywarr**,
-**Paywarr Stats**, **Paywarr Seasons** and the **WaffleHub theme**. The web
-server, the queue and the scheduler all run inside it. The image is
-**private** (Seasons is): `ghcr.io/lolles1911/paywarr-complete`.
+Image: `ghcr.io/lolles1911/paywarr:latest` (public, no login).
 
-## 1. Let Unraid read the private image (once)
+## Unraid
 
-1. On GitHub: **Settings → Developer settings → Personal access tokens →
-   Tokens (classic) → Generate new token**. Tick only **read:packages**, no
-   expiry (or a long one). Copy the token.
-2. On Unraid: **Terminal** (top right), then:
+1. **Add the template** (once). Open the **Terminal** (top right) and paste:
 
    ```bash
-   docker login ghcr.io -u Lolles1911
-   ```
-
-   Paste the token as the password. Unraid remembers it.
-
-## 2. Add the container
-
-1. Put the template on the USB stick, in the terminal:
-
-   ```bash
-   mkdir -p /boot/config/plugins/dockerMan/templates-user
-   curl -fsSL https://raw.githubusercontent.com/Lolles1911/Paywarr/main/docker/paywarr-complete.xml \
+   curl -fsSL https://raw.githubusercontent.com/Lolles1911/paywarr/main/docker/paywarr.xml \
      -o /boot/config/plugins/dockerMan/templates-user/my-Paywarr.xml
    ```
 
-   (Or copy `docker/paywarr-complete.xml` there by hand.)
-2. **Docker → Add Container → Template: Paywarr.**
-3. Fill in **Address (APP_URL)**: the https address customers open, e.g.
-   `https://wafflehub.net` (through your reverse proxy to the web port).
-4. **Database**: leave **MariaDB host** empty for a built-in SQLite database,
-   or give your MariaDB container's name or IP, the database, user and
-   password (Show more settings).
-5. **Apply.** The first start takes a minute (it makes the database).
+2. **Docker → Add Container → Template: Paywarr.** Fill in
+   **Address (APP_URL)**, the https address your customers will open (your
+   reverse proxy points it at the web port). Leave **MariaDB host** empty to
+   use the built-in database. **Apply.** The first start takes a minute.
+3. **Make yourself admin.** The container's icon → **Console**, then:
 
-## 3. The first admin
+   ```bash
+   paywarr-admin
+   ```
 
-The container's icon → **Console**, then:
+   It asks for your name, email and password (choose the **Admin** role).
 
-```bash
-paywarr-admin
+Now open the address and sign in. Set your time zone under **Admin → Settings
+→ General**, then follow **[Setting up Paywarr](../docs/setup.md#set-up-in-paymenter)**
+from "Set up in Paymenter": your Wizarr (or Silo), the server, a product.
+
+## docker compose
+
+```yaml
+services:
+  paywarr:
+    image: ghcr.io/lolles1911/paywarr:latest
+    restart: unless-stopped
+    ports:
+      - "8095:80"
+    environment:
+      APP_URL: https://shop.example.com   # the address customers open
+      SITE_NAME: My shop
+    volumes:
+      - ./var:/app/var                    # the key, and the database
+      - ./public:/app/storage/app/public  # uploads
+      - ./logs:/app/storage/logs
 ```
 
-It asks for your name, email, password and role (choose **Admin**).
+`docker compose up -d`, then `docker compose exec paywarr paywarr-admin`.
 
-Then in Paymenter's admin:
+To use MariaDB instead of the built-in database, add `DB_HOST`, `DB_PORT`
+(3306), `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`.
 
-- **Settings → Theme**: choose **wafflehub**.
-- **Extensions**: turn on **Paywarr Stats** and **Paywarr Seasons**.
-- **Servers → New**: extension **Wizarr**, then everything from Paywarr's
-  own setup guide (`docs/setup.md` in the Paywarr repository).
+## Updating
 
-## Moving the Paymenter you have now
+Every Paywarr release gets a new image by itself, and so does a new Paywarr
+Stats, and a new Paymenter once Paywarr has been checked with it (below).
+**Paywarr → Updates** shows when there is one.
+
+- Unraid: **Docker → Check for Updates → apply update**.
+- docker compose: `docker compose pull && docker compose up -d`.
+
+The database is brought up to date when the container starts. Back up first
+(below).
+
+### Paymenter itself
+
+The image only moves to a new Paymenter after Paywarr was checked with it:
+every Monday GitHub builds the image on the newest Paymenter, starts it and
+clicks through Paymenter's and Paywarr's pages. Passed, the next image has it
+and **Paywarr → Updates** says "safe to update". Failed, the image stays on the
+Paymenter it has until Paywarr is fixed.
+
+## Moving a Paymenter you already have
 
 Your customers, products and Paywarr's settings are in Paymenter's database;
 the key that unlocks saved secrets is `APP_KEY` in Paymenter's `.env`.
 
 1. **Stop** the old Paymenter.
-2. **Database**:
-   - Keep **MariaDB**: point the template's MariaDB fields at the database the
-     old Paymenter used (same container is fine).
-   - Or copy it to the new MariaDB with `mysqldump` and import it there.
-3. **The key**: before the first start, put the old key in
-   `/mnt/user/appdata/paywarr/var/.env`:
+2. **Database**: point the container's MariaDB settings at the database the
+   old Paymenter used (or copy it with `mysqldump` to a new one).
+3. **The key**: before the first start, put the old key in `var/.env`
+   (`/mnt/user/appdata/paywarr/var/.env` on Unraid):
 
    ```
    APP_KEY=base64:...the line from the old .env...
    ```
 
    Without the same key, Paywarr's saved keys and tokens can't be read.
-4. **Uploads**: copy the old `storage/app/public` into
-   `/mnt/user/appdata/paywarr/public`.
-5. Start the new container. It updates the database by itself. Log in with
-   your old admin; your theme and extensions are already in the image.
-
-## Updating
-
-A new version of Paywarr, Stats, Seasons or the theme reaches the image when
-it is built again: on GitHub, **paywarr-seasons → Actions → Docker (Paywarr
-complete) → Run workflow** (it takes the newest releases), or a new Seasons
-release. Then on Unraid: **Docker → Check for Updates → apply update**.
-**Paywarr → Updates** shows what is newer and says how.
-
-### Paymenter itself
-
-The image stays on the Paymenter in `docker/Dockerfile` (now v1.5.9), the one
-Paywarr was tested with; a new Paymenter never arrives by itself.
-
-- **Every Monday** GitHub checks for a newer Paymenter
-  (`.github/workflows/paymenter-check.yml`): it builds this image on it,
-  starts it and clicks through Paymenter's and Paywarr's pages
-  (`docker/smoke-test.sh`). Passed: the version goes into
-  `paymenter-compat.json`. Failed: an issue in this repository says so.
-- **Paywarr → Updates** shows the installed and the newest Paymenter, and
-  "safe to update" once the check passed.
-- **To update**: back up, then **Run workflow** as above with **Paymenter
-  version** set (e.g. `v1.6.0`), and apply the update on Unraid. The database
-  is brought up to date when the container starts. To go back, run it again
-  with the old version (and restore the backup if the database changed).
-
-The versions in the image are in the container's log at every start
-("Paywarr: paywarr=… stats=… seasons=… theme=… paymenter=…").
+4. **Uploads**: copy the old `storage/app/public` into the uploads folder.
+5. Start the container. It updates the database by itself; sign in with your
+   old admin.
 
 ## Backups
 
-Keep `/mnt/user/appdata/paywarr` (the key, and the SQLite database when you
-use it), and your MariaDB, if you use one. Paywarr → Backup also downloads
+Keep the `var` folder (the key, and the database when you use the built-in
+one) and your MariaDB, if you use one. **Paywarr → Backup** also downloads
 Paywarr's own data.
+
+## Your own image
+
+To add more extensions or a theme, build `docker/Dockerfile` with them in
+`build/extras/` (as `extensions/…`, `themes/…`, `public/…`) and Paywarr Stats
+in `build/stats/`; `.github/workflows/docker.yml` shows how.
 
 ## Notes
 

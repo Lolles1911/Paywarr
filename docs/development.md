@@ -148,8 +148,10 @@ it*) does. Run it before you take on paying customers.
 | `extensions/Servers/Wizarr/resources/views/report.blade.php` | The customer's "Report a problem" page |
 | `extensions/Servers/Wizarr/lang/da.json` | Danish translation of everything customers see |
 | `install.sh` | Copies the extension into Paymenter and reloads it |
+| `docker/` | The image (Dockerfile, start script, `paywarr-admin`), the Unraid template `paywarr.xml`, and a smoke test that starts it and clicks through the pages |
+| `paymenter-compat.json` | The Paymenter versions Paywarr was checked with (Paywarr → Updates and the image read it) |
 | `tests/` | Stubs (Wizarr, Discord, Seerr, Silo), stand-ins and scenarios |
-| `.github/workflows/` | Tests on every push, releases from tags |
+| `.github/workflows/` | Tests on every push, releases from tags, the image (`docker.yml`) and the weekly Paymenter check |
 | `assets/` | Logo, banner and the picture GitHub shows when the project is shared |
 
 [← Paywarr](../README.md)
