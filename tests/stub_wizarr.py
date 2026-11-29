@@ -27,6 +27,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
+import stub_jellyfin
 import stub_silo
 
 API_KEY = "stub-key"
@@ -102,6 +103,9 @@ def fresh_state() -> dict:
     state["seerr3"] = fresh_seerr("seerr3-key", "plex")
     # Silo (served under /silo, see stub_silo.py)
     state["silo"] = stub_silo.fresh()
+    # Jellyfin and Emby directly (served under /jellyfin and /emby, see stub_jellyfin.py)
+    state["jellyfin"] = stub_jellyfin.fresh()
+    state["emby"] = stub_jellyfin.fresh()
     return state
 
 
@@ -196,6 +200,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if path.startswith("/discord/api/v10/"):
             return self.handle_discord(method, path[len("/discord/api/v10"):], body)
+
+        for kind in ("jellyfin", "emby"):
+            if path.startswith(f"/{kind}/"):
+                status, payload = stub_jellyfin.handle(STATE, kind, method, path[len(kind) + 1:], body, self.headers)
+                return self.send_raw(status, payload, {})
 
         if path.startswith("/silo/"):
             query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}

@@ -3,6 +3,17 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.45.0 (2026-11-29)
+
+- **Jellyfin and Emby without Wizarr (Paywarr's own)**: choose "Paywarr's
+  own" on a server in Paymenter, with Jellyfin's or Emby's address and API key.
+  After paying, the customer makes their user **in the client area** (user
+  name and password, only they can open it), with the product's libraries.
+  Overdue disables it, paid enables it, ended deletes it, and "Reset password"
+  lets them choose a new one there. Administrators are never touched. Wizarr
+  stays a choice per server (and is still needed for Plex for now). See
+  [Media servers](docs/media-servers.md).
+
 ## 1.44.1 (2026-11-29)
 
 - **Sign in with Plex comes back by itself**: after approving on plex.tv, Plex

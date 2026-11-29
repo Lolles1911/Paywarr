@@ -67,6 +67,10 @@ Route::middleware(['web', \Paymenter\Extensions\Servers\Wizarr\SignedLink::class
     ->get('/wizarr/news/off/{user}', [Wizarr::class, 'newsUnsubscribe'])->whereNumber('user')
     ->name('extensions.wizarr.news.off');
 
+// Paywarr's own invitations: the customer makes their user (or a new password) in the client area.
+Route::middleware(['web', 'auth', 'throttle:20,1'])->match(['get', 'post'], '/wizarr/account/{code}', [Wizarr::class, 'ownJoinPage'])
+    ->where('code', '[a-f0-9]{16}')->name('extensions.wizarr.account');
+
 // Service status: every media server, up or down, and notices. For everyone.
 Route::middleware(['web', 'throttle:60,1'])
     ->get('/status', [Wizarr::class, 'statusPage'])

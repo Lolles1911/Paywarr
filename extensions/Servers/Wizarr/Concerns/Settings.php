@@ -17,7 +17,7 @@ use Throwable;
 trait Settings
 {
     /** What stays on the Wizarr server in Paymenter. */
-    public const CONNECTION_KEYS = ['backend', 'host', 'public_url', 'api_key'];
+    public const CONNECTION_KEYS = ['backend', 'media_type', 'host', 'public_url', 'api_key'];
 
     /** The tabs of Paywarr → Settings and their settings, in order. */
     public const SETTING_TABS = [

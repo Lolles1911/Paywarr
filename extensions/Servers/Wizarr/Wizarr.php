@@ -61,7 +61,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Wizarr',
     description: 'Invites paying customers to Plex, Jellyfin or Emby through Wizarr, and removes access again when they stop paying.',
-    version: '1.44.1',
+    version: '1.45.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -89,6 +89,7 @@ class Wizarr extends Server
     use Concerns\Broadcast;
     use Concerns\Status;
     use Concerns\Maintenance;
+    use Concerns\Join;
     use Concerns\Anniversary;
     use Concerns\MonthlyReport;
     use Concerns\Cleanup;
@@ -271,7 +272,7 @@ class Wizarr extends Server
     /** How long a "member / not member" answer is reused while browsing the shop. */
     private const MEMBERSHIP_CACHE_SECONDS = 600;
 
-    private WizarrClient|SiloClient|null $client = null;
+    private WizarrClient|SiloClient|OwnClient|null $client = null;
 
     /* ------------------------------------------------------------------
      | Configuration
@@ -298,25 +299,37 @@ class Wizarr extends Server
                 'default' => 'wizarr',
                 'options' => [
                     ['value' => 'wizarr', 'label' => 'Wizarr (Plex, Jellyfin, Emby)'],
+                    ['value' => 'own', 'label' => 'Paywarr\'s own (Jellyfin or Emby directly, without Wizarr)'],
                     ['value' => 'silo', 'label' => 'Silo (directly, without Wizarr)'],
                 ],
-                'description' => 'Silo has invitations of its own, so Paywarr talks to it directly. One server in Paymenter is one or the other; add a second server for both.',
+                'description' => 'Paywarr\'s own: customers make their user in the client area, and Paywarr talks to Jellyfin or Emby itself. Silo has invitations of its own. One server in Paymenter is one media server (or one Wizarr); add a second server for more.',
+            ],
+            [
+                'name' => 'media_type',
+                'label' => 'Media server (Paywarr\'s own)',
+                'type' => 'select',
+                'default' => 'jellyfin',
+                'options' => [
+                    ['value' => 'jellyfin', 'label' => 'Jellyfin'],
+                    ['value' => 'emby', 'label' => 'Emby'],
+                ],
+                'description' => 'Only for "Paywarr\'s own". The URL and API key below are then the media server\'s.',
             ],
             [
                 'name' => 'host',
-                'label' => 'Wizarr or Silo URL (internal)',
+                'label' => 'URL (internal): Wizarr, Silo or the media server',
                 'type' => 'text',
                 'required' => true,
                 'placeholder' => 'http://192.168.1.10:5690',
-                'description' => 'How Paymenter reaches Wizarr (e.g. port 5690) or Silo (its own port, e.g. 8090; not the Jellyfin-compatible 8096). Never shown to customers.',
+                'description' => 'How Paymenter reaches Wizarr (e.g. port 5690), Silo (its own port, e.g. 8090; not the Jellyfin-compatible 8096), or Jellyfin/Emby (e.g. port 8096). Never shown to customers.',
             ],
             [
                 'name' => 'public_url',
-                'label' => 'Wizarr or Silo URL (public)',
+                'label' => 'URL (public)',
                 'type' => 'text',
                 'required' => true,
                 'placeholder' => 'https://join.example.com',
-                'description' => 'The address your customers open. Wizarr: it turns Wizarr\'s /j/<code> into a link. Silo: where customers watch (the "Open Silo" button); Silo makes the invitation links itself, from its own public address.',
+                'description' => 'The address your customers open. Wizarr: it turns Wizarr\'s /j/<code> into a link. Silo, Jellyfin or Emby: where customers watch (the "Open" button).',
             ],
             [
                 'name' => 'api_key',
@@ -324,7 +337,7 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => true,
                 'encrypted' => true,
-                'description' => 'Wizarr -> Settings -> API Keys. Silo -> Admin -> API Keys, with Full access (a key with only admin:users cannot make invitations).',
+                'description' => 'Wizarr -> Settings -> API Keys. Silo -> Admin -> API Keys, with Full access (a key with only admin:users cannot make invitations). Jellyfin -> Dashboard -> API Keys; Emby -> Settings -> API Keys.',
             ],
             [
                 'name' => 'refund_action',
@@ -1568,8 +1581,16 @@ class Wizarr extends Server
      | Small helpers
      * ----------------------------------------------------------------- */
 
-    private function client(): WizarrClient|SiloClient
+    private function client(): WizarrClient|SiloClient|OwnClient
     {
+        if ($this->config('backend') === 'own') {
+            return $this->client ??= new OwnClient(
+                (string) ($this->config('media_type') ?: 'jellyfin'),
+                (string) $this->config('host'),
+                (string) $this->config('api_key'),
+                (string) $this->config('public_url'),
+            );
+        }
         if ($this->config('backend') === 'silo') {
             return $this->client ??= new SiloClient(
                 (string) $this->config('host'),

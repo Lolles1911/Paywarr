@@ -398,6 +398,18 @@ trait Seerr
         return $this->config('backend') === 'silo';
     }
 
+    /** Paywarr's own invitations (Jellyfin or Emby directly): one media server, users made in the client area. */
+    public function isOwn(): bool
+    {
+        return $this->config('backend') === 'own';
+    }
+
+    /** What a server connects to: wizarr, silo or own. */
+    public function backendKind(): string
+    {
+        return $this->isSilo() ? 'silo' : ($this->isOwn() ? 'own' : 'wizarr');
+    }
+
     /**
      * On Silo the requests option sells Silo's own requests: allowed with the
      * package's limit while active, not allowed otherwise. Sent only when

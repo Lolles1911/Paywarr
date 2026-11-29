@@ -6,8 +6,9 @@
 
 **Subscriptions for your media server.** Paywarr is an extension for
 [Paymenter](https://paymenter.org): a customer pays, and gets an invitation to
-your Jellyfin, Emby or Plex (through [Wizarr](https://github.com/wizarrrr/wizarr))
-or Silo. Unpaid, the access is paused; ended, it is removed. All by itself.
+your Jellyfin or Emby (directly: they make their user in your shop), Plex
+(through [Wizarr](https://github.com/wizarrrr/wizarr)) or Silo. Unpaid, the
+access is paused; ended, it is removed. All by itself.
 
 > Made for sharing the costs of a server with family and friends, a club, or
 > content you have the rights to share. Paywarr only automates who has access;
@@ -16,8 +17,9 @@ or Silo. Unpaid, the access is paused; ended, it is removed. All by itself.
 
 ## Install
 
-You need a media server with [Wizarr](https://github.com/wizarrrr/wizarr) (or
-Silo), and a reverse proxy with https for the shop's address.
+You need Jellyfin or Emby (Paywarr talks to them itself), or
+[Wizarr](https://github.com/wizarrrr/wizarr) for Plex, or Silo; and a reverse
+proxy with https for the shop's address.
 
 ### Unraid
 
@@ -33,7 +35,9 @@ Silo), and a reverse proxy with https for the shop's address.
 3. The container's icon → **Console** → `paywarr-admin`, to make yourself admin.
 
 Then sign in and follow **[Setting up Paywarr](docs/setup.md#set-up-in-paymenter)**:
-connect Wizarr, make a product, and take a payment.
+**Admin → Servers → New server** with the extension **Wizarr** (the Paywarr
+menu appears once there is one), connect your media server, make a product,
+and take a payment.
 
 ### Other ways
 

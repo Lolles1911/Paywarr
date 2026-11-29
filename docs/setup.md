@@ -87,7 +87,12 @@ wrong links. `APP_URL` must be the public `https://` address.
 
 ## Set up in Paymenter
 
-### 6. Connect Paymenter to Wizarr
+### 6. Connect Paymenter to your media server
+
+**Jellyfin or Emby without Wizarr:** choose **Paywarr's own** under
+"Connects to"; see [Media servers](media-servers.md#jellyfin-or-emby-without-wizarr-paywarrs-own).
+The Paywarr menu in admin appears once there is a server with the extension
+Wizarr. With Wizarr (Plex, or Jellyfin/Emby through Wizarr):
 
 Create a key in Wizarr: **Settings → API Keys**. Wizarr must have a
 **verified** media server (Settings → Servers → test and save).

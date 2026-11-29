@@ -1,6 +1,40 @@
 # Media servers
 
-Jellyfin, Emby or both, Silo without Wizarr, and what differs between Plex, Jellyfin and Emby.
+Jellyfin or Emby without Wizarr (Paywarr's own), Jellyfin, Emby or both
+through Wizarr, Silo without Wizarr, and what differs between Plex, Jellyfin
+and Emby.
+
+## Jellyfin or Emby without Wizarr (Paywarr's own)
+
+Paywarr talks to Jellyfin or Emby itself, and the customer makes their user
+**in the client area**: after paying, "Create your user" opens a page in your
+shop where they choose a user name and password. There is no link to lose or
+expire for anybody else: only that customer, signed in, can open it.
+
+**Setup:** **Admin → Servers → New server**, extension **Wizarr**:
+
+| Field | Value |
+|---|---|
+| Connects to | **Paywarr's own (Jellyfin or Emby directly, without Wizarr)** |
+| Media server | Jellyfin or Emby |
+| URL (internal) | How Paymenter reaches it, e.g. `http://192.168.1.10:8096` |
+| URL (public) | Where customers watch: the "Open" button |
+| API key | Jellyfin: **Dashboard → API Keys**; Emby: **Settings → API Keys** |
+
+**Test Connection**, then a product on that server with the libraries it
+gives. What happens:
+
+- **Paid:** "Create your user" in the client area and the welcome mail. The
+  user gets only the product's libraries (none chosen: every library).
+- **Overdue:** the same user is disabled; **paid again:** enabled.
+- **Ended:** the user is deleted.
+- **Forgot the password:** "Reset password" opens the same page, where they
+  choose a new one (the link works once, for a day).
+- Administrators on the media server are never changed, and not even listed.
+
+One server in Paymenter is one media server. For both Jellyfin and Emby, add
+a second server. Plex still goes through Wizarr for now. "Access expires after
+(days)" can't be used on these products: the subscription ends the access.
 
 ## Jellyfin, Emby or both
 

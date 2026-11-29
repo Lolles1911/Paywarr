@@ -19,6 +19,7 @@ require __DIR__ . '/../extensions/Servers/Wizarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/TracearrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/PlexClient.php';
+require __DIR__ . '/../extensions/Servers/Wizarr/OwnClient.php';
 foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Concerns/*.php') as $concern) {
     require $concern;
 }
@@ -1036,7 +1037,7 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
         'GET wizarr/gift/{service} extensions.wizarr.gift', 'POST wizarr/gift/{service} extensions.wizarr.gift',
         'GET wizarr/pause/{service} extensions.wizarr.pause', 'POST wizarr/pause/{service} extensions.wizarr.pause',
         'GET wizarr/invite extensions.wizarr.invite', 'POST wizarr/invite extensions.wizarr.invite',
-        'POST wizarr/discord/interactions extensions.wizarr.discord.interactions', 'GET wizarr/news/off/{user} extensions.wizarr.news.off',
+        'POST wizarr/discord/interactions extensions.wizarr.discord.interactions', 'GET wizarr/news/off/{user} extensions.wizarr.news.off', 'GET|POST wizarr/account/{code} extensions.wizarr.account',
         'GET status extensions.wizarr.status-page',
         'GET wizarr/help extensions.wizarr.help', 'POST wizarr/checklist/close extensions.wizarr.checklist.close',
         'GET wizarr/switch/{service} extensions.wizarr.switch', 'POST wizarr/switch/{service} extensions.wizarr.switch',
@@ -2743,6 +2744,134 @@ test('Silo: the watch address is Silo\'s own, also after Wizarr\'s servers were 
     same('https://watch.example.com', array_slice(acts($actions), -1)[0]['url'], '"Open" goes to Silo, not to Jellyfin');
 });
 
+/* ---------- Paywarr's own invitations (Jellyfin and Emby directly) ---------- */
+
+function own(string $type = 'jellyfin', array $config = []): Wizarr
+{
+    global $STUB;
+
+    return ext($config + ['backend' => 'own', 'media_type' => $type, 'host' => $STUB . '/' . $type, 'public_url' => 'https://watch.example.com', 'api_key' => 'jf-key']);
+}
+
+function ownSettings(array $overrides = []): array
+{
+    return $overrides + ['server_ids' => ['1'], 'library_ids' => ['1'], 'link_lifetime' => '7', 'access_days' => null, 'login_url' => ''];
+}
+
+function ownUser(string $type, string $name): ?array
+{
+    foreach (state()[$type]['users'] as $user) {
+        if ($user['Name'] === $name) {
+            return $user;
+        }
+    }
+
+    return null;
+}
+
+/** Paid, and the customer made their user in the client area. Returns the service. */
+function ownSubscribed(string $type = 'jellyfin', string $username = 'mette', int $id = 1): Service
+{
+    $service = service($id);
+    $data = own($type)->createServer($service, ownSettings(), $service->propertyArray());
+    $code = basename((string) $data['invite_url']);
+    $target = own($type)->joinTarget($service->user_id, $code, [$service]);
+    own($type)->joinSubmit($target + ['code' => $code], $username, 'Movie-night-1', 'Movie-night-1');
+
+    return $service;
+}
+
+test('own: testConfig talks to Jellyfin itself; a wrong key says so', function () {
+    \App\Models\Property::$rows = [];
+    same(true, own()->testConfig(), 'Jellyfin answers');
+    ok(str_contains((string) own('jellyfin', ['api_key' => 'nope'])->testConfig(), 'refused the API key'), 'wrong key: ' . own('jellyfin', ['api_key' => 'nope'])->testConfig());
+    $fields = array_column(own()->getProductConfig(), null, 'name');
+    same(['Jellyfin: Movies', 'Jellyfin: Shows'], array_column($fields['library_ids']['options'], 'label'), 'its libraries, with whole-number IDs');
+});
+
+test('own: payment makes an invitation that opens in the client area, for that customer only', function () {
+    \App\Models\Property::$rows = [];
+    $service = service();
+    $data = own()->createServer($service, ownSettings(), $service->propertyArray());
+    ok(preg_match('~/wizarr/account/[a-f0-9]{16}$~', (string) $data['invite_url']) === 1, 'a client-area link: ' . $data['invite_url']);
+    $actions = own()->getActions($service, ownSettings(), $service->propertyArray());
+    same(['text:Status=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels($actions), 'waiting');
+    $code = basename((string) $data['invite_url']);
+    same(null, own()->joinTarget(999, $code, [$service]), 'another customer: nothing');
+    same(null, own()->joinTarget($service->user_id, str_repeat('a', 16), [$service]), 'a made-up code: nothing');
+    same('invitation', own()->joinTarget($service->user_id, $code, [$service])['kind'] ?? null, 'the customer: their invitation');
+    same([], array_filter(state()['requests'], fn ($r) => str_starts_with((string) $r['path'], '/api/')), 'Wizarr was never asked');
+});
+
+test('own: the customer makes their user with the product\'s libraries; checked names and passwords', function () {
+    \App\Models\Property::$rows = [];
+    $service = service();
+    $data = own()->createServer($service, ownSettings(), $service->propertyArray());
+    $code = basename((string) $data['invite_url']);
+    $target = own()->joinTarget($service->user_id, $code, [$service]) + ['code' => $code];
+    foreach ([['x', 'Movie-night-1', 'Movie-night-1', 'A user name'], ['mette', 'short', 'short', 'at least 8'], ['mette', 'Movie-night-1', 'Movie-night-2', 'not the same'], ['owner', 'Movie-night-1', 'Movie-night-1', 'is taken']] as [$name, $pw, $again, $says]) {
+        try {
+            own()->joinSubmit($target, $name, $pw, $again);
+            ok(false, 'refused: ' . $name);
+        } catch (\Paymenter\Extensions\Servers\Wizarr\WizarrException $e) {
+            ok(str_contains($e->getMessage(), $says), $says . ': ' . $e->getMessage());
+        }
+    }
+    same('mette', own()->joinSubmit($target, 'mette', 'Movie-night-1', 'Movie-night-1'), 'made');
+    $user = ownUser('jellyfin', 'mette');
+    same([false, false, ['f1111']], [$user['Policy']['EnableAllFolders'], $user['Policy']['IsAdministrator'], $user['Policy']['EnabledFolders']], 'only the product\'s library, never admin');
+    same('Movie-night-1', state()['jellyfin']['passwords'][$user['Id']], 'with the password chosen');
+    same(null, own()->joinTarget($service->user_id, $code, [$service]), 'the invitation is used up');
+    ok(str_ends_with((string) grantProp($service, 'wizarr_users'), ':mette:jellyfin'), 'recorded on the subscription: ' . grantProp($service, 'wizarr_users'));
+    same(['text:Status=Active', 'text:Username=mette', 'button:Reset password', 'button:Open the media library'], labels(own()->getActions($service, ownSettings(), $service->propertyArray())), 'the client area shows it');
+});
+
+test('own: overdue disables the same user, paid enables it, ended deletes it; administrators are never touched', function () {
+    \App\Models\Property::$rows = [];
+    $service = ownSubscribed();
+    own()->suspendServer($service, ownSettings(), $service->propertyArray());
+    same(true, ownUser('jellyfin', 'mette')['Policy']['IsDisabled'], 'disabled, not deleted');
+    own()->unsuspendServer($service, ownSettings(), $service->propertyArray());
+    same(false, ownUser('jellyfin', 'mette')['Policy']['IsDisabled'], 'the same user back');
+    same(['f1111'], ownUser('jellyfin', 'mette')['Policy']['EnabledFolders'], 'still only its library');
+    own()->terminateServer($service, ownSettings(), $service->propertyArray());
+    same(null, ownUser('jellyfin', 'mette'), 'deleted when it ended');
+    same('owner', state()['jellyfin']['users'][0]['Name'], 'the owner is still there');
+    same(['owner'], array_values(array_diff(array_column(state()['jellyfin']['users'], 'Name'), [])), 'nothing else left');
+    $client = new \Paymenter\Extensions\Servers\Wizarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
+    same([], array_column($client->users(), 'username'), 'administrators are not even listed');
+});
+
+test('own: a new password in the client area, with a link that works once', function () {
+    \App\Models\Property::$rows = [];
+    $service = ownSubscribed();
+    $url = own()->resetPassword($service, ownSettings(), $service->propertyArray());
+    ok(preg_match('~/wizarr/account/[a-f0-9]{16}$~', $url) === 1, 'the client-area page: ' . $url);
+    $code = basename($url);
+    $target = own()->joinTarget($service->user_id, $code, [$service]);
+    same('reset', $target['kind'] ?? null, 'a reset, for their own user');
+    same(null, own()->joinTarget(999, $code, [$service]), 'not for anybody else');
+    same('mette', own()->joinSubmit($target + ['code' => $code], '', 'New-password-9', 'New-password-9'), 'set');
+    same('New-password-9', state()['jellyfin']['passwords'][ownUser('jellyfin', 'mette')['Id']], 'the new password');
+    same(null, own()->joinTarget($service->user_id, $code, [$service]), 'used up');
+});
+
+test('own: Emby takes the password after the user, and libraries by their Guid', function () {
+    \App\Models\Property::$rows = [];
+    ownSubscribed('emby', 'bobby');
+    $user = ownUser('emby', 'bobby');
+    same([['g1111'], 'Movie-night-1'], [$user['Policy']['EnabledFolders'], state()['emby']['passwords'][$user['Id']]], 'Guid and password');
+    $paths = array_column(array_filter(state()['requests'], fn ($r) => str_starts_with((string) $r['path'], 'emby:/Users/') && $r['method'] === 'POST'), 'path');
+    ok(in_array('emby:/Users/New', $paths, true) && count(array_filter($paths, fn ($p) => str_ends_with($p, '/Password'))) === 1, 'new, then the password');
+});
+
+test('own: an access-days product is refused, as the media server would never end the user', function () {
+    \App\Models\Property::$rows = [];
+    $service = service();
+    $e = tryHook(fn () => own()->createServer($service, ownSettings(['access_days' => '30']), $service->propertyArray()));
+    ok($e !== null && str_contains($e->getMessage(), 'Access expires after'), 'said why: ' . ($e ? $e->getMessage() : 'nothing'));
+});
+
 test('media: with one server on the product the choice is left alone, so it can\'t stop an order', function () {
     $service = chosen('jellyfin,plex');
     $data = ext()->createServer($service, settings(['server_ids' => ['1']]), props($service));
@@ -3836,7 +3965,7 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     $names = array_column(ext()->allConfigFields(), 'name');
     same([], array_values(array_diff($names, $W::CONNECTION_KEYS, $W::globalKeys())), 'every setting is on the server or a tab');
     same([], array_values(array_diff($W::globalKeys(), $names)), 'every tab setting exists');
-    same(['backend', 'host', 'public_url', 'api_key', 'everything_else'], array_column(ext()->getConfig(), 'name'), 'the server: only the connection');
+    same(['backend', 'media_type', 'host', 'public_url', 'api_key', 'everything_else'], array_column(ext()->getConfig(), 'name'), 'the server: only the connection');
     $W::forgetGlobalSettings();
     same('7', ext(['news_day' => '7'])->config('news_day'), 'before moving: the server\'s value');
     $server = (object) ['settings' => ['host' => 'http://w', 'news_day' => '5', 'discord_bot_token' => 'secret', 'winback_days' => '']];

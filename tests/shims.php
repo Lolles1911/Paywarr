@@ -531,12 +531,17 @@ namespace Illuminate\Support\Facades {
             return $this->sendRaw('PUT', $url, $data);
         }
 
-        /** As Laravel's: a request with the options given, here only "query" (no body). */
+        public function withOptions(array $options): static
+        {
+            return $this;
+        }
+
+        /** As Laravel's: a request with the options given, here "query" and "json". */
         public function send(string $method, string $url, array $options = []): Response
         {
             $query = $options['query'] ?? [];
 
-            return $this->sendRaw(strtoupper($method), $url . (is_array($query) && $query !== [] ? '?' . http_build_query($query) : ''));
+            return $this->sendRaw(strtoupper($method), $url . (is_array($query) && $query !== [] ? '?' . http_build_query($query) : ''), isset($options['json']) ? (array) $options['json'] : null);
         }
 
         private function sendRaw(string $method, string $url, ?array $data = null): Response

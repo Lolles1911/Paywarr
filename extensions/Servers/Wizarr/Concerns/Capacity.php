@@ -45,7 +45,7 @@ trait Capacity
     /** The media server IDs a product gives access to on its backend. */
     private function productMediaServers($product, array $backend): array
     {
-        if ($backend['kind'] === 'silo') {
+        if ($backend['kind'] !== 'wizarr') {
             return [SiloClient::SERVER_ID];
         }
         $ids = $this->idList(ExtensionHelper::settingsToArray($product->settings ?? [])['server_ids'] ?? null);

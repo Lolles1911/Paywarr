@@ -549,7 +549,7 @@ trait Admin
         foreach ($servers as $server) {
             $ext = new static(self::serverSettings($server));
             $key = $ext->backendKey();
-            $backends[$key] ??= ['key' => $key, 'kind' => $ext->isSilo() ? 'silo' : 'wizarr', 'host' => rtrim((string) $ext->config('host'), '/'),
+            $backends[$key] ??= ['key' => $key, 'kind' => $ext->backendKind(), 'host' => rtrim((string) $ext->config('host'), '/'),
                 'paymenter' => [], 'server_id' => (int) $server->id, 'ext' => $ext];
             $backends[$key]['paymenter'][(int) $server->id] = (string) $server->name;
         }
@@ -635,7 +635,7 @@ trait Admin
             $parts[] = '<a href="' . e(url('admin/paywarr-checks')) . '" style="font-weight:600;text-decoration:underline">Paymenter\'s queue stands still since ' . e(date('M j, H:i', $queue)) . '</a>';
         }
         if ($down > 0) {
-            $parts[] = '<a href="' . e(url('admin/paywarr-status')) . '" style="font-weight:600;text-decoration:underline">' . $down . ' Wizarr/Silo not answering</a>';
+            $parts[] = '<a href="' . e(url('admin/paywarr-status')) . '" style="font-weight:600;text-decoration:underline">' . $down . ' media servers or Wizarr not answering</a>';
         }
         if ($problems > 0) {
             $parts[] = '<a href="' . e(url('admin/paywarr-customers')) . '" style="font-weight:600;text-decoration:underline">' . $problems . ' customer(s) to look at</a>';
@@ -837,10 +837,10 @@ trait Admin
         if ($option === null) {
             return;
         }
-        $ids = $backend['kind'] === 'silo' ? [SiloClient::SERVER_ID] : $this->idList($settings['server_ids'] ?? null);
+        $ids = $backend['kind'] !== 'wizarr' ? [SiloClient::SERVER_ID] : $this->idList($settings['server_ids'] ?? null);
         if (count($ids) <= 1) {
             $add('warning', 'Product "' . $product->name . '" asks for a media server it doesn\'t need',
-                'It has one media server' . ($backend['kind'] === 'silo' ? ' (Silo)' : '') . ', so the choice "' . ($option->name ?? self::MEDIA_OPTION) . '" does nothing. Remove the product from that option under Config Options.', 'option:' . $option->id);
+                'It has one media server' . ($backend['kind'] !== 'wizarr' ? ' (' . ($backend['kind'] === 'silo' ? 'Silo' : 'Paywarr\'s own') . ')' : '') . ', so the choice "' . ($option->name ?? self::MEDIA_OPTION) . '" does nothing. Remove the product from that option under Config Options.', 'option:' . $option->id);
 
             return;
         }
@@ -883,7 +883,7 @@ trait Admin
             foreach ($backend['paymenter'] as $id => $name) {
                 $byServer[$id] = $backend;
             }
-            $label = ($backend['kind'] === 'silo' ? 'Silo' : 'Wizarr') . ' at ' . $backend['host'];
+            $label = ['silo' => 'Silo', 'own' => 'The media server', 'wizarr' => 'Wizarr'][$backend['kind']] . ' at ' . $backend['host'];
             if (!$backend['ok']) {
                 $add('error', $label . ' does not answer', $backend['error'], 'page:paywarr-status');
 
@@ -897,7 +897,7 @@ trait Admin
         }
         foreach ($servers as $server) {
             $config = self::serverSettings($server);
-            if (trim((string) ($config['public_url'] ?? '')) === '' && ($config['backend'] ?? 'wizarr') !== 'silo') {
+            if (trim((string) ($config['public_url'] ?? '')) === '' && ($config['backend'] ?? 'wizarr') === 'wizarr') {
                 $add('warning', 'Server "' . $server->name . '" has no public address', 'Invitation links then use Wizarr\'s own address, which customers may not reach.', 'server:' . $server->id);
             }
             // The invite link alone is fine (the welcome mail's Discord button); the other four go together.
