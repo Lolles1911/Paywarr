@@ -11,7 +11,7 @@ use Throwable;
 /**
  * Plex directly, next to Wizarr: the owner's server and plex.tv, for Paywarr
  * → Plex (find the server, test it, compare its shares with the customers and
- * remove a share). Wizarr still makes the shares. The token always goes in a
+ * create and remove shares). The token always goes in a
  * header, never in an address, a log or an error.
  */
 class PlexClient
@@ -90,6 +90,62 @@ class PlexClient
             throw new RuntimeException('That is not a Plex share.');
         }
         $this->send('DELETE', $this->clients . '/api/v2/shared_servers/' . $shareId, 'plex.tv');
+    }
+
+    /** Plex's global library IDs, as required by the sharing API. */
+    public function shareLibraries(string $machine): array
+    {
+        $server = $this->json($this->plexTv . '/api/v2/servers/' . rawurlencode($machine), 'plex.tv');
+        $rows = [];
+        foreach ($server['librarySections'] ?? [] as $section) {
+            $id = (int) ($section['id'] ?? 0);
+            if ($id > 0 && !empty($section['title'])) {
+                $rows[] = ['id' => $id, 'name' => (string) $section['title'], 'server_id' => OwnClient::SERVER_ID, 'server_name' => 'Plex'];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** Creates one share and returns the share ID, distinct from the Plex account ID. */
+    public function inviteShare(string $machine, string $email, array $libraryIds): string
+    {
+        // An empty array means every library to Plex. Every invitation instead
+        // carries the explicit IDs selected in Paywarr.
+        if (!$libraryIds || array_diff($libraryIds, array_column($this->shareLibraries($machine), 'id'))) {
+            throw new WizarrException('One or more invited Plex libraries are no longer available.', 422);
+        }
+        $url = $this->plexTv . '/api/servers/' . rawurlencode($machine) . '/shared_servers';
+        $headers = self::headers($this->clientId, $this->token);
+        $headers['Accept'] = 'application/xml';
+        $response = self::request('POST', $url, $headers, ['json' => [
+            'server_id' => $machine,
+            'shared_server' => ['library_section_ids' => $libraryIds, 'invited_email' => $email],
+            'sharing_settings' => ['allowSync' => '0', 'allowCameraUpload' => '0', 'allowChannels' => '0'],
+        ]], 'plex.tv', $this->timeout);
+        if (in_array($response->status(), [409, 422], true)) {
+            throw new WizarrException('Plex could not invite this account. Check the email and whether it already has access.', 409);
+        }
+        self::checkResponse($response, 'plex.tv');
+        $xml = simplexml_load_string($response->body(), options: LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $share = $xml === false ? null : ($xml->getName() === 'SharedServer' ? $xml : $xml->SharedServer[0]);
+        $id = (string) ($share['id'] ?? '');
+        if (!ctype_digit($id)) {
+            throw new WizarrException('Plex did not return a share ID. Check the Plex sharing list before trying again.');
+        }
+
+        return $id;
+    }
+
+    public function revokeShare(string $shareId): void
+    {
+        try {
+            $this->unshare($shareId);
+        } catch (RuntimeException $e) {
+            if ($e->getCode() !== 404) {
+                throw $e;
+            }
+        }
     }
 
     /* ---------- signing in and finding the server ---------- */
@@ -224,20 +280,31 @@ class PlexClient
 
     private static function call(string $method, string $url, array $headers, array $query, string $what, int $timeout = 15): array
     {
+        $response = self::request($method, $url, $headers, $query === [] ? [] : ['query' => $query], $what, $timeout);
+        self::checkResponse($response, $what);
+        $data = $response->json();
+
+        return is_array($data) ? $data : [];
+    }
+
+    private static function request(string $method, string $url, array $headers, array $options, string $what, int $timeout): Response
+    {
         try {
             $request = Http::withHeaders($headers)->timeout($timeout)->connectTimeout(min(5, $timeout))->withoutRedirecting();
-            $response = $method === 'GET' ? $request->get($url, $query) : $request->send($method, $url, $query === [] ? [] : ['query' => $query]);
+
+            return $method === 'GET' ? $request->get($url, $options['query'] ?? []) : $request->send($method, $url, $options);
         } catch (Throwable) {
             throw new RuntimeException('Could not reach ' . $what . '.');
         }
+    }
+
+    private static function checkResponse(Response $response, string $what): void
+    {
         if (in_array($response->status(), [401, 403], true)) {
             throw new RuntimeException(ucfirst($what) . ' did not accept the Plex token. Sign in with Plex again.', $response->status());
         }
         if (!$response->successful()) {
             throw new RuntimeException(ucfirst($what) . ' answered with an error (' . $response->status() . ').', $response->status());
         }
-        $data = $response->json();
-
-        return is_array($data) ? $data : [];
     }
 }

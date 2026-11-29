@@ -167,9 +167,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def send_raw(self, status: int, payload, extra: dict) -> None:
-        body = b"" if payload is None else json.dumps(payload).encode()
+        body = payload if isinstance(payload, bytes) else (b"" if payload is None else json.dumps(payload).encode())
         self.send_response(status)
-        if payload is not None:
+        if payload is not None and not isinstance(payload, bytes):
             self.send_header("Content-Type", "application/problem+json" if status >= 400 else "application/json")
         for name, value in extra.items():
             self.send_header(name, value)
@@ -194,7 +194,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/_test/"):
             return self.handle_test(path, body)
 
-        plex = self.handle_plex(method, path)
+        plex = self.handle_plex(method, path, body)
         if plex:
             return
 
@@ -508,7 +508,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, {"permissions": u["permissions"]})
         return self.send_json(404, {"message": "not found"})
 
-    def handle_plex(self, method: str, path: str) -> bool:
+    def handle_plex(self, method: str, path: str, body: dict) -> bool:
         p = STATE["plex"]
         token = self.headers.get("X-Plex-Token")
         if path == "/identity":
@@ -533,6 +533,19 @@ class Handler(BaseHTTPRequestHandler):
             return True
         if path == "/plextv/api/v2/user":
             self.send_json(200, {"username": "plex-owner"})
+        elif path == f"/plextv/api/v2/servers/{p['machine']}":
+            self.send_json(200, {"librarySections": [{"id": 101, "title": "Movies"}, {"id": 202, "title": "Shows"}]})
+        elif path == f"/plextv/api/servers/{p['machine']}/shared_servers" and method == "POST":
+            share = body.get("shared_server", {})
+            email = share.get("invited_email", "")
+            if not email or any(s.get("invitedEmail") == email for s in p["shares"]):
+                self.send_json(422, {"error": "already shared or invalid email"})
+                return True
+            share_id = p.get("next_share", 100)
+            p["next_share"] = share_id + 1
+            p["shares"].append({"id": share_id, "machineIdentifier": p["machine"], "invitedEmail": email, "pending": True})
+            STATE["requests"].append({"method": method, "path": "plex:invite", "body": body})
+            self.send_raw(201, f'<MediaContainer><SharedServer id="{share_id}"/></MediaContainer>'.encode(), {"Content-Type": "application/xml"})
         elif path == "/plexclients/api/v2/shared_servers/owned/accepted":
             self.send_json(200, p["shares"])
         elif path.startswith("/plexclients/api/v2/shared_servers/") and method == "DELETE":

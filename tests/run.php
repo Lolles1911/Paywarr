@@ -20,6 +20,7 @@ require __DIR__ . '/../extensions/Servers/Wizarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/TracearrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/PlexClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/OwnClient.php';
+require __DIR__ . '/../extensions/Servers/Wizarr/PlexAccessClient.php';
 foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Concerns/*.php') as $concern) {
     require $concern;
 }
@@ -2789,6 +2790,32 @@ test('own: testConfig talks to Jellyfin itself; a wrong key says so', function (
     same(['Jellyfin: Movies', 'Jellyfin: Shows'], array_column($fields['library_ids']['options'], 'label'), 'its libraries, with whole-number IDs');
 });
 
+test('own Plex: Paywarr invites, revokes and reopens only the subscription share', function () {
+    \App\Models\Property::$rows = [];
+    $ext = ext(['backend' => 'own', 'media_type' => 'plex', 'api_key' => 'plex-token']);
+    same(true, $ext->testConfig(), 'Plex server and owner access');
+    $service = service();
+    $settings = ownSettings(['library_ids' => ['202']]);
+    $issued = $ext->createServer($service, $settings, []);
+    $code = basename($issued['invite_url']);
+    same(null, $ext->joinTarget(999, $code, [$service]), 'another customer cannot redeem the link');
+    $target = $ext->joinTarget($service->user_id, $code, [$service]);
+    same('viewer@example.com', $ext->joinSubmit($target + ['code' => $code], 'viewer@example.com', '', ''), 'sends a Plex share');
+    same(null, $ext->joinTarget($service->user_id, $code, [$service]), 'spent link');
+    $invites = fn () => array_values(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite'));
+    same([202], $invites()[0]['body']['shared_server']['library_section_ids'], 'only the purchased library');
+    $shareIds = fn () => array_column(state()['plex']['shares'], 'id');
+    ok(in_array(100, $shareIds(), true), 'Plex share exists');
+    $ext->suspendServer($service, $settings, props($service));
+    ok(!in_array(100, $shareIds(), true), 'pending or accepted share was revoked');
+    $ext->unsuspendServer($service, $settings, props($service));
+    same('viewer@example.com', $invites()[1]['body']['shared_server']['invited_email'], 'reopens access for the same Plex account');
+    ok(in_array(101, $shareIds(), true), 'a replacement Plex share exists');
+    $ext->terminateServer($service, $settings, props($service));
+    same([501, 502, 503], $shareIds(), 'only Paywarr access is removed');
+    same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/')), 'no Wizarr requests');
+});
+
 test('own: payment makes an invitation that opens in the client area, for that customer only', function () {
     \App\Models\Property::$rows = [];
     $service = service();
@@ -3514,6 +3541,8 @@ test('admin: a new invitation, mailed or not; never instead of an existing user'
     ext()->adminNewInvitation($service, false);
     same(1, count(\App\Helpers\NotificationHelper::$sent), 'not mailed when asked not to');
     redeem(state()['invitations'][0]['code'], 'mette');
+    tellsCustomer(fn () => ext()->adminNewInvitation($service), 'Reset user', 'has a user before their next page view');
+    same(1, count(state()['invitations']), 'the used invitation is kept');
     ext()->getActions($service, settings(), $service->propertyArray());
     tellsCustomer(fn () => ext()->adminNewInvitation($service), 'Reset user', 'has a user');
 });
@@ -3668,6 +3697,26 @@ test('admin: the inventory shows each Wizarr with its servers, libraries, users 
     [$down] = ext()->adminInventory([(object) ['id' => 9, 'name' => 'Old', 'settings' => ['host' => 'http://127.0.0.1:1/', 'api_key' => 'x']]], []);
     same(false, $down['ok'], 'an unreachable Wizarr is shown as such');
     ok($down['error'] !== '', 'with the reason');
+});
+
+test('admin: Paywarr and Silo invitations keep their original link in the inventory', function () {
+    \App\Models\Property::$rows = [];
+    $base = $GLOBALS['STUB'];
+    $configs = [
+        ['backend' => 'own', 'media_type' => 'jellyfin', 'host' => $base . '/jellyfin', 'api_key' => 'jf-key'],
+        ['backend' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full'],
+    ];
+    foreach ($configs as $index => $config) {
+        $service = wizarrService($index + 1, $config);
+        $server = $service->product->server;
+        $server->id = $index + 1;
+        $server->name = $config['backend'];
+        $service->product->settings = $index === 0 ? ownSettings() : siloSettings();
+        $ext = ext($config);
+        [$link] = $ext->adminNewInvitation($service, false);
+        [$backend] = $ext->adminInventory([$server], [$service]);
+        same($link, $backend['invitations'][0]['url'] ?? '', 'original link for ' . $config['backend']);
+    }
 });
 
 test('admin: link an existing user to a subscription; never one that belongs to someone else', function () {

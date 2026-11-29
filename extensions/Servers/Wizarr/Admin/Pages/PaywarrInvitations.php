@@ -3,7 +3,11 @@
 namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
 
 use App\Exceptions\DisplayException;
+use App\Helpers\ExtensionHelper;
+use App\Models\Service;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -16,12 +20,11 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Throwable;
 
 /**
- * Paywarr → Invitations: every invitation in Wizarr and Silo, with the
- * subscription it belongs to, and a clean-up of expired ones and of unused
- * ones that no subscription has.
+ * Paywarr → Invitations: issue and manage media access invitations.
  */
 class PaywarrInvitations extends Page implements HasTable
 {
@@ -57,11 +60,40 @@ class PaywarrInvitations extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('newInvitation')->label('New invitation')->icon('ri-mail-send-line')
+                ->visible(fn () => self::canChange())
+                ->modalDescription('Creates a link for each media server where the customer has no user. It replaces any unused link on that subscription.')
+                ->schema([
+                    TextInput::make('service')->label('Subscription ID')->integer()->minValue(1)->required(),
+                    Toggle::make('mail')->label('Email the link to the customer')->default(true),
+                ])
+                ->action(function (array $data) {
+                    abort_unless(self::canChange(), 403);
+                    try {
+                        $service = Service::with(['user', 'product.settings', 'product.server.settings', 'properties'])->find((int) $data['service']);
+                        if (!$service || $service->status !== 'active' || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+                            throw new DisplayException('Choose an active Paywarr subscription.');
+                        }
+                        $ext = (new Wizarr([]))->forService($service);
+                        $settings = ExtensionHelper::settingsToArray($service->product->settings);
+                        if ($ext->isGift($settings) || $ext->isTopUp($settings)) {
+                            throw new DisplayException('Choose a subscription that gives access to a media server.');
+                        }
+                        $links = $ext->adminNewInvitation($service, (bool) $data['mail']);
+                        Notification::make()->title('Invitation created')->body(implode("\n", $links))->success()->send();
+                    } catch (Throwable $e) {
+                        Notification::make()->title('Invitation could not be created')->body($e->getMessage())->danger()->send();
+                    } finally {
+                        PaywarrInventory::forget();
+                        $this->resetTable();
+                    }
+                }),
             Action::make('cleanUp')->label('Clean up')->icon('ri-brush-line')->color('gray')
                 ->visible(fn () => self::canChange())
                 ->requiresConfirmation()
                 ->modalDescription(fn () => 'Deletes ' . count($this->cleanable()) . ' invitation(s): expired ones, and unused ones that no subscription has. Used invitations and those of subscriptions are kept.')
                 ->action(function () {
+                    abort_unless(self::canChange(), 403);
                     $done = 0;
                     $failed = [];
                     foreach ($this->cleanable() as $row) {
@@ -101,13 +133,16 @@ class PaywarrInvitations extends Page implements HasTable
                 TernaryFilter::make('owned')->label('Subscription')->placeholder('All')->trueLabel('With a subscription')->falseLabel('Without a subscription'),
             ])
             ->recordActions([
-                Action::make('copy')->label('Open link')->icon('ri-external-link-line')
-                    ->url(fn (array $record) => $record['url'] ?: null, shouldOpenInNewTab: true)
-                    ->visible(fn (array $record) => $record['status'] === 'pending' && $record['url'] !== ''),
+                Action::make('showLink')->label('Show link')->icon('ri-link')
+                    ->visible(fn (array $record) => $record['status'] === 'pending' && $record['url'] !== '' && self::canChange())
+                    ->modalDescription(fn (array $record) => $record['url'])
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close'),
                 Action::make('delete')->label('Delete')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
                     ->visible(fn (array $record) => $record['status'] !== 'used' && self::canChange())
                     ->modalDescription(fn (array $record) => $record['owner'] ? 'Subscription #' . $record['owner']['service'] . ' uses this link. The customer can get a new one on their subscription.' : 'The link stops working.')
                     ->action(function (array $record) {
+                        abort_unless(self::canChange(), 403);
                         try {
                             PaywarrInventory::wizarrFor($this->backend($record))->adminDeleteInvitation((int) $record['id']);
                             Notification::make()->title('Deleted')->success()->send();
@@ -139,10 +174,12 @@ class PaywarrInvitations extends Page implements HasTable
                 if ($search && !str_contains($haystack, strtolower($search))) {
                     continue;
                 }
+                if ($invitation['url'] === '' && $public !== '' && $invitation['code'] !== '') {
+                    $invitation['url'] = $public . '/j/' . $invitation['code'];
+                }
                 $rows[$backend['key'] . '|' . $invitation['id']] = $invitation + [
                     'backend_key' => $backend['key'],
                     'backend' => PaywarrInventory::label($backend),
-                    'url' => $public !== '' && $invitation['code'] !== '' ? $public . '/j/' . $invitation['code'] : '',
                 ];
             }
         }
@@ -170,6 +207,6 @@ class PaywarrInvitations extends Page implements HasTable
                 return $backend;
             }
         }
-        throw new DisplayException('That Wizarr or Silo is no longer set up.');
+        throw new DisplayException('That media server is no longer set up.');
     }
 }

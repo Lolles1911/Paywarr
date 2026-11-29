@@ -109,6 +109,11 @@ trait Admin
      */
     public function adminNewInvitation(Service $service, bool $mail = true): array
     {
+        return $this->replaceAdminInvitations($service, $mail, false);
+    }
+
+    private function replaceAdminInvitations(Service $service, bool $mail, bool $resetUser): array
+    {
         $settings = ExtensionHelper::settingsToArray($service->product->settings);
         $properties = ExtensionHelper::getServiceProperties($service);
         $made = [];
@@ -117,13 +122,16 @@ trait Admin
             $made = array_filter($this->syncGrants($service, $settings, $properties), fn ($i) => ($i['code'] ?? '') !== '' && empty($i['has_user']));
         }
         foreach ($grants as $grant) {
-            $fresh = $this->withGrant($grant, function () use ($service, $settings, $properties) {
+            $fresh = $this->withGrant($grant, function () use ($service, $settings, $properties, $resetUser) {
                 $view = $this->grantView($properties);
                 if (!empty($view[self::PROP_USERS])) {
                     return null; // has a user: "Reset user" first
                 }
                 $invitation = $this->findInvitation($view);
                 if ($invitation) {
+                    if (!$resetUser && ($invitation['status'] ?? '') === 'used' && $this->resolveUsers($view, $invitation)) {
+                        return null;
+                    }
                     $this->deleteInvitationQuietly((int) $invitation['id']);
                 }
 
@@ -294,7 +302,7 @@ trait Admin
         }
         Log::info('Wizarr: the media server user(s) of service ' . $service->id . ' were ' . ($deleteOnServer ? 'deleted' : 'forgotten') . ' in admin.');
 
-        return $this->adminNewInvitation($service, $mail);
+        return $this->replaceAdminInvitations($service, $mail, true);
     }
 
     /**
@@ -527,7 +535,7 @@ trait Admin
                         $invitations['id:' . $view[self::PROP_INVITATION_ID]] = $owner;
                     }
                     if (($view[self::PROP_INVITE_CODE] ?? '') !== '') {
-                        $invitations['code:' . strtoupper((string) $view[self::PROP_INVITE_CODE])] = $owner;
+                        $invitations['code:' . strtoupper((string) $view[self::PROP_INVITE_CODE])] = $owner + ['invite_url' => (string) ($view[self::PROP_INVITE_URL] ?? '')];
                     }
                 });
             }
@@ -609,6 +617,7 @@ trait Admin
                 'servers' => array_values(array_map('strval', (array) ($invitation['server_names'] ?? []))),
                 'expires' => (string) ($invitation['expires'] ?? ''),
                 'used_by' => (string) ($invitation['used_by'] ?? ''),
+                'url' => (string) ($owners['invitations']['code:' . strtoupper((string) ($invitation['code'] ?? ''))]['invite_url'] ?? ''),
                 'owner' => $owners['invitations']['id:' . $invitation['id']] ?? $owners['invitations']['code:' . strtoupper((string) ($invitation['code'] ?? ''))] ?? null,
             ], $invitations);
             $result[] = $backend;

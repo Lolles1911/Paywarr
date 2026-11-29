@@ -950,6 +950,7 @@ namespace Illuminate\Support\Facades {
 }
 
 namespace {
+    class_alias(\Illuminate\Support\Facades\Response::class, \Illuminate\Http\Client\Response::class);
     if (!function_exists('e')) {
         /** Laravel's e(): escapes for HTML. */
         function e($value): string

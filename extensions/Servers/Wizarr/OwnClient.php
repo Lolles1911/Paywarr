@@ -24,7 +24,7 @@ class OwnClient
 {
     public const SERVER_ID = 1;
 
-    public const TYPES = ['jellyfin' => 'Jellyfin', 'emby' => 'Emby'];
+    public const TYPES = ['jellyfin' => 'Jellyfin', 'emby' => 'Emby', 'plex' => 'Plex'];
 
     /** A user name the media servers and their apps all take. */
     public const USERNAME = '/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/';
@@ -42,7 +42,7 @@ class OwnClient
         private readonly int $timeout = 20,
     ) {
         if (!isset(self::TYPES[$type])) {
-            throw new WizarrException('Choose Jellyfin or Emby as the media server.');
+            throw new WizarrException('Choose Jellyfin, Emby or Plex as the media server.');
         }
         $parts = parse_url(trim($baseUrl));
         if ($parts === false || !in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true) || empty($parts['host'])
@@ -390,7 +390,7 @@ class OwnClient
 
     /* ---------- Paywarr's own IDs, kept in the store ---------- */
 
-    private function state(): array
+    protected function state(): array
     {
         $state = Wizarr::storeGet($this->storeKey(), []);
 
@@ -398,7 +398,7 @@ class OwnClient
     }
 
     /** Runs $change on the state and saves what it returns ([state, result]); one at a time. */
-    private function locally(callable $change): mixed
+    protected function locally(callable $change, int $lockSeconds = 10): mixed
     {
         $run = function () use ($change) {
             [$state, $result] = $change($this->state());
@@ -407,7 +407,7 @@ class OwnClient
             return $result;
         };
         try {
-            $lock = Cache::lock('paywarr:' . $this->storeKey(), 10);
+            $lock = Cache::lock('paywarr:' . $this->storeKey(), $lockSeconds);
         } catch (Throwable) {
             return $run(); // a cache without locks
         }

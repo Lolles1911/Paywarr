@@ -33,8 +33,27 @@ gives. What happens:
 - Administrators on the media server are never changed, and not even listed.
 
 One server in Paymenter is one media server. For both Jellyfin and Emby, add
-a second server. Plex still goes through Wizarr for now. "Access expires after
-(days)" can't be used on these products: the subscription ends the access.
+a second server. "Access expires after (days)" can't be used on these products:
+the subscription ends the access.
+
+## Plex without Wizarr
+
+In **Admin → Servers → New server**, select the **Wizarr** extension, set
+**Connects to** to **Paywarr's own**, and pick **Plex** as the media server.
+Enter the internal Plex server URL, the address customers use to watch (for
+example `https://app.plex.tv/`), and the server owner's Plex token as the API
+key. The PHP installation must include SimpleXML. Test the connection and
+select the libraries on the product.
+
+After payment, the customer opens **Get Plex access** in Paywarr and enters
+the email address of their Plex account. They accept the invitation in Plex.
+Admins can issue the Paywarr link from **Paywarr → Invitations**. Suspension
+revokes the Plex share. When payment resumes, Paywarr shares the same libraries
+with the same account again. Plex may require the customer to accept again.
+Ending the subscription removes its share.
+
+Use a new Paymenter server for direct Plex. Changing the connection on an
+existing Wizarr server does not transfer its customer records or shares.
 
 ## Jellyfin, Emby or both
 

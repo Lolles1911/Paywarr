@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Wizarr\OwnClient;
+use Paymenter\Extensions\Servers\Wizarr\PlexAccessClient;
 use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 use Throwable;
 
@@ -114,7 +115,8 @@ trait Join
         $e = fn ($v) => e((string) $v);
         $reset = $target['kind'] === 'reset';
         $client = $target['ext']->client();
-        $type = $target['ext']->config('media_type') === 'emby' ? 'Emby' : 'Jellyfin';
+        $plex = $client instanceof PlexAccessClient;
+        $type = OwnClient::TYPES[$target['ext']->config('media_type') ?: 'jellyfin'];
         $error = '';
         $done = null;
         if (request()->isMethod('post')) {
@@ -129,6 +131,23 @@ trait Join
         }
         $watch = trim((string) $target['ext']->config('public_url'));
         $back = route('services.show', ['service' => $target['service']->id]);
+        if ($plex) {
+            $title = self::t('Get Plex access');
+            $message = $done === null
+                ? self::t('Enter your Plex account email. Plex will ask you to accept the library invitation.')
+                : self::t('Plex access was sent to :email. Sign in to Plex and accept the library invitation.', ['email' => $done]);
+            $body = '<p class="mb-4">' . $e($message) . '</p>';
+            if ($done === null) {
+                $body .= '<form method="post" class="grid gap-3">' . csrf_field()
+                    . '<label class="grid gap-1">' . $e(self::t('Plex account email'))
+                    . '<input type="email" name="username" required maxlength="190" autocomplete="email" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2" value="' . $e(request()->input('username', '')) . '"></label>'
+                    . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Send Plex invitation')) . '</button></form>';
+            } else {
+                $body .= '<a class="font-semibold" href="https://app.plex.tv/">' . $e(self::t('Open Plex')) . '</a>';
+            }
+
+            return view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', $error)), 'title' => $title]);
+        }
         if ($done !== null) {
             $body = '<p style="padding:1rem 1.2rem;border-radius:.9rem;background:rgba(34,197,94,.12);margin-bottom:1rem">'
                 . $e($reset ? self::t('Your new password is set. Sign in as :name.', ['name' => $done]) : self::t('Your user :name is ready. Sign in with it in the :type app or in the browser.', ['name' => $done, 'type' => $type])) . '</p>'

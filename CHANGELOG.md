@@ -3,6 +3,18 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.46.0 (2026-11-29)
+
+- **Plex without Wizarr**: set a Paymenter server to Paywarr's own and choose
+  Plex. The customer opens a Paywarr link and enters their Plex email, then
+  accepts the library share in Plex. Paywarr revokes the share on suspension
+  or cancellation and invites the same account again after payment resumes.
+  This flow was tested against a Plex stub. Existing Wizarr subscriptions
+  still use their configured backend. See [Media servers](docs/media-servers.md).
+- **Invitations in admin**: create, show or email a link for an active
+  subscription from **Paywarr → Invitations**, including links for direct
+  media servers and Silo.
+
 ## 1.45.0 (2026-11-29)
 
 - **Jellyfin and Emby without Wizarr (Paywarr's own)**: choose "Paywarr's

@@ -61,7 +61,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Wizarr',
     description: 'Invites paying customers to Plex, Jellyfin or Emby through Wizarr, and removes access again when they stop paying.',
-    version: '1.45.0',
+    version: '1.46.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -299,10 +299,10 @@ class Wizarr extends Server
                 'default' => 'wizarr',
                 'options' => [
                     ['value' => 'wizarr', 'label' => 'Wizarr (Plex, Jellyfin, Emby)'],
-                    ['value' => 'own', 'label' => 'Paywarr\'s own (Jellyfin or Emby directly, without Wizarr)'],
+                    ['value' => 'own', 'label' => 'Paywarr\'s own (Jellyfin, Emby or Plex directly)'],
                     ['value' => 'silo', 'label' => 'Silo (directly, without Wizarr)'],
                 ],
-                'description' => 'Paywarr\'s own: customers make their user in the client area, and Paywarr talks to Jellyfin or Emby itself. Silo has invitations of its own. One server in Paymenter is one media server (or one Wizarr); add a second server for more.',
+                'description' => 'Paywarr\'s own: customers open their invitation in the client area. Paywarr connects directly to Jellyfin, Emby or Plex. Silo has invitations of its own. Add a second Paymenter server for another media server.',
             ],
             [
                 'name' => 'media_type',
@@ -312,6 +312,7 @@ class Wizarr extends Server
                 'options' => [
                     ['value' => 'jellyfin', 'label' => 'Jellyfin'],
                     ['value' => 'emby', 'label' => 'Emby'],
+                    ['value' => 'plex', 'label' => 'Plex'],
                 ],
                 'description' => 'Only for "Paywarr\'s own". The URL and API key below are then the media server\'s.',
             ],
@@ -337,7 +338,7 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => true,
                 'encrypted' => true,
-                'description' => 'Wizarr -> Settings -> API Keys. Silo -> Admin -> API Keys, with Full access (a key with only admin:users cannot make invitations). Jellyfin -> Dashboard -> API Keys; Emby -> Settings -> API Keys.',
+                'description' => 'Wizarr → Settings → API Keys. Silo → Admin → API Keys (Full access). Jellyfin → Dashboard → API Keys. Emby → Settings → API Keys. Plex: the server owner’s Plex token.',
             ],
             [
                 'name' => 'refund_action',
@@ -803,6 +804,9 @@ class Wizarr extends Server
         try {
             $client = $this->client();
             $client->status();
+            if ($client instanceof PlexAccessClient) {
+                $client->libraries();
+            }
 
             $verified = array_filter($client->servers(), fn ($server) => !empty($server['verified']));
             if (empty($verified)) {
@@ -1398,7 +1402,12 @@ class Wizarr extends Server
 
         // Never redeemed: withdraw the link so it cannot be used while suspended.
         if ($invitation && ($invitation['status'] ?? '') !== 'used') {
-            $this->deleteInvitationQuietly((int) $invitation['id']);
+            $client = $this->client();
+            if ($client instanceof PlexAccessClient) {
+                $client->withdrawUnusedInvitation((int) $invitation['id']);
+            } else {
+                $this->deleteInvitationQuietly((int) $invitation['id']);
+            }
             $this->forgetInvitation($service);
 
             return;
@@ -1566,7 +1575,12 @@ class Wizarr extends Server
         }
 
         if ($invitation) {
-            $this->deleteInvitationQuietly((int) $invitation['id']);
+            $client = $this->client();
+            if ($client instanceof PlexAccessClient && ($invitation['status'] ?? '') !== 'used') {
+                $client->withdrawUnusedInvitation((int) $invitation['id']);
+            } else {
+                $this->deleteInvitationQuietly((int) $invitation['id']);
+            }
         }
 
         $this->forgetInvitation($service);
@@ -1584,6 +1598,16 @@ class Wizarr extends Server
     private function client(): WizarrClient|SiloClient|OwnClient
     {
         if ($this->config('backend') === 'own') {
+            if ($this->config('media_type') === 'plex') {
+                $host = trim((string) $this->config('host'));
+                $urls = $this->plexUrls();
+
+                return $this->client ??= new PlexAccessClient(
+                    new PlexClient($host, (string) $this->config('api_key'), self::plexClientId(), $urls['plex_tv'], $urls['clients']),
+                    $host,
+                    (string) $this->config('public_url'),
+                );
+            }
             return $this->client ??= new OwnClient(
                 (string) ($this->config('media_type') ?: 'jellyfin'),
                 (string) $this->config('host'),
@@ -1775,6 +1799,9 @@ class Wizarr extends Server
     private function inviteButton(string $url, string $server = ''): array
     {
         $label = $server !== '' ? self::t('Create your user on :server', ['server' => $server]) : self::t('Create your user');
+        if ($this->isOwn() && $this->config('media_type') === 'plex') {
+            $label = self::t('Get Plex access');
+        }
 
         return ['type' => 'button', 'label' => $label, 'url' => $url, 'target' => '_blank'];
     }
