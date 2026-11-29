@@ -27,7 +27,7 @@ trait Settings
             'anniversary_months', 'anniversary_reward', 'anniversary_amount', 'friend_pass'],
         'Discord' => ['discord_invite_url', 'discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token', 'discord_public_key', 'announce_channel_id',
             'discord_gate_shop', 'discord_suspend_leavers', 'discord_grace_hours'],
-        'Connections' => ['seerr_url', 'seerr_public_url', 'seerr_api_key', 'seerr2_url', 'seerr2_public_url', 'seerr2_api_key', 'seerr3_url', 'seerr3_public_url', 'seerr3_api_key', 'tracearr_url', 'tracearr_api_key', 'sonarr_url', 'sonarr_api_key', 'radarr_url', 'radarr_api_key'],
+        'Connections' => ['seerr_url', 'seerr_public_url', 'seerr_api_key', 'seerr2_url', 'seerr2_public_url', 'seerr2_api_key', 'seerr3_url', 'seerr3_public_url', 'seerr3_api_key', 'tracearr_url', 'tracearr_api_key', 'plex_url', 'plex_token', 'sonarr_url', 'sonarr_api_key', 'radarr_url', 'radarr_api_key'],
         'Alerts and clean-up' => ['alert_webhook', 'heartbeat_url', 'cleanup_disable_days', 'cleanup_delete_days'],
     ];
 
@@ -87,6 +87,18 @@ trait Settings
         }
         self::storePut('settings', $stored);
         self::forgetGlobalSettings();
+    }
+
+    /** Changes some shop-wide settings and keeps the rest; an empty secret keeps the stored one. */
+    public static function updateGlobalSettings(array $changes): void
+    {
+        $current = self::globalSettings() ?? [];
+        foreach ($changes as $key => $value) {
+            if (in_array($key, self::secretKeys(), true) && ($value === null || $value === '')) {
+                unset($changes[$key]);
+            }
+        }
+        self::saveGlobalSettings(array_merge($current, $changes), self::secretKeys());
     }
 
     private static function encryptSetting(string $value): string

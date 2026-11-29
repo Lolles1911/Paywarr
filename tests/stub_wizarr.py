@@ -72,6 +72,12 @@ def fresh_state() -> dict:
         "invitations": [],
         "users": [],
         "reset_tokens": [],
+        # Plex: the server at / and /identity, plex.tv under /plextv, clients.plex.tv under /plexclients.
+        "plex": {"token": "plex-token", "machine": "machine-1", "pin_token": None, "shares": [
+            {"id": 501, "machineIdentifier": "machine-1", "invitedId": 9001, "invited": {"id": 9001, "username": "anna", "email": "anna@example.com"}},
+            {"id": 502, "machineIdentifier": "machine-1", "invitedId": 9002, "invited": {"id": 9002, "username": "freeloader", "email": "free@example.com"}},
+            {"id": 503, "machineIdentifier": "other-server", "invitedId": 9003, "invited": {"id": 9003, "username": "elsewhere", "email": "else@example.com"}},
+        ]},
         # Discord (served under /discord/api/v10, not part of Wizarr)
         # Seerr (served under /seerr/api/v1). User 1 is the owner, as in Seerr.
         # "media": the one media server type Seerr is connected to (Jellyfin or Emby).
@@ -183,6 +189,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path.startswith("/_test/"):
             return self.handle_test(path, body)
+
+        plex = self.handle_plex(method, path)
+        if plex:
+            return
 
         if path.startswith("/discord/api/v10/"):
             return self.handle_discord(method, path[len("/discord/api/v10"):], body)
@@ -489,6 +499,42 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, {"permissions": u["permissions"]})
         return self.send_json(404, {"message": "not found"})
 
+    def handle_plex(self, method: str, path: str) -> bool:
+        p = STATE["plex"]
+        token = self.headers.get("X-Plex-Token")
+        if path == "/identity":
+            self.send_json(200, {"MediaContainer": {"machineIdentifier": p["machine"], "version": "1.41.0"}})
+            return True
+        if path == "" and token is not None:
+            if token != p["token"]:
+                self.send_json(401, {"error": "unauthorized"})
+            else:
+                self.send_json(200, {"MediaContainer": {"machineIdentifier": p["machine"], "friendlyName": "Waffle Plex", "version": "1.41.0"}})
+            return True
+        if path == "/plextv/api/v2/pins" and method == "POST":
+            self.send_json(201, {"id": 4242, "code": "pin-code"})
+            return True
+        if path == "/plextv/api/v2/pins/4242":
+            self.send_json(200, {"id": 4242, "authToken": p["pin_token"]})
+            return True
+        if not (path.startswith("/plextv/") or path.startswith("/plexclients/")):
+            return False
+        if token != p["token"]:
+            self.send_json(401, {"error": "unauthorized"})
+            return True
+        if path == "/plextv/api/v2/user":
+            self.send_json(200, {"username": "waffle-owner"})
+        elif path == "/plexclients/api/v2/shared_servers/owned/accepted":
+            self.send_json(200, p["shares"])
+        elif path.startswith("/plexclients/api/v2/shared_servers/") and method == "DELETE":
+            share_id = int(path.rsplit("/", 1)[1])
+            p["shares"] = [s for s in p["shares"] if s["id"] != share_id]
+            STATE["requests"].append({"method": method, "path": "plex:unshare:" + str(share_id), "body": {}})
+            self.send_raw(204, None, {})
+        else:
+            self.send_json(404, {"error": "unknown plex path"})
+        return True
+
     def handle_discord(self, method: str, path: str, body: dict = None) -> None:
         """Discord's REST answers for the calls the extension makes."""
         d = STATE["discord"]
@@ -614,6 +660,8 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["next_user_id"] = body["next_user_id"]
             if "discord" in body:
                 STATE["discord"].update(body["discord"])
+            if "plex" in body:
+                STATE["plex"].update(body["plex"])
             for name in ("seerr", "seerr2", "seerr3"):
                 if name in body:
                     STATE[name].update(body[name])
