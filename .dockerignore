@@ -1,0 +1,5 @@
+.git
+build/*/.git
+node_modules
+tests
+screenshots

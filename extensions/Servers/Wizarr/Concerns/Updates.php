@@ -69,7 +69,7 @@ trait Updates
                         $row['error'] = 'GitHub answered ' . $php->status() . '.';
                     }
                 } catch (Throwable $e) {
-                    $row['error'] = 'GitHub could not be reached: ' . $e->getMessage();
+                    $row['error'] = 'GitHub could not be reached right now.';
                 }
                 $out[$key] = $row;
             }
@@ -78,13 +78,63 @@ trait Updates
         });
     }
 
-    /** How many have a newer version (for the menu badge). */
+    /** How many have a newer version (for the menu badge); a newer Paymenter only once Paywarr was checked with it. */
     public static function updatesWaiting(): int
     {
         try {
-            return count(array_filter(self::updateStatus(), fn ($r) => $r['latest'] && version_compare($r['latest'], $r['installed'], '>')));
+            $paymenter = self::paymenterStatus();
+            $paymenterReady = $paymenter['latest'] !== null && version_compare($paymenter['latest'], $paymenter['installed'], '>') && $paymenter['state'] === 'tested';
+
+            return count(array_filter(self::updateStatus(), fn ($r) => $r['latest'] && version_compare($r['latest'], $r['installed'], '>'))) + ($paymenterReady ? 1 : 0);
         } catch (Throwable $e) {
             return 0;
         }
+    }
+
+    /** Paywarr complete in Docker (the image writes this file). */
+    public static function inDocker(): bool
+    {
+        return is_file('/app/paywarr-versions.txt');
+    }
+
+    /**
+     * Paymenter itself: the installed and the newest release, and whether
+     * Paywarr was checked with the newest (paymenter-compat.json on GitHub,
+     * kept by the weekly Paymenter check). Every 6 hours.
+     *
+     * @return array{installed: string, latest: ?string, state: string, tested: list<string>, error: string}
+     *                                                                                                   state: tested | broken | unchecked | unknown
+     */
+    public static function paymenterStatus(bool $fresh = false): array
+    {
+        if ($fresh) {
+            Cache::forget('paywarr:paymenter-update');
+        }
+
+        return Cache::remember('paywarr:paymenter-update', 6 * 3600, function () {
+            $installed = ltrim((string) config('app.version'), 'v');
+            $row = ['installed' => $installed, 'latest' => null, 'state' => 'unknown', 'tested' => [], 'error' => ''];
+            try {
+                $release = Http::timeout(10)->withHeaders(['Accept' => 'application/vnd.github+json'])->get('https://api.github.com/repos/Paymenter/Paymenter/releases/latest');
+                $tag = $release->successful() ? (string) ($release->json()['tag_name'] ?? '') : '';
+                $row['latest'] = preg_match('/^v?(\d+\.\d+\.\d+)$/', $tag, $m) ? $m[1] : null;
+                $compat = Http::timeout(10)->get('https://raw.githubusercontent.com/' . self::UPDATE_SOURCES['paywarr']['repo'] . '/main/paymenter-compat.json');
+                $data = $compat->successful() ? $compat->json() : null;
+                if (is_array($data)) {
+                    $row['tested'] = array_values(array_filter((array) ($data['tested'] ?? []), 'is_string'));
+                    $broken = array_values(array_filter((array) ($data['broken'] ?? []), 'is_string'));
+                    if ($row['latest'] !== null) {
+                        $row['state'] = in_array($row['latest'], $broken, true) ? 'broken' : (in_array($row['latest'], $row['tested'], true) ? 'tested' : 'unchecked');
+                    }
+                }
+                if ($row['latest'] === null) {
+                    $row['error'] = 'GitHub answered ' . $release->status() . '.';
+                }
+            } catch (Throwable $e) {
+                $row['error'] = 'GitHub could not be reached right now.';
+            }
+
+            return $row;
+        });
     }
 }

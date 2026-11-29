@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Paywarr</Name>
+  <Repository>ghcr.io/lolles1911/paywarr-complete:latest</Repository>
+  <Registry>https://github.com/Lolles1911/paywarr-seasons/pkgs/container/paywarr-complete</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/Lolles1911/paywarr</Support>
+  <Project>https://github.com/Lolles1911/paywarr</Project>
+  <Overview>Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons and the WaffleHub theme: subscriptions for Plex, Jellyfin, Emby and Silo through Wizarr. The image is private: log in to ghcr.io once on Unraid first (see docker/README.md). First admin: the container's icon → Console → paywarr-admin.</Overview>
+  <Category>Tools: Other</Category>
+  <WebUI>http://[IP]:[PORT:80]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/Lolles1911/paywarr/main/assets/logo.svg</Icon>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
+  <Config Name="Web port" Target="80" Default="8095" Mode="tcp" Description="The port Paymenter answers on. Put a reverse proxy with https in front of it." Type="Port" Display="always" Required="true" Mask="false">8095</Config>
+  <Config Name="Address (APP_URL)" Target="APP_URL" Default="" Mode="" Description="The address customers open, e.g. https://wafflehub.net. Used the first time (Paymenter keeps its own setting after that)." Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="Shop name" Target="SITE_NAME" Default="WaffleHub" Mode="" Description="The shop's name, the first time." Type="Variable" Display="always" Required="false" Mask="false">WaffleHub</Config>
+  <Config Name="Time zone" Target="TZ" Default="Europe/Copenhagen" Mode="" Description="" Type="Variable" Display="always" Required="false" Mask="false">Europe/Copenhagen</Config>
+  <Config Name="Settings and key" Target="/app/var" Default="/mnt/user/appdata/paywarr/var" Mode="rw" Description="The key (APP_KEY), and the SQLite database when no MariaDB is set. Back it up." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/paywarr/var</Config>
+  <Config Name="Uploads" Target="/app/storage/app/public" Default="/mnt/user/appdata/paywarr/public" Mode="rw" Description="Logos and files uploaded in Paymenter." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/paywarr/public</Config>
+  <Config Name="Logs" Target="/app/storage/logs" Default="/mnt/user/appdata/paywarr/logs" Mode="rw" Description="" Type="Path" Display="advanced" Required="false" Mask="false">/mnt/user/appdata/paywarr/logs</Config>
+  <Config Name="MariaDB host (empty: SQLite)" Target="DB_HOST" Default="" Mode="" Description="Optional: the MariaDB/MySQL container's name or IP. Empty: a SQLite database in Settings and key." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="MariaDB port" Target="DB_PORT" Default="3306" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">3306</Config>
+  <Config Name="MariaDB database" Target="DB_DATABASE" Default="paymenter" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">paymenter</Config>
+  <Config Name="MariaDB user" Target="DB_USERNAME" Default="paymenter" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">paymenter</Config>
+  <Config Name="MariaDB password" Target="DB_PASSWORD" Default="" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+</Container>

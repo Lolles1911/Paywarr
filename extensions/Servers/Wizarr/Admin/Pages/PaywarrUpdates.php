@@ -50,12 +50,17 @@ class PaywarrUpdates extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Checked on GitHub every 6 hours. Updating is done on the server, with the commands below.';
+        return Wizarr::inDocker()
+            ? 'Checked on GitHub every 6 hours. In Docker, updating is building the image again (below).'
+            : 'Checked on GitHub every 6 hours. Updating is done on the server, with the commands below.';
     }
 
     protected function getHeaderActions(): array
     {
-        return [Action::make('check')->label('Check now')->icon('ri-refresh-line')->color('gray')->action(fn () => Wizarr::updateStatus(true))];
+        return [Action::make('check')->label('Check now')->icon('ri-refresh-line')->color('gray')->action(function () {
+            Wizarr::updateStatus(true);
+            Wizarr::paymenterStatus(true);
+        })];
     }
 
     public function content(Schema $schema): Schema
@@ -79,7 +84,12 @@ class PaywarrUpdates extends Page
                 $commands[] = 'cd ' . $row['folder'] . ' && git pull && bash install.sh /opt/paymenter';
             }
         }
-        if ($commands) {
+        $sections[] = $this->paymenterSection();
+        if ($commands && Wizarr::inDocker()) {
+            $sections[] = Section::make('Update the Docker image')->schema([Text::make(new HtmlString(
+                'On GitHub: <strong>paywarr-seasons → Actions → Docker (Paywarr complete) → Run workflow</strong> (it takes the newest releases). '
+                . 'Then in Unraid: <strong>Docker → Check for Updates → apply update</strong>.'))]);
+        } elseif ($commands) {
             $commands[] = 'cd /opt/paymenter && sudo -u www-data XDG_CONFIG_HOME=/tmp php artisan optimize:clear';
             $commands[] = 'sudo systemctl restart php8.3-fpm paymenter';
             $sections[] = Section::make('Update on the server')->description('Adjust the folders if yours differ.')->schema([
@@ -88,5 +98,30 @@ class PaywarrUpdates extends Page
         }
 
         return $schema->components($sections ?: [Section::make()->schema([Text::make('Nothing to check.')])]);
+    }
+
+    /** Paymenter itself: installed, newest, and whether Paywarr was checked with the newest. */
+    private function paymenterSection(): Section
+    {
+        $p = Wizarr::paymenterStatus();
+        $newer = $p['latest'] !== null && $p['installed'] !== '' && version_compare($p['latest'], $p['installed'], '>');
+        [$color, $text] = match (true) {
+            $p['error'] !== '' => ['gray', $p['error']],
+            !$newer => ['gray', 'Up to date.'],
+            $p['state'] === 'tested' => ['success', 'Paywarr was checked with ' . $p['latest'] . ': safe to update.'],
+            $p['state'] === 'broken' => ['danger', 'Paywarr does not work with ' . $p['latest'] . ' yet. Stay on ' . $p['installed'] . ' until a Paywarr update says so.'],
+            default => ['warning', 'Not checked with Paywarr yet. The weekly check (Mondays) tries it; wait for "safe to update" here.'],
+        };
+        $how = !$newer || in_array($p['state'], ['broken', 'unknown'], true) ? '' : (Wizarr::inDocker()
+            ? 'Docker: on GitHub <strong>paywarr-seasons → Actions → Docker (Paywarr complete) → Run workflow</strong>, with <strong>Paymenter version</strong> v' . e((string) $p['latest'])
+                . '. Then in Unraid: <strong>Check for Updates → apply update</strong>. Back up first; to go back, run it again with v' . e($p['installed']) . '.'
+            : 'Follow Paymenter\'s own update guide (paymenter.org → Docs → Updating), then run <code>bash install.sh</code> for Paywarr again.');
+
+        return Section::make('Paymenter')->columns(['default' => 1, 'lg' => 3])->schema([
+            TextEntry::make('paymenterInstalled')->label('Installed')->state($p['installed'] !== '' ? $p['installed'] : '—'),
+            TextEntry::make('paymenterLatest')->label('Newest')->state($p['latest'] ?? '—')->badge()->color($color)->helperText($text),
+            TextEntry::make('paymenterTested')->label('Checked with Paywarr')->state($p['tested'] !== [] ? implode(', ', array_slice(array_reverse($p['tested']), 0, 5)) : '—'),
+            Text::make(new HtmlString($how))->columnSpanFull(),
+        ]);
     }
 }

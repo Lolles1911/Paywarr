@@ -4789,6 +4789,14 @@ test('Plex page: while a sign-in waits, the section itself asks plex.tv again (w
     ok(str_contains($code, "Action::make('checkNow')"), 'and a button to check by hand');
 });
 
+test('Docker: the Paymenter in the image is one Paywarr was checked with', function () {
+    $compat = json_decode((string) file_get_contents(__DIR__ . '/../paymenter-compat.json'), true);
+    ok(is_array($compat) && is_array($compat['tested'] ?? null) && is_array($compat['broken'] ?? null), 'paymenter-compat.json reads');
+    ok(preg_match('/^ARG PAYMENTER_VERSION=v(\d+\.\d+\.\d+)$/m', (string) file_get_contents(__DIR__ . '/../docker/Dockerfile'), $m) === 1, 'the Dockerfile names its Paymenter');
+    ok(in_array($m[1], $compat['tested'], true), 'Paymenter ' . $m[1] . ' is in "tested"');
+    ok(!str_contains((string) file_get_contents(__DIR__ . '/../docker/entrypoint.sh'), 'DB_PASSWORD='), 'the database password is never written to a file');
+});
+
 test('settings page: secrets are never filled into the form', function () {
     $code = file_get_contents(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/PaywarrSettings.php');
     ok(str_contains($code, 'Wizarr::secretKeys(), true)') && str_contains($code, '$fill[$name] = null;'), 'secrets left empty');
