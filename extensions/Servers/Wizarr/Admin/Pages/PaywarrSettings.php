@@ -9,16 +9,14 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Throwable;
 
-/**
- * Paywarr → Settings: everything for the whole shop, in tabs. The Wizarr
- * server in Paymenter keeps only how to reach Wizarr or Silo.
- */
+/** Shop-wide settings. Media connections are managed under Servers. */
 class PaywarrSettings extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'ri-settings-3-line';
@@ -38,6 +36,15 @@ class PaywarrSettings extends Page
 
     private const ICONS = ['Shop' => 'ri-store-2-line', 'Reminders' => 'ri-alarm-line', 'Loyalty' => 'ri-heart-line', 'Discord' => 'ri-discord-line',
         'Connections' => 'ri-plug-line', 'Alerts and clean-up' => 'ri-notification-3-line'];
+
+    private const TAB_HELP = [
+        'Shop' => 'Control the storefront, welcome email, refunds and customer requests.',
+        'Reminders' => 'Choose when Paywarr sends reminders, surveys and updates about new titles.',
+        'Loyalty' => 'Manage subscription pauses, referrals, friend passes and returning-customer offers.',
+        'Discord' => 'Connect Discord for sign-in, membership checks and announcements.',
+        'Connections' => 'Set up Seerr, Tracearr, the Plex share audit, Sonarr and Radarr. Add Plex, Jellyfin, Emby and Silo for subscription access under Servers.',
+        'Alerts and clean-up' => 'Set up service alerts and decide when Paywarr may disable or delete unassigned accounts.',
+    ];
 
     public static function canAccess(): bool
     {
@@ -96,7 +103,7 @@ class PaywarrSettings extends Page
         $fields = self::fields();
         $tabs = [];
         foreach (Wizarr::SETTING_TABS as $label => $names) {
-            $components = [];
+            $components = [Text::make(self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
             foreach ($names as $name) {
                 if (isset($fields[$name])) {
                     try {

@@ -234,7 +234,7 @@ trait Admin
         }
         $keep = array_values(array_intersect($this->idList((string) ($properties[self::PROP_SERVERS] ?? '')), $existing));
         if (!$keep && !array_intersect($this->idList($settings['server_ids'] ?? null), $existing) && trim((string) ($properties[self::MEDIA_OPTION] ?? '')) === '') {
-            throw new DisplayException('Product "' . ($service->product->name ?? '') . '" uses a media server that no longer exists in Wizarr. Choose the new one on the product first (Paywarr → Libraries per product, or edit the product). Nothing was changed.');
+            throw new DisplayException('Product "' . ($service->product->name ?? '') . '" uses a media server that no longer exists. Update the server in the product settings before sending a new invitation.');
         }
 
         // Then change: forget the gone servers and users, and invite again.
@@ -313,7 +313,7 @@ trait Admin
         $this->syncSeerrQuietly($service, $status === 'active' ? 'active' : ($status === 'suspended' ? 'suspended' : 'ended'));
         $this->forgetCustomerCaches($service);
         if ($missing && !$found) {
-            throw new DisplayException('The user ' . implode('; ', $missing) . ' is no longer in Wizarr (deleted, or renamed or re-imported there). Check Wizarr\'s users; if it is gone (e.g. a new media server), use "Re-invite missing users". Nothing was changed.');
+            throw new DisplayException('The user ' . implode('; ', $missing) . ' could not be matched on the media server. Check the account on the server. If it was removed, use "Re-invite missing users".');
         }
         if ($spent && !$found) {
             throw new DisplayException('The link on ' . implode(', ', $spent) . ' was used, but no user was made (e.g. a Plex share that failed). Use "Allow a new link" or "New invitation".');
@@ -729,7 +729,7 @@ trait Admin
             $parts[] = '<a href="' . e(url('admin/paywarr-checks')) . '" style="font-weight:600;text-decoration:underline">Paymenter\'s queue stands still since ' . e(date('M j, H:i', $queue)) . '</a>';
         }
         if ($down > 0) {
-            $parts[] = '<a href="' . e(url('admin/paywarr-status')) . '" style="font-weight:600;text-decoration:underline">' . $down . ' media servers or Wizarr not answering</a>';
+            $parts[] = '<a href="' . e(url('admin/paywarr-status')) . '" style="font-weight:600;text-decoration:underline">' . $down . ' media connection(s) need attention</a>';
         }
         if ($problems > 0) {
             $parts[] = '<a href="' . e(url('admin/paywarr-customers')) . '" style="font-weight:600;text-decoration:underline">' . $problems . ' customer(s) to look at</a>';

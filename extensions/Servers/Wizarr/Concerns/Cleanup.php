@@ -126,7 +126,7 @@ trait Cleanup
             }
             foreach ($backend['invitations'] as $invitation) {
                 $expires = strtotime((string) $invitation['expires']) ?: null;
-                if ($invitation['owner'] === null && $invitation['status'] === 'expired' && $expires !== null && $now - $expires >= 7 * 86400) {
+                if ($invitation['owner'] === null && empty($invitation['ownership_conflict']) && $invitation['status'] === 'expired' && $expires !== null && $now - $expires >= 7 * 86400) {
                     try {
                         $act($backend, 'invitation', (int) $invitation['id']);
                         $done[] = 'Removed expired invitation ' . $invitation['code'];
@@ -153,6 +153,6 @@ trait Cleanup
     {
         $server = Server::with('settings')->find($serverId);
 
-        return $server ? new static(\App\Helpers\self::serverSettings($server)) : $this;
+        return $server ? new static(self::serverSettings($server)) : $this;
     }
 }

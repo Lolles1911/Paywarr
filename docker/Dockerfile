@@ -20,8 +20,10 @@ LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
 
 COPY --chown=nginx:nginx extensions/Servers/Wizarr /app/extensions/Servers/Wizarr
-COPY tools/paymenter-server-label.sh /tmp/paymenter-server-label.sh
-RUN sh /tmp/paymenter-server-label.sh /app && rm /tmp/paymenter-server-label.sh
+COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh /tmp/
+RUN sh /tmp/paymenter-server-label.sh /app \
+ && sh /tmp/paymenter-dashboard-hook.sh /app \
+ && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh
 COPY --chown=nginx:nginx build/stats/extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 # Extras only when they are there (a bind mount, so a missing folder is no error).
 RUN --mount=type=bind,source=build,target=/build \

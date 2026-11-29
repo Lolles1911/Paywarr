@@ -1,4 +1,7 @@
 {
+    "Connect your first media server": "Tilslut din første medieserver",
+    "In Servers, choose Paywarr and connect Plex, Jellyfin, Emby or Silo to start sending invitations.": "Vælg Paywarr under Servers, og tilslut Plex, Jellyfin, Emby eller Silo for at kunne sende invitationer.",
+    "Add a media server": "Tilføj en medieserver",
     "\"Request in Silo\" opens the title in Silo, where you request it with your own account.": "\"Anmod i Silo\" åbner titlen i Silo, hvor du anmoder om den med din egen konto.",
     "1 day": "1 dag",
     "1 day left": "1 dag tilbage",

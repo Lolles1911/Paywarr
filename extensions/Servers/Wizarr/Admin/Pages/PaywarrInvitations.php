@@ -68,6 +68,11 @@ class PaywarrInvitations extends Page implements HasTable
         return (bool) Auth::user()?->hasPermission('admin.services.update');
     }
 
+    public function getSubheading(): ?string
+    {
+        return 'Follow each link from the subscription owner to the media account. Resend an existing link or replace it with a new invitation for an active subscription.';
+    }
+
     public function content(Schema $schema): Schema
     {
         return $schema->components([EmbeddedTable::make()]);

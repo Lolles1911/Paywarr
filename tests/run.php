@@ -2316,7 +2316,7 @@ test('languages: the client area, the box and the Discord button follow the lang
 test('languages: no Danish translation is left over (new texts may stay English: no new Danish lines)', function () {
     $dir = __DIR__ . '/../extensions/Servers/Wizarr';
     $code = '';
-    $files = ['Wizarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php'];
+    $files = ['Wizarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php', 'resources/views/admin/dashboard-setup.blade.php'];
     foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Concerns/*.php') as $concern) {
         $files[] = 'Concerns/' . basename($concern);
     }
@@ -2705,6 +2705,7 @@ test('Silo: first payment makes one link invitation for an ordinary account, wit
     $create = array_values(array_filter(siloState()['requests'], fn ($r) => $r['method'] === 'POST'));
     same([['delivery' => 'link', 'role' => 'user', 'note' => 'Paymenter', 'library_ids' => ['1']]], array_column($create, 'body'), 'exactly what Silo accepts');
     ok(str_starts_with($data['invite_url'], 'https://silo.example.com/invite#'), 'Silo\'s own link: ' . $data['invite_url']);
+    same('', $data['invite_valid_for'], 'the mail must not claim that Silo uses the product expiry');
     same($data['invite_url'], grantProp($service, 'wizarr_invite_url'), 'link stored, as Silo never shows it again');
 
     $actions = silo()->getActions($service, siloSettings(), $service->propertyArray());
@@ -2835,6 +2836,15 @@ test('fresh Paywarr: an empty or retired connection never falls back to the gate
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/')), 'no gateway requests were made');
 });
 
+test('direct servers: a missing main library never falls back to default access', function () {
+    foreach ([own(), silo()] as $connection) {
+        $service = service();
+        throws(fn () => $connection->createServer($service, ownSettings(['library_ids' => ['9999']]), []),
+            'selected libraries are unavailable', 'missing explicit library stops provisioning');
+        same(null, grantProp($service, 'wizarr_invite_code'), 'no invitation was issued');
+    }
+});
+
 test('direct servers: one Silo subscription grants a separate Plex invitation and manages both', function () {
     \App\Models\Property::$rows = [];
     $base = $GLOBALS['STUB'];
@@ -2853,6 +2863,7 @@ test('direct servers: one Silo subscription grants a separate Plex invitation an
     same(['21:101', '21:202'], array_column($fields['additional_library_ids']['options'], 'value'), 'libraries are scoped to the additional server');
 
     $issued = $ext->createServer($service, $settings, []);
+    same('', $issued['invite_valid_for'], 'mixed links do not have a common expiry');
     same(['Silo', 'Family Plex'], array_column($issued['invites'], 'server'), 'one invitation per server');
     $retried = $ext->createServer($service, $settings, props($service));
     same(array_column($issued['invites'], 'url'), array_column($retried['invites'], 'url'), 'a job retry reuses both links');
@@ -3680,7 +3691,7 @@ test('admin: sync of a known user that Wizarr no longer has says so, and marks n
     $service->unsetRelation('properties');
     ext()->adminDeleteInvitation((int) state()['invitations'][0]['id']);   // the used link is cleaned up in Wizarr
     stub('/_test/set-user', ['id' => 1, 'username' => 'renamed']);       // and the user renamed there
-    tellsCustomer(fn () => ext()->adminSync($service), 'mette on Jellyfin is no longer in Wizarr', 'told');
+    tellsCustomer(fn () => ext()->adminSync($service), 'mette on Jellyfin could not be matched', 'told');
     same('1:mette:jellyfin', grantProp($service, 'wizarr_users'), 'the known user is kept');
     ok(empty($service->propertyArray()['wizarr_link_failed']), 'not a failed link: the old mark is cleared');
 });
@@ -3731,7 +3742,7 @@ test('admin: re-invite when the media server itself is gone from Wizarr: the pro
     }
     $stuck->properties()->updateOrCreate(['key' => 'wizarr_servers'], ['name' => 'x', 'value' => '9']);
     $stuck->unsetRelation('properties');
-    tellsCustomer(fn () => ext()->adminReinvite($stuck, false), 'Choose the new one on the product first', 'the product still points to the old server');
+    tellsCustomer(fn () => ext()->adminReinvite($stuck, false), 'Update the server in the product settings', 'the product still points to the old server');
     same('78:x:jellyfin', grantProp($stuck, 'wizarr_users'), 'and nothing was changed');
 });
 
@@ -4827,13 +4838,16 @@ test('clean-up: users without a subscription switched off, later deleted; kept o
         ['id' => 1, 'username' => 'leftover', 'server' => 'Jellyfin', 'type' => 'jellyfin', 'disabled' => false, 'owner' => null],
         ['id' => 2, 'username' => 'mette', 'server' => 'Jellyfin', 'type' => 'jellyfin', 'disabled' => false, 'owner' => ['service' => 1]],
         ['id' => 3, 'username' => 'friend', 'server' => 'Jellyfin', 'type' => 'jellyfin', 'disabled' => false, 'owner' => null],
-    ], 'invitations' => [['id' => 9, 'code' => 'OLD', 'status' => 'expired', 'expires' => date(DATE_ATOM, $now - 10 * 86400), 'owner' => null]]];
+    ], 'invitations' => [
+        ['id' => 9, 'code' => 'OLD', 'status' => 'expired', 'expires' => date(DATE_ATOM, $now - 10 * 86400), 'owner' => null],
+        ['id' => 10, 'code' => 'CHECK', 'status' => 'expired', 'expires' => date(DATE_ATOM, $now - 10 * 86400), 'owner' => null, 'ownership_conflict' => true],
+    ]];
     $did = [];
     $act = function ($b, $action, $id) use (&$did) { $did[] = $action . ' ' . $id; };
     \Paymenter\Extensions\Servers\Wizarr\Wizarr::setCleanupKeep('wizarr|x|3', true);
     $on = ['cleanup_disable_days' => '14', 'cleanup_delete_days' => '30'];
     ext($on)->runCleanup([$backend], $now, $act);
-    same(['invitation 9'], $did, 'day one: only the old invitation');
+    same(['invitation 9'], $did, 'day one: deletes the old unassigned invitation and keeps the one with an ownership conflict');
     ext($on)->runCleanup([$backend], $now + 15 * 86400, $act);
     same(['invitation 9', 'disable 1', 'invitation 9'], $did, 'after 14 days: switched off; the friend is kept');
     ext($on)->runCleanup([$backend], $now + 46 * 86400, $act);

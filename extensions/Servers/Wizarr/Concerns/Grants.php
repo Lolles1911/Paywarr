@@ -527,6 +527,10 @@ trait Grants
         $libraryIds = $this->idList($given !== '' ? $given : ($settings['library_ids'] ?? null));
         if ($additional) {
             $libraryIds = $this->additionalLibraryIds($settings);
+        } elseif ($libraryIds && ($this->isOwn() || $this->isSilo())) {
+            if (array_diff($libraryIds, array_column($this->client()->libraries(), 'id'))) {
+                throw new WizarrException('One or more selected libraries are unavailable on the main media server. Update the library selection on the product or subscription.');
+            }
         } elseif ($libraryIds && $this->grant !== '') {
             // The product lists libraries of all its servers; this invitation
             // only takes this server's. None of them chosen: the server's default.

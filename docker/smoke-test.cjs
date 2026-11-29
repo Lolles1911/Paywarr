@@ -2,8 +2,9 @@
 const { chromium } = require('playwright');
 (async () => {
   const base = process.env.BASE;
+  const fresh = process.env.PAYWARR_FRESH === '1';
   const browser = await chromium.launch();
-  const page = await browser.newPage();
+  const page = await browser.newPage(fresh ? { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } : {});
   const errors = [];
   page.on('response', (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
   page.on('pageerror', (e) => errors.push('script: ' + e.message));
@@ -11,14 +12,40 @@ const { chromium } = require('playwright');
   await page.fill('input[type=email]', 'smoke@example.com');
   await page.fill('input[type=password]', 'Smoke-pass-12345');
   await page.click('form button[type=submit]');
-  await page.waitForLoadState('networkidle');
-  const paths = ['/', '/admin', '/admin/extensions', '/admin/settings', '/admin/servers', '/admin/products',
-    '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-plex', '/admin/paywarr-updates', '/admin/paywarr-checks', '/admin/paywarr-notices'];
+  await page.waitForURL(url => url.pathname !== '/login');
+  const paths = fresh ? ['/admin'] : ['/', '/admin', '/admin/extensions', '/admin/settings', '/admin/servers', '/admin/products',
+    '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-invitations', '/admin/paywarr-libraries',
+    '/admin/paywarr-plex', '/admin/paywarr-updates', '/admin/paywarr-checks', '/admin/paywarr-notices'];
   for (const path of paths) {
     const r = await page.goto(base + path, { waitUntil: 'networkidle' });
     const status = r ? r.status() : 0;
     console.log(`${status} ${path}`);
-    if (status !== 200) errors.push(`${status} ${path}`);
+    if (status !== 200 || new URL(page.url()).pathname === '/login') errors.push(`${status} ${path} at ${page.url()}`);
+    if (path === '/admin' && status === 200) {
+      const prompt = page.locator('[data-paywarr-dashboard-setup]');
+      if (await prompt.isVisible() !== fresh) errors.push('Dashboard setup must only be visible before the first Paywarr server');
+      if (fresh && await prompt.isVisible()) {
+        if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) {
+          errors.push('The dashboard overflows on mobile');
+        }
+        await prompt.getByRole('link', { name: 'Add a media server' }).click();
+        await page.waitForURL('**/admin/servers/create');
+        await prompt.waitFor({ state: 'detached' });
+      }
+    }
+    if (path === '/admin/paywarr-settings' && status === 200) {
+      for (const [tab, help] of [
+        ['Shop', 'Control the storefront'],
+        ['Reminders', 'Choose when Paywarr sends reminders'],
+        ['Loyalty', 'Manage subscription pauses'],
+        ['Discord', 'Connect Discord for sign-in'],
+        ['Connections', 'Set up Seerr, Tracearr'],
+        ['Alerts and clean-up', 'Set up service alerts'],
+      ]) {
+        await page.getByRole('tab', { name: tab, exact: true }).click();
+        await page.getByText(help, { exact: false }).waitFor({ state: 'visible' });
+      }
+    }
   }
   await browser.close();
   if (errors.length) {

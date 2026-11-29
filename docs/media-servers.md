@@ -95,8 +95,8 @@ so check that address there too. Create the product as usual and choose
 
 Good to know:
 
-- How long an invitation link is valid is a setting in Silo; the product's
-  "Invitation link is valid for" is only used in the mail text, so set them alike.
+- Set invitation expiry in Silo. The product's invitation expiry applies to
+  Plex, Jellyfin and Emby links.
 - Set download and live TV permissions on the Silo access group or account.
 - **Requests on Silo** are Silo's own, not Seerr: the same `requests` option and
   request packages (see *Request packages*) switch them on per account with

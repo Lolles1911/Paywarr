@@ -43,6 +43,11 @@ class PaywarrLibraries extends Page implements HasTable
         return (bool) Auth::user()?->hasPermission('admin.products.view');
     }
 
+    public function getSubheading(): ?string
+    {
+        return 'Review the main media server and libraries for each product. Manage additional servers and their libraries in Edit product.';
+    }
+
     public function content(Schema $schema): Schema
     {
         return $schema->components([EmbeddedTable::make()]);
@@ -58,18 +63,18 @@ class PaywarrLibraries extends Page implements HasTable
             ->columns([
                 TextColumn::make('name')->label('Product')->description(fn (Product $record) => $record->category->name ?? '')->searchable(),
                 TextColumn::make('server.name')->label('Paymenter server'),
-                TextColumn::make('media')->label('Media servers')->state(fn (Product $record) => $this->mediaServers($record))->listWithLineBreaks()->placeholder('None chosen'),
-                TextColumn::make('libraries')->label('Libraries')->state(fn (Product $record) => $this->libraryNames($record))->listWithLineBreaks()->placeholder('The server\'s default'),
+                TextColumn::make('media')->label('Main media server')->state(fn (Product $record) => $this->mediaServers($record))->listWithLineBreaks()->placeholder('None chosen'),
+                TextColumn::make('libraries')->label('Libraries on main server')->state(fn (Product $record) => $this->libraryNames($record))->listWithLineBreaks()->placeholder('The server\'s default'),
                 TextColumn::make('details')->label('Product settings')->state(fn (Product $record) => $this->details($record))->listWithLineBreaks()->color('gray'),
             ])
             ->recordActions([
-                Action::make('libraries')->label('Choose libraries')->icon('ri-film-line')
-                    ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.products.update'))
-                    ->modalDescription('Applies to new invitations. Customers who already have a user keep the libraries they have.')
+                Action::make('libraries')->label('Choose main server libraries')->icon('ri-film-line')
+                    ->visible(fn (Product $record) => (bool) Auth::user()?->hasPermission('admin.products.update') && (bool) ($this->backend($record)['ok'] ?? false))
+                    ->modalDescription('Applies to new invitations on the main server. Existing accounts keep their current access.')
                     ->fillForm(fn (Product $record) => ['library_ids' => array_map('strval', $this->ids($this->settings($record)['library_ids'] ?? null))])
                     ->schema(fn (Product $record) => [
                         CheckboxList::make('library_ids')->label('Libraries')->options($this->libraryOptions($record))->columns(2)
-                            ->helperText('None chosen: each media server\'s default libraries.'),
+                            ->helperText('An empty selection uses the main server’s default libraries.'),
                     ])
                     ->action(function (Product $record, array $data) {
                         $record->settings()->updateOrCreate(['key' => 'library_ids'], ['type' => 'string', 'value' => json_encode(array_values($data['library_ids'] ?? []))]);
@@ -152,17 +157,18 @@ class PaywarrLibraries extends Page implements HasTable
         if ((int) ($settings['trial_days'] ?? 0) > 0) {
             $lines[] = 'Trial: ' . (int) $settings['trial_days'] . ' days';
         }
-        if (($settings['link_lifetime'] ?? '') !== '') {
-            $lines[] = 'Link valid ' . $settings['link_lifetime'] . ' days';
-        }
-        if ((int) ($settings['access_days'] ?? 0) > 0) {
-            $lines[] = 'Access ' . (int) $settings['access_days'] . ' days';
+        if (($this->backend($record)['kind'] ?? null) === 'silo') {
+            $lines[] = 'Main invitation expiry set in Silo';
+        } elseif (($settings['link_lifetime'] ?? '') !== '') {
+            $lifetime = $settings['link_lifetime'];
+            $lines[] = 'Link valid ' . match ((string) $lifetime) {
+                'never' => 'until used',
+                '1' => 'for 1 day',
+                default => 'for ' . (int) $lifetime . ' days',
+            };
         }
         if (!empty($settings['require_discord']) && $settings['require_discord'] !== '0') {
             $lines[] = 'Discord members only';
-        }
-        if (!empty($settings['allow_downloads']) && $settings['allow_downloads'] !== '0') {
-            $lines[] = 'Downloads allowed';
         }
 
         return $lines;

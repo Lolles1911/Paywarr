@@ -120,7 +120,7 @@ Seerr, Tracearr, Sonarr/Radarr and reminders live under
 | Main media server | Select the media server from that connection |
 | Additional media servers | Include other Paywarr connections in the same product. Each gets its own invitation |
 | Libraries | Choose libraries for the main and additional connections. An empty selection uses that server's defaults |
-| Invitation link is valid for | How long the customer has to create their user |
+| Invitation link is valid for | Expiry for Plex, Jellyfin and Emby links. Set Silo link expiry in Silo |
 | Where customers watch | Optional fallback for the Open button in the client area. Each connection can supply a Customer URL |
 | Trial: days | Only on a trial product; see *Trials* |
 | Requests included | See *Seerr as a paid add-on*, and for Silo *Silo* |

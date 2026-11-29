@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.0.0',
+    version: '2.1.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -946,7 +946,7 @@ class Wizarr extends Server
                     ['value' => '30', 'label' => '30 days'],
                     ['value' => 'never', 'label' => 'Until used'],
                 ],
-                'description' => 'How long the customer has to create their user. An expired link can be renewed from the client area.',
+                'description' => 'Applies to Plex, Jellyfin and Emby. Silo sets the expiry of its own links. Customers can renew an expired link from the client area.',
             ],
             [
                 'name' => 'login_url',
@@ -1355,7 +1355,9 @@ class Wizarr extends Server
     {
         $invites = [];
         $first = null;
+        $includesSilo = false;
         foreach ($invitations as $grant => $invitation) {
+            $includesSilo = $includesSilo || $this->withGrant((string) $grant, fn () => $this->grantConnection()->isSilo());
             $grantSettings = ['login_url' => $this->withGrant((string) $grant, fn () => $this->watchUrl($settings))] + $settings;
             $data = ($invitation['code'] ?? '') === ''
                 ? $this->accessMailData($grantSettings)
@@ -1365,6 +1367,9 @@ class Wizarr extends Server
             $invites[] = ['server' => $server, 'label' => $server . ($grant === '' ? '' : $this->withGrant((string) $grant, fn () => $this->seatSuffix())), 'url' => $data['invite_url'], 'code' => $data['invite_code']];
         }
         $first ??= $this->accessMailData($settings);
+        if ($includesSilo) {
+            $first['invite_valid_for'] = '';
+        }
 
         return $first + [
             'invites' => $invites,

@@ -3,6 +3,18 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.1.0 (2026-11-29)
+
+- **First-server setup on the admin dashboard.** The setup card opens the
+  server form and disappears after the first Paywarr server is added.
+- **Safer library access.** If a selected library on the main server is
+  unavailable, Paywarr stops the invitation and asks for an updated selection.
+- **Safer automatic clean-up.** Paywarr resolves the configured media server
+  and keeps expired invitations with conflicting ownership for review.
+- **Clearer admin settings and invitation emails.** The settings tabs explain
+  their purpose, the product library page identifies the main server, and
+  emails avoid stating a shared expiry when Silo controls one of the links.
+
 ## 2.0.0 (2026-11-29)
 
 - **Direct media server connections** for new installations. Add a Paywarr

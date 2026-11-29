@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts a Paywarr image with SQLite, makes an admin and a Wizarr
-# server, signs in and opens Paymenter's and Paywarr's pages. Exit 0 when all
+# Starts a Paywarr image with SQLite, checks onboarding, adds a Paywarr
+# server, then opens Paymenter's and Paywarr's pages. Exit 0 when all
 # answer without errors. Used by the weekly Paymenter check.
 #
 #   bash docker/smoke-test.sh paywarr:test
@@ -26,6 +26,7 @@ if [ "$code" != 200 ]; then
 fi
 
 docker exec "$NAME" paywarr-admin Smoke Test smoke@example.com 'Smoke-pass-12345' 1 >/dev/null
+BASE="http://127.0.0.1:$PORT" PAYWARR_FRESH=1 node "$(dirname "$0")/smoke-test.cjs"
 docker exec "$NAME" sh -c 'cd /app && . /usr/local/bin/paywarr-env && su-exec nginx php artisan tinker --execute="\App\Models\Server::create([\"name\"=>\"Smoke\",\"extension\"=>\"Wizarr\",\"type\"=>\"server\",\"enabled\"=>true]);" >/dev/null && su-exec nginx php artisan optimize:clear >/dev/null'
 
 BASE="http://127.0.0.1:$PORT" node "$(dirname "$0")/smoke-test.cjs"
