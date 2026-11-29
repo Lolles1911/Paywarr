@@ -6,7 +6,8 @@ use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Filament\Actions\Action;
-use Filament\Forms\Components\TextInput;
+use Filament\Actions\BulkAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -18,7 +19,9 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Collection;
 use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Throwable;
@@ -42,6 +45,19 @@ class PaywarrInvitations extends Page implements HasTable
 
     protected static ?string $slug = 'paywarr-invitations';
 
+    private const PROGRESS = [
+        'pending' => 'Unused',
+        'opened' => 'Opened',
+        'silo_unclaimed' => 'Waiting for Silo account',
+        'account_created' => 'Account created',
+        'plex_unconfirmed' => 'Plex acceptance unconfirmed',
+        'plex_accepted' => 'Plex share accepted',
+        'plex_unknown' => 'Plex share sent',
+        'paused' => 'Paused',
+        'used' => 'Used',
+        'expired' => 'Expired',
+    ];
+
     public static function canAccess(): bool
     {
         return (bool) Auth::user()?->hasPermission('admin.services.view');
@@ -62,36 +78,31 @@ class PaywarrInvitations extends Page implements HasTable
         return [
             Action::make('newInvitation')->label('New invitation')->icon('ri-mail-send-line')
                 ->visible(fn () => self::canChange())
-                ->modalDescription('Creates a link for each media server where the customer has no user. It replaces any unused link on that subscription.')
+                ->modalDescription('Creates links for the selected subscriptions where the customer still needs an account. It replaces their unused links.')
                 ->schema([
-                    TextInput::make('service')->label('Subscription ID')->integer()->minValue(1)->required(),
-                    Toggle::make('mail')->label('Email the link to the customer')->default(true),
+                    Select::make('services')->label('Subscriptions')->multiple()->searchable()->required()
+                        ->searchPrompt('Search by subscription ID, customer email or product')
+                        ->getSearchResultsUsing(fn (string $search) => $this->invitationTargets()->where(function (Builder $query) use ($search) {
+                            $query->whereHas('user', fn (Builder $user) => $user->where('email', 'like', '%' . $search . '%'))
+                                ->orWhereHas('product', fn (Builder $product) => $product->where('name', 'like', '%' . $search . '%'));
+                            if (ctype_digit($search)) {
+                                $query->orWhere($query->getModel()->getQualifiedKeyName(), (int) $search);
+                            }
+                        })->latest('id')->limit(25)->get()->mapWithKeys(fn (Service $service) => [(string) $service->id => $this->subscriptionLabel($service)])->all())
+                        ->getOptionLabelsUsing(fn (array $values) => $this->invitationTargets()->whereKey($values)->get()
+                            ->mapWithKeys(fn (Service $service) => [(string) $service->id => $this->subscriptionLabel($service)])->all()),
+                    Toggle::make('mail')->label('Email links to the subscription owners')->default(true),
                 ])
-                ->action(function (array $data) {
-                    abort_unless(self::canChange(), 403);
-                    try {
-                        $service = Service::with(['user', 'product.settings', 'product.server.settings', 'properties'])->find((int) $data['service']);
-                        if (!$service || $service->status !== 'active' || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
-                            throw new DisplayException('Choose an active Paywarr subscription.');
-                        }
-                        $ext = (new Wizarr([]))->forService($service);
-                        $settings = ExtensionHelper::settingsToArray($service->product->settings);
-                        if ($ext->isGift($settings) || $ext->isTopUp($settings)) {
-                            throw new DisplayException('Choose a subscription that gives access to a media server.');
-                        }
-                        $links = $ext->adminNewInvitation($service, (bool) $data['mail']);
-                        Notification::make()->title('Invitation created')->body(implode("\n", $links))->success()->send();
-                    } catch (Throwable $e) {
-                        Notification::make()->title('Invitation could not be created')->body($e->getMessage())->danger()->send();
-                    } finally {
-                        PaywarrInventory::forget();
-                        $this->resetTable();
-                    }
+                ->action(fn (array $data) => $this->createInvitations($data['services'], (bool) $data['mail'])),
+            Action::make('refresh')->label('Refresh status')->icon('ri-refresh-line')->color('gray')
+                ->action(function () {
+                    PaywarrInventory::forget();
+                    $this->resetTable();
                 }),
             Action::make('cleanUp')->label('Clean up')->icon('ri-brush-line')->color('gray')
                 ->visible(fn () => self::canChange())
                 ->requiresConfirmation()
-                ->modalDescription(fn () => 'Deletes ' . count($this->cleanable()) . ' invitation(s): expired ones, and unused ones that no subscription has. Used invitations and those of subscriptions are kept.')
+                ->modalDescription(fn () => 'Deletes ' . count($this->cleanable()) . ' expired or unassigned unused invitations.')
                 ->action(function () {
                     abort_unless(self::canChange(), 403);
                     $done = 0;
@@ -111,6 +122,47 @@ class PaywarrInvitations extends Page implements HasTable
         ];
     }
 
+    private function invitationTargets(): Builder
+    {
+        return Service::query()->where('status', 'active')
+            ->whereHas('product.server', fn (Builder $server) => $server->where('extension', 'Wizarr'))
+            ->with(['user', 'product']);
+    }
+
+    private function subscriptionLabel(Service $service): string
+    {
+        return '#' . $service->id . ' · ' . $service->product->name . ' · ' . ($service->user?->email ?? '');
+    }
+
+    private function createInvitations(array $ids, bool $mail): void
+    {
+        abort_unless(self::canChange(), 403);
+        $targets = $this->invitationTargets()->with(['product.settings', 'product.server.settings', 'properties'])
+            ->whereKey($ids)->get()->keyBy('id');
+        $count = 0;
+        $failed = [];
+        foreach (array_unique($ids) as $id) {
+            try {
+                $service = $targets->get($id);
+                if (!$service) {
+                    throw new DisplayException('Choose an active Paywarr subscription.');
+                }
+                $ext = (new Wizarr([]))->forService($service);
+                $settings = ExtensionHelper::settingsToArray($service->product->settings);
+                if ($ext->isGift($settings) || $ext->isTopUp($settings)) {
+                    throw new DisplayException('Choose a subscription that gives access to a media server.');
+                }
+                $count += count($ext->adminNewInvitation($service, $mail));
+            } catch (Throwable $e) {
+                $failed[] = '#' . $id . ': ' . $e->getMessage();
+            }
+        }
+        PaywarrInventory::forget();
+        $this->resetTable();
+        $notification = Notification::make()->title($count . ' invitation(s) created')->body($failed ? implode("\n", $failed) : null);
+        ($failed ? $notification->warning() : $notification->success())->send();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -119,8 +171,15 @@ class PaywarrInvitations extends Page implements HasTable
             ->searchable()
             ->columns([
                 TextColumn::make('code')->label('Code')->fontFamily('mono')->description(fn (array $record) => $record['backend']),
-                TextColumn::make('status')->badge()->formatStateUsing(fn (string $state) => ucfirst($state))
-                    ->color(fn (string $state) => match ($state) { 'pending' => 'info', 'used' => 'success', default => 'gray' }),
+                TextColumn::make('progress')->label('Progress')->badge()
+                    ->formatStateUsing(fn (string $state) => self::PROGRESS[$state] ?? ucfirst($state))
+                    ->description(fn (array $record) => !empty($record['opened_at']) ? 'First opened ' . date('M j, Y H:i', (int) $record['opened_at']) : null)
+                    ->color(fn (string $state) => match ($state) {
+                        'pending', 'opened', 'silo_unclaimed', 'plex_unknown' => 'info',
+                        'plex_unconfirmed', 'paused' => 'warning',
+                        'used', 'account_created', 'plex_accepted' => 'success',
+                        default => 'gray',
+                    }),
                 TextColumn::make('servers')->label('Media server')->state(fn (array $record) => implode(', ', $record['servers']))->placeholder('—'),
                 TextColumn::make('expires')->label('Valid until')->formatStateUsing(fn (?string $state) => $state && ($ts = strtotime($state)) ? date('M j, Y H:i', $ts) : '')->placeholder('No end'),
                 TextColumn::make('owner')->label('Subscription')
@@ -129,7 +188,8 @@ class PaywarrInvitations extends Page implements HasTable
                     ->color(fn (array $record) => $record['owner'] ? null : 'warning'),
             ])
             ->filters([
-                SelectFilter::make('status')->options(['pending' => 'Unused', 'used' => 'Used', 'expired' => 'Expired']),
+                SelectFilter::make('progress')->options(self::PROGRESS),
+                SelectFilter::make('backend')->label('Integration')->options(['own' => 'Paywarr', 'silo' => 'Silo', 'wizarr' => 'Wizarr']),
                 TernaryFilter::make('owned')->label('Subscription')->placeholder('All')->trueLabel('With a subscription')->falseLabel('Without a subscription'),
             ])
             ->recordActions([
@@ -138,6 +198,10 @@ class PaywarrInvitations extends Page implements HasTable
                     ->modalDescription(fn (array $record) => $record['url'])
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close'),
+                Action::make('resend')->label('Resend email')->icon('ri-mail-send-line')->requiresConfirmation()
+                    ->visible(fn (array $record) => self::canChange() && $this->canResend($record))
+                    ->modalDescription('Emails the current link to the subscription owner.')
+                    ->action(fn (array $record) => $this->resendInvitations([$record])),
                 Action::make('delete')->label('Delete')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
                     ->visible(fn (array $record) => $record['status'] !== 'used' && self::canChange())
                     ->modalDescription(fn (array $record) => $record['owner'] ? 'Subscription #' . $record['owner']['service'] . ' uses this link. The customer can get a new one on their subscription.' : 'The link stops working.')
@@ -153,25 +217,38 @@ class PaywarrInvitations extends Page implements HasTable
                         $this->resetTable();
                     }),
             ])
+            ->toolbarActions([
+                BulkAction::make('resendSelected')->label('Resend selected')->icon('ri-mail-send-line')->requiresConfirmation()
+                    ->visible(fn () => self::canChange())
+                    ->modalDescription('Emails selected unused links to their active subscription owners.')
+                    ->action(fn (Collection $records) => $this->resendInvitations($records))
+                    ->deselectRecordsAfterCompletion(),
+            ])
             ->emptyStateHeading('No invitations');
     }
 
     private function rows(?string $search, array $filters): array
     {
-        $status = $filters['status']['value'] ?? null;
+        $progress = $filters['progress']['value'] ?? null;
+        $integration = $filters['backend']['value'] ?? null;
         $owned = $filters['owned']['value'] ?? null;
         $rows = [];
         foreach (PaywarrInventory::get() as $backend) {
+            if ($integration && $backend['kind'] !== $integration) {
+                continue;
+            }
             $public = $backend['kind'] === 'wizarr' && ($backend['invitations'] ?? []) ? $this->publicBase($backend) : '';
             foreach ($backend['invitations'] ?? [] as $invitation) {
-                if ($status && $invitation['status'] !== $status) {
+                $invitation['progress'] ??= $invitation['status'];
+                if ($progress && $invitation['progress'] !== $progress) {
                     continue;
                 }
                 if ($owned !== null && $owned !== '' && (bool) $owned !== ($invitation['owner'] !== null)) {
                     continue;
                 }
-                $haystack = strtolower($invitation['code'] . ' ' . implode(' ', $invitation['servers']) . ' ' . ($invitation['owner']['customer'] ?? '') . ' ' . ($invitation['owner']['email'] ?? ''));
-                if ($search && !str_contains($haystack, strtolower($search))) {
+                $owner = $invitation['owner'];
+                $haystack = mb_strtolower(implode(' ', [$invitation['code'], ...$invitation['servers'], $owner['customer'] ?? '', $owner['email'] ?? '', $owner['product'] ?? '', $owner['service'] ?? '']));
+                if ($search && !str_contains($haystack, mb_strtolower(trim($search)))) {
                     continue;
                 }
                 if ($invitation['url'] === '' && $public !== '' && $invitation['code'] !== '') {
@@ -186,6 +263,43 @@ class PaywarrInvitations extends Page implements HasTable
         uasort($rows, fn ($a, $b) => [$a['status'] !== 'pending', $a['expires']] <=> [$b['status'] !== 'pending', $b['expires']]);
 
         return $rows;
+    }
+
+    private function canResend(array $record): bool
+    {
+        return $record['status'] === 'pending' && ($record['owner']['status'] ?? null) === 'active' && $record['code'] !== '';
+    }
+
+    private function resendInvitations(iterable $records): void
+    {
+        abort_unless(self::canChange(), 403);
+        $sent = 0;
+        $skipped = 0;
+        $failed = [];
+        foreach ($records as $record) {
+            if (!$this->canResend($record)) {
+                $skipped++;
+                continue;
+            }
+            $id = (int) $record['owner']['service'];
+            try {
+                $service = Service::with(['user', 'product.server.settings', 'properties'])->find($id);
+                if (!$service || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+                    throw new DisplayException('That Paywarr subscription is unavailable.');
+                }
+                $ext = (new Wizarr([]))->forService($service);
+                if ($ext->backendKey() !== $record['backend_key']) {
+                    throw new DisplayException('The subscription has moved to another media server.');
+                }
+                $ext->adminResendInvitation($service, $record['code']);
+                $sent++;
+            } catch (Throwable $e) {
+                $failed[] = '#' . $id . ': ' . $e->getMessage();
+            }
+        }
+        $notification = Notification::make()->title($sent . ' invitation email(s) sent')
+            ->body(implode("\n", array_filter([$skipped ? $skipped . ' skipped' : null, ...$failed])));
+        ($skipped || $failed ? $notification->warning() : $notification->success())->send();
     }
 
     /** Expired invitations, and unused ones that no subscription has. */

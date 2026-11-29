@@ -34,6 +34,8 @@ use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
 use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
 use Paymenter\Extensions\Servers\Wizarr\DiscordException;
+use Paymenter\Extensions\Servers\Wizarr\OwnClient;
+use Paymenter\Extensions\Servers\Wizarr\PlexAccessClient;
 use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
 use Paymenter\Extensions\Servers\Wizarr\SeerrException;
 use Paymenter\Extensions\Servers\Wizarr\ShopGate;
@@ -110,6 +112,42 @@ trait Admin
     public function adminNewInvitation(Service $service, bool $mail = true): array
     {
         return $this->replaceAdminInvitations($service, $mail, false);
+    }
+
+    /** Sends a current link to its subscription owner. */
+    public function adminResendInvitation(Service $service, string $code): void
+    {
+        if ($service->status !== 'active') {
+            throw new DisplayException('Only active subscriptions can receive an invitation.');
+        }
+        $properties = ExtensionHelper::getServiceProperties($service);
+        foreach ($this->grantKeys($properties) as $grant) {
+            $link = $this->withGrant($grant, function () use ($properties, $code) {
+                $view = $this->grantView($properties);
+                if ($code === '' || !hash_equals((string) ($view[self::PROP_INVITE_CODE] ?? ''), $code) || !empty($view[self::PROP_USERS])) {
+                    return null;
+                }
+                $invitation = $this->findInvitation($view);
+                if (($invitation['status'] ?? '') !== 'pending') {
+                    return null;
+                }
+
+                return $this->absoluteUrl($invitation['url'] ?? null, $code);
+            });
+            if ($link === null) {
+                continue;
+            }
+            $customer = $service->user;
+            $title = self::t('Your invitation to :product', ['product' => (string) ($service->product->name ?? '')]);
+            $body = '<p>' . e(self::t('Use the link below to finish setting up your media access.')) . '</p>';
+            if (!$customer || !$this->sendMail((string) $customer->email, $title, $this->mailLayout($title, $body, [self::t('Open invitation'), $link]), $customer)) {
+                throw new DisplayException('The invitation could not be emailed.');
+            }
+
+            return;
+        }
+
+        throw new DisplayException('This subscription has no matching unused invitation.');
     }
 
     private function replaceAdminInvitations(Service $service, bool $mail, bool $resetUser): array
@@ -610,6 +648,14 @@ trait Admin
                 'disabled' => array_key_exists('is_disabled', $user) ? (bool) $user['is_disabled'] : (array_key_exists('enabled', $user) ? !$user['enabled'] : null),
                 'owner' => $owners['users'][(int) $user['id']] ?? null,
             ], $users);
+            $progress = [];
+            if ($client instanceof PlexAccessClient) {
+                try {
+                    $progress = $client->invitationProgress();
+                } catch (Throwable) {
+                    // The invitation inventory is still usable if plex.tv cannot confirm acceptance.
+                }
+            }
             $backend['invitations'] = array_map(fn ($invitation) => [
                 'id' => (int) $invitation['id'],
                 'code' => (string) ($invitation['code'] ?? ''),
@@ -617,6 +663,12 @@ trait Admin
                 'servers' => array_values(array_map('strval', (array) ($invitation['server_names'] ?? []))),
                 'expires' => (string) ($invitation['expires'] ?? ''),
                 'used_by' => (string) ($invitation['used_by'] ?? ''),
+                'opened_at' => $invitation['opened_at'] ?? null,
+                'progress' => $progress[$invitation['id']] ?? match ($invitation['status'] ?? '') {
+                    'pending' => !empty($invitation['opened_at']) ? 'opened' : ($client instanceof SiloClient ? 'silo_unclaimed' : 'pending'),
+                    'used' => $client instanceof PlexAccessClient ? 'plex_unknown' : ($client instanceof OwnClient || $client instanceof SiloClient ? 'account_created' : 'used'),
+                    default => (string) ($invitation['status'] ?? ''),
+                },
                 'url' => (string) ($owners['invitations']['code:' . strtoupper((string) ($invitation['code'] ?? ''))]['invite_url'] ?? ''),
                 'owner' => $owners['invitations']['id:' . $invitation['id']] ?? $owners['invitations']['code:' . strtoupper((string) ($invitation['code'] ?? ''))] ?? null,
             ], $invitations);

@@ -2792,7 +2792,8 @@ test('own: testConfig talks to Jellyfin itself; a wrong key says so', function (
 
 test('own Plex: Paywarr invites, revokes and reopens only the subscription share', function () {
     \App\Models\Property::$rows = [];
-    $ext = ext(['backend' => 'own', 'media_type' => 'plex', 'api_key' => 'plex-token']);
+    $config = ['backend' => 'own', 'media_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
+    $ext = ext($config);
     same(true, $ext->testConfig(), 'Plex server and owner access');
     $service = service();
     $settings = ownSettings(['library_ids' => ['202']]);
@@ -2806,7 +2807,13 @@ test('own Plex: Paywarr invites, revokes and reopens only the subscription share
     same([202], $invites()[0]['body']['shared_server']['library_section_ids'], 'only the purchased library');
     $shareIds = fn () => array_column(state()['plex']['shares'], 'id');
     ok(in_array(100, $shareIds(), true), 'Plex share exists');
+    $server = (object) ['id' => 7, 'name' => 'Plex', 'settings' => $config];
+    $progress = fn () => $ext->adminInventory([$server], [])[0]['invitations'][0]['progress'] ?? null;
+    same('plex_unconfirmed', $progress(), 'the customer still has to accept the share');
+    stub('/_test/plex-accept', ['id' => 100]);
+    same('plex_accepted', $progress(), 'admin can see that Plex confirmed acceptance');
     $ext->suspendServer($service, $settings, props($service));
+    same('paused', $progress(), 'admin can see that the share is paused');
     ok(!in_array(100, $shareIds(), true), 'pending or accepted share was revoked');
     $ext->unsuspendServer($service, $settings, props($service));
     same('viewer@example.com', $invites()[1]['body']['shared_server']['invited_email'], 'reopens access for the same Plex account');
@@ -2827,6 +2834,12 @@ test('own: payment makes an invitation that opens in the client area, for that c
     same(null, own()->joinTarget(999, $code, [$service]), 'another customer: nothing');
     same(null, own()->joinTarget($service->user_id, str_repeat('a', 16), [$service]), 'a made-up code: nothing');
     same('invitation', own()->joinTarget($service->user_id, $code, [$service])['kind'] ?? null, 'the customer: their invitation');
+    $client = new \Paymenter\Extensions\Servers\Wizarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
+    same(null, $client->invitations()[0]['opened_at'] ?? null, 'checking eligibility does not count as opening');
+    own()->joinTarget(999, $code, [$service], trackOpened: true);
+    same(null, $client->invitations()[0]['opened_at'] ?? null, 'someone else cannot mark it opened');
+    own()->joinTarget($service->user_id, $code, [$service], trackOpened: true);
+    ok(!empty($client->invitations()[0]['opened_at']), 'opening the link as its owner is tracked');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with((string) $r['path'], '/api/')), 'Wizarr was never asked');
 });
 
@@ -3540,7 +3553,15 @@ test('admin: a new invitation, mailed or not; never instead of an existing user'
     same([['customer1@example.com', 'https://join.example.com/j/' . $code]], array_map(fn ($m) => [$m['email'], $m['data']['invite_url']], \App\Helpers\NotificationHelper::$sent), 'mailed with the new link');
     ext()->adminNewInvitation($service, false);
     same(1, count(\App\Helpers\NotificationHelper::$sent), 'not mailed when asked not to');
+    $resendCode = state()['invitations'][0]['code'];
+    \Illuminate\Support\Facades\Mail::$sent = [];
+    ext()->adminResendInvitation($service, $resendCode);
+    $sent = mailsTo($service->user->email);
+    same(1, count($sent), 'resends one email to the subscription owner');
+    ok(str_contains($sent[0]['html'], '/j/' . $resendCode), 'the same link is mailed');
+    same([$resendCode], array_column(state()['invitations'], 'code'), 'resending keeps the original invitation');
     redeem(state()['invitations'][0]['code'], 'mette');
+    tellsCustomer(fn () => ext()->adminResendInvitation($service, $resendCode), 'unused', 'a used invitation is not emailed');
     tellsCustomer(fn () => ext()->adminNewInvitation($service), 'Reset user', 'has a user before their next page view');
     same(1, count(state()['invitations']), 'the used invitation is kept');
     ext()->getActions($service, settings(), $service->propertyArray());

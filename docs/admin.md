@@ -74,9 +74,13 @@ when (links are left out).
 - **Media server users:** every user on your media servers with the
   subscription it belongs to; by default those **without one**. Link one to a
   subscription, disable, enable or delete it.
-- **Invitations:** every invitation with its status, how long it works and its
-  subscription. **Clean up** deletes expired ones and unused ones that no
-  subscription has.
+- **Invitations:** search by customer, product, subscription ID or code.
+  **New invitation** lets you select one or more active subscriptions and
+  choose whether to email their new links. **Resend email** and **Resend selected**
+  send the current unused links. Filter by integration or progress and use
+  **Refresh status** to check again. Paywarr links show when the customer first
+  opened them, and direct Plex shares show when Plex confirms acceptance.
+  **Clean up** deletes expired invitations and unused ones with no subscription.
 - **Libraries per product:** the media servers and libraries each product
   gives, with its trial, link lifetime and Discord requirement; the libraries
   can be chosen there.

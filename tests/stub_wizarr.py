@@ -547,7 +547,7 @@ class Handler(BaseHTTPRequestHandler):
             STATE["requests"].append({"method": method, "path": "plex:invite", "body": body})
             self.send_raw(201, f'<MediaContainer><SharedServer id="{share_id}"/></MediaContainer>'.encode(), {"Content-Type": "application/xml"})
         elif path == "/plexclients/api/v2/shared_servers/owned/accepted":
-            self.send_json(200, p["shares"])
+            self.send_json(200, [s for s in p["shares"] if not s.get("pending")])
         elif path.startswith("/plexclients/api/v2/shared_servers/") and method == "DELETE":
             share_id = int(path.rsplit("/", 1)[1])
             p["shares"] = [s for s in p["shares"] if s["id"] != share_id]
@@ -660,6 +660,12 @@ class Handler(BaseHTTPRequestHandler):
     def handle_test(self, path: str, body: dict) -> None:
         global STATE
 
+        if path == "/_test/plex-accept":
+            for share in STATE["plex"]["shares"]:
+                if share["id"] == body.get("id"):
+                    share["pending"] = False
+                    return self.send_json(200, {})
+            return self.send_json(404, {})
         if path == "/_test/reset":
             STATE = fresh_state()
             return self.send_json(200, {"ok": True})

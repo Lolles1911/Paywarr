@@ -25,7 +25,7 @@ trait Join
      * extension, the grant, and what the code is (invitation or reset, with
      * the user's or the invitation's ID). Null: not theirs, used or expired.
      */
-    public function joinTarget(int $userId, string $code, ?iterable $services = null): ?array
+    public function joinTarget(int $userId, string $code, ?iterable $services = null, bool $trackOpened = false): ?array
     {
         if (preg_match('/^[a-f0-9]{16}$/', $code) !== 1) {
             return null;
@@ -57,6 +57,14 @@ trait Join
                         return in_array($opened['id'], array_map('intval', $mine), true) ? $opened : null;
                     });
                     if ($found !== null) {
+                        if ($trackOpened && $found['kind'] === 'invitation') {
+                            try {
+                                $ext->client()->recordInvitationOpening($found['id'], $code);
+                            } catch (Throwable $e) {
+                                Log::warning('Paywarr: could not record invitation opening for service ' . $service->id);
+                            }
+                        }
+
                         return ['service' => $service, 'ext' => $ext, 'grant' => $grant] + $found;
                     }
                 }
@@ -107,7 +115,7 @@ trait Join
     public function ownJoinPage($code)
     {
         $code = (string) $code;
-        $target = Auth::check() ? $this->joinTarget((int) Auth::id(), $code) : null;
+        $target = Auth::check() ? $this->joinTarget((int) Auth::id(), $code, trackOpened: true) : null;
         if ($target === null) {
             abort(404);
         }

@@ -3,6 +3,17 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.47.0 (2026-11-29)
+
+- **Create invitations in batches**: search active subscriptions by ID,
+  customer email or product, then choose which subscriptions should get new
+  links and whether to email them.
+- **Resend invitation links**: email the current unused link to an active
+  subscription's owner. Resend one invitation or a selection.
+- **Invitation progress**: see when a Paywarr link was first opened, when a
+  Silo account is still unclaimed and when Plex confirms acceptance. Filter by
+  progress or integration and refresh the status from the invitations page.
+
 ## 1.46.0 (2026-11-29)
 
 - **Plex without Wizarr**: set a Paymenter server to Paywarr's own and choose

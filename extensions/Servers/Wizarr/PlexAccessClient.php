@@ -52,6 +52,23 @@ class PlexAccessClient extends OwnClient
         return $rows;
     }
 
+    /** Status of shares issued by Paywarr, including ones yet to be accepted. */
+    public function invitationProgress(): array
+    {
+        $access = $this->state()['plex_access'] ?? [];
+        if (!$access) {
+            return [];
+        }
+        $accepted = array_column($this->plex->shares($this->machine()), 'share_id');
+        $progress = [];
+        foreach ($access as $id => $row) {
+            $progress[$id] = $row['share'] === null ? 'paused'
+                : (in_array($row['share'], $accepted, true) ? 'plex_accepted' : 'plex_unconfirmed');
+        }
+
+        return $progress;
+    }
+
     public function createInvitation(array $payload): array
     {
         // An empty library selection means every library, as for the other backends.

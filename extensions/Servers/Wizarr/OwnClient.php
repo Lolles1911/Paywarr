@@ -110,6 +110,7 @@ class OwnClient
                 'code' => (string) $invitation['code'],
                 'status' => $used ? 'used' : (!empty($invitation['expires']) && $invitation['expires'] <= $now ? 'expired' : 'pending'),
                 'used_by' => $used ? '<User ' . (int) $invitation['used_by'] . '>' : null,
+                'opened_at' => $invitation['opened_at'] ?? null,
                 'server_names' => [$this->label()],
                 'expires' => !empty($invitation['expires']) ? gmdate('Y-m-d\TH:i:s\Z', (int) $invitation['expires']) : null,
                 'url' => $this->joinUrl((string) $invitation['code']),
@@ -182,6 +183,22 @@ class OwnClient
     {
         $this->locally(function (array $state) use ($id) {
             unset($state['invitations'][$id]);
+
+            return [$state, null];
+        });
+    }
+
+    public function recordInvitationOpening(int $id, string $code): void
+    {
+        $invitation = $this->state()['invitations'][$id] ?? null;
+        if (!$invitation || !empty($invitation['opened_at'])) {
+            return;
+        }
+        $this->locally(function (array $state) use ($id, $code) {
+            $invitation = $state['invitations'][$id] ?? null;
+            if ($invitation && hash_equals($invitation['code'], $code) && empty($invitation['opened_at'])) {
+                $state['invitations'][$id]['opened_at'] = time();
+            }
 
             return [$state, null];
         });
