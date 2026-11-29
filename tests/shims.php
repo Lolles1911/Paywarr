@@ -493,9 +493,19 @@ namespace Illuminate\Support\Facades {
             return $this;
         }
 
-        public function get(string $url): Response
+        public function connectTimeout(int $seconds): static
         {
-            return $this->sendRaw('GET', $url);
+            return $this;
+        }
+
+        public function withoutRedirecting(): static
+        {
+            return $this;
+        }
+
+        public function get(string $url, $query = null): Response
+        {
+            return $this->sendRaw('GET', $url . (is_array($query) && $query !== [] ? '?' . http_build_query($query) : ''));
         }
 
         public function delete(string $url): Response
@@ -513,10 +523,12 @@ namespace Illuminate\Support\Facades {
             return $this->sendRaw('PUT', $url, $data);
         }
 
-        /** As Laravel's: a request with the options given, here none (no body). */
+        /** As Laravel's: a request with the options given, here only "query" (no body). */
         public function send(string $method, string $url, array $options = []): Response
         {
-            return $this->sendRaw(strtoupper($method), $url);
+            $query = $options['query'] ?? [];
+
+            return $this->sendRaw(strtoupper($method), $url . (is_array($query) && $query !== [] ? '?' . http_build_query($query) : ''));
         }
 
         private function sendRaw(string $method, string $url, ?array $data = null): Response
@@ -579,6 +591,11 @@ namespace Illuminate\Support\Facades {
         public function status(): int
         {
             return $this->status;
+        }
+
+        public function successful(): bool
+        {
+            return $this->status >= 200 && $this->status < 300;
         }
 
         public function body(): string

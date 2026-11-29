@@ -95,6 +95,33 @@ that the queue stands still, so a worker that stopped (e.g. during an update)
 doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 `journalctl -u paymenter` tells why it stopped.
 
+## Plex
+
+**Paywarr → Plex** (Operations) talks to your Plex server directly, next to
+Wizarr (which still makes the shares):
+
+1. **Sign in with Plex**: approve Paywarr in the Plex window. The token is
+   kept encrypted under Paywarr → Settings → Connections and never shown.
+2. **Find Plex**: your account's servers, each address tried from Paymenter;
+   choose one it can reach. Without signing in, Paywarr looks on a network you
+   give (e.g. 192.168.1; only private networks, and only Plex's `/identity`,
+   which needs no token). Or use **Address and token**.
+3. **Test** shows the server, its Plex version and owner.
+
+Below, every share on the server next to the Plex users in Wizarr and their
+subscriptions, problems first:
+
+| Shown | Means |
+|---|---|
+| Share, subscription not active | Suspended or cancelled, but Plex still shares |
+| Share without a subscription | Made by hand in Plex, or a user Wizarr doesn't know |
+| Customer without a share | In Wizarr, but not shared on Plex (removed by hand, or not accepted) |
+| Paying | All is well |
+
+**Remove the share** removes it on Plex (the person keeps their Plex
+account); the subscription is not changed. **Synchronise** reads Plex and
+Wizarr again (otherwise once a minute).
+
 ## Streams and sharing
 
 With **Tracearr URL** and **API key** under Paywarr → Settings (Tracearr:
@@ -227,10 +254,11 @@ again.
 ## Settings
 
 **Paywarr → Settings** (Operations): every setting for the whole shop, in
-tabs: Shop, Reminders, Loyalty, Discord, Connections (Seerr, Tracearr, Sonarr,
-Radarr) and Alerts and clean-up. The Wizarr server under Servers keeps only how
-Paymenter reaches Wizarr or Silo (address, public address, API key). Keys,
-secrets and tokens are kept encrypted. Updating from 1.36 or older moves the
+tabs: Shop, Reminders, Loyalty, Discord, Connections (Seerr, Tracearr, Plex,
+Sonarr, Radarr) and Alerts and clean-up. The Wizarr server under Servers keeps
+only how Paymenter reaches Wizarr or Silo (address, public address, API key).
+Keys, secrets and tokens are kept encrypted and are never shown on the page:
+their fields stay empty, and an empty field keeps the stored one. Updating from 1.36 or older moves the
 values from the server(s) here once, by themselves (the first server with a
 value wins).
 

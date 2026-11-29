@@ -17,6 +17,7 @@ require __DIR__ . '/../extensions/Servers/Wizarr/ShopGate.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/TracearrClient.php';
+require __DIR__ . '/../extensions/Servers/Wizarr/PlexClient.php';
 foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Concerns/*.php') as $concern) {
     require $concern;
 }
@@ -145,6 +146,11 @@ class TestWizarr extends Wizarr
     protected function discordApiUrl(): string
     {
         return $GLOBALS['STUB'] . '/discord/api/v10';
+    }
+
+    protected function plexUrls(): array
+    {
+        return ['plex_tv' => $GLOBALS['STUB'] . '/plextv', 'clients' => $GLOBALS['STUB'] . '/plexclients'];
     }
 }
 
@@ -4692,6 +4698,95 @@ test('admin pages: a page with a form shows it, and a searchable select without 
             ok(str_contains($code, 'getOptionLabelUsing('), basename($file) . ': getOptionLabelUsing next to getSearchResultsUsing');
         }
     }
+});
+
+test('Plex: not set up says so; set up, it tests the server and never shows the token in an error', function () {
+    global $STUB;
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $keep = \App\Models\Property::$rows;
+    ok(!ext()->plexConfigured(), 'not set up');
+    $threw = '';
+    try {
+        ext()->plex();
+    } catch (\RuntimeException $e) {
+        $threw = $e->getMessage();
+    }
+    ok(str_contains($threw, 'sign in with Plex'), 'says how: ' . $threw);
+
+    $W::updateGlobalSettings(['plex_url' => $STUB, 'plex_token' => 'plex-token']);
+    ok(ext()->plexConfigured(), 'set up');
+    same(['name' => 'Waffle Plex', 'version' => '1.41.0', 'machine' => 'machine-1', 'owner' => 'waffle-owner'], ext()->plexTest(), 'tested');
+    same('machine-1', $W::storeGet('plex_machine'), 'machine remembered');
+    ok(str_starts_with((string) $W::storeGet('settings')['plex_token'], 'enc:'), 'token stored encrypted');
+
+    $error = '';
+    try {
+        ext()->plexTest($STUB, 'wrong-secret-token');
+    } catch (\RuntimeException $e) {
+        $error = $e->getMessage();
+    }
+    ok(str_contains($error, 'did not accept the Plex token') && !str_contains($error, 'wrong-secret-token'), 'a readable error without the token: ' . $error);
+    $W::updateGlobalSettings(['plex_token' => '']);
+    same('plex-token', ext()->config('plex_token'), 'an empty token keeps the stored one');
+    \App\Models\Property::$rows = $keep;
+    $W::forgetGlobalSettings();
+});
+
+test('Plex: shares next to the customers, problems first; only real shares can be removed', function () {
+    global $STUB;
+    stub('/_test/reset');
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $keep = \App\Models\Property::$rows;
+    $W::updateGlobalSettings(['plex_url' => $STUB, 'plex_token' => 'plex-token']);
+    $W::storePut('plex_machine', 'machine-1');
+    $owner = fn (string $name, int $service, string $status) => ['customer' => $name, 'product' => 'Plex', 'service' => $service, 'status' => $status, 'email' => strtolower($name) . '@example.com'];
+    $inventory = [['key' => 'w1', 'users' => [
+        ['id' => 1, 'username' => 'Anna', 'email' => 'ANNA@example.com', 'type' => 'plex', 'server' => 'Plex', 'owner' => $owner('Anna', 7, 'active')],
+        ['id' => 2, 'username' => 'freeloader', 'email' => '', 'type' => 'plex', 'server' => 'Plex', 'owner' => $owner('Fred', 8, 'suspended')],
+        ['id' => 3, 'username' => 'carl', 'email' => 'carl@example.com', 'type' => 'plex', 'server' => 'Plex', 'owner' => $owner('Carl', 9, 'active')],
+        ['id' => 4, 'username' => 'jelly', 'email' => 'jelly@example.com', 'type' => 'jellyfin', 'server' => 'Jellyfin', 'owner' => null],
+    ]]];
+    $rows = ext()->plexSync($inventory);
+    same([['freeloader', 'not_paying', '502'], ['carl', 'not_shared', null], ['anna', 'paying', '501']],
+        array_map(fn ($r) => [$r['username'], $r['state'], $r['share_id']], $rows), 'states, problems first; another server\'s share left out');
+
+    stub('/_test/set', ['plex' => ['shares' => array_merge(state()['plex']['shares'], [['id' => 504, 'machineIdentifier' => 'machine-1', 'invitedId' => 9004, 'invited' => ['id' => 9004, 'username' => 'stranger', 'email' => 'stranger@example.com']]])]]);
+    same('no_subscription', ext()->plexSync($inventory)[1]['state'], 'a share nobody pays for');
+
+    ext()->plexRemoveShare('502', 'freeloader');
+    ok(in_array('plex:unshare:502', array_column(state()['requests'], 'path'), true), 'removed on Plex');
+    $threw = false;
+    try {
+        ext()->plexRemoveShare('503', 'elsewhere'); // another server's share
+    } catch (\RuntimeException $e) {
+        $threw = true;
+    }
+    ok($threw, 'only this server\'s shares');
+    \App\Models\Property::$rows = $keep;
+    $W::forgetGlobalSettings();
+});
+
+test('Plex: sign-in PIN, and only private networks are looked on', function () {
+    global $STUB;
+    stub('/_test/reset');
+    $C = \Paymenter\Extensions\Servers\Wizarr\PlexClient::class;
+    $pin = $C::startPin('client-1', $STUB . '/plextv');
+    same(['4242', 'pin-code'], [$pin['id'], $pin['code']], 'a PIN');
+    ok(str_starts_with($pin['url'], 'https://app.plex.tv/auth#?') && str_contains($pin['url'], 'pin-code'), 'the page to approve it');
+    same(null, $C::pinToken('client-1', '4242', 'pin-code', $STUB . '/plextv'), 'not approved yet');
+    stub('/_test/set', ['plex' => ['pin_token' => 'new-token']]);
+    same('new-token', $C::pinToken('client-1', '4242', 'pin-code', $STUB . '/plextv'), 'approved');
+    same(null, $C::pinToken('client-1', '../users', 'x', $STUB . '/plextv'), 'only a PIN number');
+    same('192.168.1', $C::network('192.168.1.55'), 'from an address');
+    same('10.0.0', $C::network('10.0.0'), 'a network');
+    same(null, $C::network('8.8.8.8'), 'never a public one');
+    same(null, $C::network('plex.example.com'), 'a name is not a network');
+});
+
+test('settings page: secrets are never filled into the form', function () {
+    $code = file_get_contents(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/PaywarrSettings.php');
+    ok(str_contains($code, 'Wizarr::secretKeys(), true)') && str_contains($code, '$fill[$name] = null;'), 'secrets left empty');
+    ok(in_array('plex_token', \Paymenter\Extensions\Servers\Wizarr\Wizarr::secretKeys(), true), 'the Plex token is a secret');
 });
 
 /* ---------- summary ---------- */

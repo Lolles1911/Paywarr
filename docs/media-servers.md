@@ -128,7 +128,9 @@ They behave differently, and that is up to Wizarr, not the extension:
   history when payment resumes.
 - **Plex** has no "disabled" state. Wizarr removes the share, and it can't be
   turned back on. If the customer pays after a suspension, the extension
-  deletes the old record and **emails a new invitation**.
+  deletes the old record and **emails a new invitation**. To check that no
+  share stayed behind (or one was made by hand in Plex), connect Plex under
+  **Paywarr → Plex**: it lists every share next to the subscriptions.
 - **If the media server is unreachable when Wizarr needs to disable, Wizarr
   deletes the user instead.** On Jellyfin that means lost history. The customer
   gets a new invitation at the next payment, so the access repairs itself.

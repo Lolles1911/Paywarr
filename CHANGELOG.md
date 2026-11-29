@@ -3,6 +3,22 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.41.0 (2026-11-29)
+
+- **Paywarr → Plex** (Operations): your Plex server directly, next to Wizarr.
+  **Sign in with Plex** (like Tracearr) and **Find Plex**: your account's
+  servers, tried from Paymenter, or a look on your network (e.g. 192.168.1);
+  or type the address and token. **Test** shows the server, its version and
+  owner.
+- **Plex and your customers side by side**: every share on the server next to
+  the Plex users in Wizarr and their subscriptions, problems first: a share
+  whose subscription is not active, a share nobody pays for (made by hand),
+  and a customer without a share. **Remove the share** right there; the
+  person keeps their Plex account. Wizarr still makes the shares.
+- **Safer settings page**: keys, secrets and tokens are no longer filled into
+  Paywarr → Settings (they never reach the browser); leave a field empty to
+  keep the stored one.
+
 ## 1.40.0 (2026-11-27)
 
 - **New episodes of your shows**: when a new episode of a show a customer

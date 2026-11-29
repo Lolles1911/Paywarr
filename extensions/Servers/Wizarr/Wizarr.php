@@ -61,7 +61,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Wizarr',
     description: 'Invites paying customers to Plex, Jellyfin or Emby through Wizarr, and removes access again when they stop paying.',
-    version: '1.40.0',
+    version: '1.41.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -119,6 +119,7 @@ class Wizarr extends Server
     use Concerns\SwitchServer;
     use Concerns\CartReminder;
     use Concerns\Satisfaction;
+    use Concerns\Plex;
 
     /** Wizarr only accepts these lifetimes (in days) for an invitation link. */
     private const LINK_LIFETIMES = [1, 7, 30];
@@ -587,6 +588,22 @@ class Wizarr extends Server
                 'required' => false,
                 'encrypted' => true,
                 'description' => 'Tracearr: Settings -> Data & API -> API -> Generate key (starts with trr_pub_).',
+            ],
+            [
+                'name' => 'plex_url',
+                'label' => 'Plex server address (internal)',
+                'type' => 'text',
+                'required' => false,
+                'placeholder' => 'http://192.168.1.10:32400',
+                'description' => 'Optional, for Paywarr → Plex: test the server and compare its shares with your customers. Easiest: Paywarr → Plex → Sign in with Plex and Find Plex. Wizarr still makes the shares.',
+            ],
+            [
+                'name' => 'plex_token',
+                'label' => 'Plex token',
+                'type' => 'password',
+                'required' => false,
+                'encrypted' => true,
+                'description' => 'The server owner\'s Plex token. Filled in by "Sign in with Plex" on Paywarr → Plex.',
             ],
             [
                 'name' => 'streams_over_limit',

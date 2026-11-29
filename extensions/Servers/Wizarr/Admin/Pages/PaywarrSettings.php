@@ -64,6 +64,11 @@ class PaywarrSettings extends Page
             if (!in_array($name, Wizarr::globalKeys(), true)) {
                 continue;
             }
+            if (in_array($name, Wizarr::secretKeys(), true)) {
+                $fill[$name] = null; // never sent to the browser; empty keeps the stored one
+
+                continue;
+            }
             $value = $values[$name] ?? ($field['default'] ?? null);
             if (!empty($field['multiple']) && is_string($value)) {
                 $value = json_decode($value, true) ?: array_filter(explode(',', $value));
@@ -112,7 +117,11 @@ class PaywarrSettings extends Page
         return [
             Action::make('save')->label('Save')->icon('ri-save-line')->action(function () {
                 $state = $this->form->getState();
-                Wizarr::saveGlobalSettings(array_intersect_key($state, array_flip(Wizarr::globalKeys())), Wizarr::secretKeys());
+                // Secrets are not in the form: an empty one keeps what is stored (Wizarr::updateGlobalSettings).
+                Wizarr::updateGlobalSettings(array_intersect_key($state, array_flip(Wizarr::globalKeys())));
+                foreach (Wizarr::secretKeys() as $secret) {
+                    $this->data[$secret] = null;
+                }
                 Cache::forget('wizarr:coming-on');
                 Notification::make()->title('Saved')->success()->send();
             }),
