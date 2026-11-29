@@ -88,8 +88,8 @@ request packages, up to three Seerr (including Plex), the Requests tab and
 extra requests, problem reports, Silo without Wizarr
 (its edit guard, paging, its own requests, and that administrators are never
 touched), and the
-languages (English, Danish, and that every text in the code has a Danish
-translation).
+languages (English, Danish, and that da.json has no lines left over; new
+texts get no Danish line and show in English).
 
 `tests/banner/run.sh` runs the box's script in a real browser (Chromium):
 "being prepared" → "ready" without reloading, disappears when the user is
