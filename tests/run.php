@@ -3714,6 +3714,16 @@ test('admin: the inventory shows each Wizarr with its servers, libraries, users 
     same(['Jellyfin' => [2, 2], 'Plex' => [0, 1]], array_intersect_key(array_combine(array_column($backend['servers'], 'name'), array_map(fn ($x) => [$x['users'], $x['libraries']], $backend['servers'])), ['Jellyfin' => 1, 'Plex' => 1]), 'users and libraries per media server');
     same([['mette', 1], ['stranger', null]], array_map(fn ($u) => [$u['username'], $u['owner']['service'] ?? null], $backend['users']), 'a user with and one without a subscription');
     same([[1, 'used'], [2, 'pending']], array_map(fn ($i) => [$i['owner']['service'] ?? null, $i['status']], $backend['invitations']), 'invitations with their subscription');
+    [$redeemed, $pending] = $backend['invitations'];
+    same([$service->user_id, $service->user->email], [$redeemed['owner']['user_id'], $redeemed['owner']['email']], 'the code identifies the Paywarr account and its email');
+    same([['username' => 'mette', 'email' => $service->user->email, 'server' => 'Jellyfin']], $redeemed['media_accounts'], 'the code also shows which media account redeemed it');
+    same([], $pending['media_accounts'], 'the pending link has no media account yet');
+
+    $waiting->properties()->updateOrCreate(['key' => 'wizarr_invite_code:1'], ['name' => 'Invite code', 'value' => 'OTHER-CODE']);
+    $waiting->unsetRelation('properties');
+    [$refreshed] = ext()->adminInventory([$server], [$service, $waiting]);
+    $mismatch = $refreshed['invitations'][1];
+    same([null, '', true], [$mismatch['owner'], $mismatch['url'], $mismatch['ownership_conflict']], 'an ID with a different code must not expose the previous owner or link');
 
     [$down] = ext()->adminInventory([(object) ['id' => 9, 'name' => 'Old', 'settings' => ['host' => 'http://127.0.0.1:1/', 'api_key' => 'x']]], []);
     same(false, $down['ok'], 'an unreachable Wizarr is shown as such');
@@ -4035,7 +4045,12 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     $names = array_column(ext()->allConfigFields(), 'name');
     same([], array_values(array_diff($names, $W::CONNECTION_KEYS, $W::globalKeys())), 'every setting is on the server or a tab');
     same([], array_values(array_diff($W::globalKeys(), $names)), 'every tab setting exists');
-    same(['backend', 'media_type', 'host', 'public_url', 'api_key', 'everything_else'], array_column(ext()->getConfig(), 'name'), 'the server: only the connection');
+    same(['backend', 'media_type', 'host', 'public_url', 'api_key'], array_column(ext()->getConfig(), 'name'), 'Paymenter can save every connection field');
+    $plexFields = array_column(ext()->getConfig(['backend' => 'own', 'media_type' => 'plex']), null, 'name');
+    same(['Plex token', 'http://192.168.1.10:32400', 'https://app.plex.tv/'], [$plexFields['api_key']['label'], $plexFields['host']['placeholder'], $plexFields['public_url']['placeholder']], 'direct Plex sees Plex-specific examples');
+    foreach (['silo', 'wizarr'] as $backend) {
+        same(['backend', 'host', 'public_url', 'api_key'], array_column(ext()->getConfig(['backend' => $backend]), 'name'), $backend . ' has no direct media-server selector');
+    }
     $W::forgetGlobalSettings();
     same('7', ext(['news_day' => '7'])->config('news_day'), 'before moving: the server\'s value');
     $server = (object) ['settings' => ['host' => 'http://w', 'news_day' => '5', 'discord_bot_token' => 'secret', 'winback_days' => '']];

@@ -182,10 +182,22 @@ class PaywarrInvitations extends Page implements HasTable
                     }),
                 TextColumn::make('servers')->label('Media server')->state(fn (array $record) => implode(', ', $record['servers']))->placeholder('—'),
                 TextColumn::make('expires')->label('Valid until')->formatStateUsing(fn (?string $state) => $state && ($ts = strtotime($state)) ? date('M j, Y H:i', $ts) : '')->placeholder('No end'),
+                TextColumn::make('customer')->label('Paywarr customer')
+                    ->state(fn (array $record) => $record['owner']['customer'] ?? null)
+                    ->description(fn (array $record) => $record['owner']['email'] ?? null)
+                    ->placeholder('Unassigned'),
                 TextColumn::make('owner')->label('Subscription')
-                    ->state(fn (array $record) => $record['owner'] ? $record['owner']['customer'] . ' · ' . $record['owner']['product'] . ' #' . $record['owner']['service'] : 'No subscription')
+                    ->state(fn (array $record) => $record['owner'] ? $record['owner']['product'] . ' #' . $record['owner']['service']
+                        : (!empty($record['ownership_conflict']) ? 'Check assignment' : 'No subscription'))
                     ->badge(fn (array $record) => !$record['owner'])
                     ->color(fn (array $record) => $record['owner'] ? null : 'warning'),
+                TextColumn::make('media_accounts')->label('Redeemed by')
+                    ->state(fn (array $record) => array_map(
+                        fn (array $account) => implode(' · ', array_unique(array_filter([$account['username'], $account['email'], $account['server']]))),
+                        $record['media_accounts'] ?? []
+                    ))
+                    ->listWithLineBreaks()
+                    ->placeholder('—'),
             ])
             ->filters([
                 SelectFilter::make('progress')->options(self::PROGRESS),
@@ -203,7 +215,7 @@ class PaywarrInvitations extends Page implements HasTable
                     ->modalDescription('Emails the current link to the subscription owner.')
                     ->action(fn (array $record) => $this->resendInvitations([$record])),
                 Action::make('delete')->label('Delete')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
-                    ->visible(fn (array $record) => $record['status'] !== 'used' && self::canChange())
+                    ->visible(fn (array $record) => $record['status'] !== 'used' && empty($record['ownership_conflict']) && self::canChange())
                     ->modalDescription(fn (array $record) => $record['owner'] ? 'Subscription #' . $record['owner']['service'] . ' uses this link. The customer can get a new one on their subscription.' : 'The link stops working.')
                     ->action(function (array $record) {
                         abort_unless(self::canChange(), 403);
@@ -247,7 +259,11 @@ class PaywarrInvitations extends Page implements HasTable
                     continue;
                 }
                 $owner = $invitation['owner'];
-                $haystack = mb_strtolower(implode(' ', [$invitation['code'], ...$invitation['servers'], $owner['customer'] ?? '', $owner['email'] ?? '', $owner['product'] ?? '', $owner['service'] ?? '']));
+                $accounts = $invitation['media_accounts'] ?? [];
+                $haystack = mb_strtolower(implode(' ', [
+                    $invitation['code'], ...$invitation['servers'], $owner['customer'] ?? '', $owner['email'] ?? '',
+                    $owner['product'] ?? '', $owner['service'] ?? '', ...array_column($accounts, 'username'), ...array_column($accounts, 'email'),
+                ]));
                 if ($search && !str_contains($haystack, mb_strtolower(trim($search)))) {
                     continue;
                 }
@@ -305,7 +321,8 @@ class PaywarrInvitations extends Page implements HasTable
     /** Expired invitations, and unused ones that no subscription has. */
     private function cleanable(): array
     {
-        return array_filter($this->rows(null, []), fn ($row) => $row['status'] === 'expired' || ($row['status'] === 'pending' && !$row['owner']));
+        return array_filter($this->rows(null, []), fn ($row) => empty($row['ownership_conflict'])
+            && ($row['status'] === 'expired' || ($row['status'] === 'pending' && !$row['owner'])));
     }
 
     /** Where customers open a Wizarr link: the server's "Public address", else Wizarr's own. */

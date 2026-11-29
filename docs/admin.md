@@ -80,6 +80,8 @@ when (links are left out).
   send the current unused links. Filter by integration or progress and use
   **Refresh status** to check again. Paywarr links show when the customer first
   opened them, and direct Plex shares show when Plex confirms acceptance.
+  Each code shows the Paywarr customer and their email, the subscription and
+  the media account that redeemed it when the integration reports one.
   **Clean up** deletes expired invitations and unused ones with no subscription.
 - **Libraries per product:** the media servers and libraries each product
   gives, with its trial, link lifetime and Discord requirement; the libraries
@@ -99,32 +101,24 @@ that the queue stands still, so a worker that stopped (e.g. during an update)
 doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 `journalctl -u paymenter` tells why it stopped.
 
-## Plex
+## Plex share audit
 
-**Paywarr → Plex** (Operations) talks to your Plex server directly, next to
-Wizarr (which still makes the shares):
-
-1. **Sign in with Plex**: approve Paywarr in the Plex window. The token is
-   kept encrypted under Paywarr → Settings → Connections and never shown.
-2. **Find Plex**: your account's servers, each address tried from Paymenter;
-   choose one it can reach. Without signing in, Paywarr looks on a network you
-   give (e.g. 192.168.1; only private networks, and only Plex's `/identity`,
-   which needs no token). Or use **Address and token**.
-3. **Test** shows the server, its Plex version and owner.
-
-Below, every share on the server next to the Plex users in Wizarr and their
-subscriptions, problems first:
+Set up Plex subscriptions in **Admin → Servers** under **Direct connection → Plex**.
+The optional audit compares Plex shares with Paywarr subscriptions. To show
+**Plex share audit** in the Paywarr menu, fill in **Plex audit URL** and
+**Plex audit token** in **Paywarr → Settings → Connections**. Existing audit
+connections appear there automatically. The audit page can test its connection
+and change the saved server.
 
 | Shown | Means |
 |---|---|
 | Share, subscription not active | Suspended or cancelled, but Plex still shares |
-| Share without a subscription | Made by hand in Plex, or a user Wizarr doesn't know |
-| Customer without a share | In Wizarr, but not shared on Plex (removed by hand, or not accepted) |
+| Share without a subscription | A share without a matching Paywarr subscription |
+| Customer without a share | A media account without a confirmed Plex share |
 | Paying | All is well |
 
 **Remove the share** removes it on Plex (the person keeps their Plex
-account); the subscription is not changed. **Synchronise** reads Plex and
-Wizarr again (otherwise once a minute).
+account); the subscription is not changed. **Synchronise** refreshes the audit and its subscription data.
 
 ## Streams and sharing
 

@@ -15,10 +15,10 @@ expire for anybody else: only that customer, signed in, can open it.
 
 | Field | Value |
 |---|---|
-| Connects to | **Paywarr's own (Jellyfin or Emby directly, without Wizarr)** |
+| Integration | **Direct connection** |
 | Media server | Jellyfin or Emby |
-| URL (internal) | How Paymenter reaches it, e.g. `http://192.168.1.10:8096` |
-| URL (public) | Where customers watch: the "Open" button |
+| Internal URL | How Paymenter reaches it, e.g. `http://192.168.1.10:8096` |
+| Customer URL | Where customers watch: the "Open" button |
 | API key | Jellyfin: **Dashboard → API Keys**; Emby: **Settings → API Keys** |
 
 **Test Connection**, then a product on that server with the libraries it
@@ -39,7 +39,7 @@ the subscription ends the access.
 ## Plex without Wizarr
 
 In **Admin → Servers → New server**, select the **Wizarr** extension, set
-**Connects to** to **Paywarr's own**, and pick **Plex** as the media server.
+**Integration** to **Direct connection**, and pick **Plex** as the media server.
 Enter the internal Plex server URL, the address customers use to watch (for
 example `https://app.plex.tv/`), and the server owner's Plex token as the API
 key. The PHP installation must include SimpleXML. Test the connection and
@@ -131,9 +131,9 @@ links and the library list outside that scope.
 
 | Field | Value |
 |---|---|
-| Connects to | **Silo (directly, without Wizarr)** |
-| Wizarr or Silo URL (internal) | Silo's own address, e.g. `http://192.168.1.10:8090`. Not the Jellyfin-compatible port (8096) |
-| Wizarr or Silo URL (public) | Where customers watch, e.g. `https://silo.yourdomain.com`; the "Open" button |
+| Integration | **Silo** |
+| Internal URL | Silo's own address, e.g. `http://192.168.1.10:8090`. Not the Jellyfin-compatible port (8096) |
+| Customer URL | Where customers watch, e.g. `https://silo.yourdomain.com`; the "Open" button |
 | API key | The key from Silo (starts with `sa_`) |
 
 Silo makes the invitation links itself, from the public address set in Silo,
@@ -183,7 +183,7 @@ They behave differently, and that is up to Wizarr, not the extension:
   turned back on. If the customer pays after a suspension, the extension
   deletes the old record and **emails a new invitation**. To check that no
   share stayed behind (or one was made by hand in Plex), connect Plex under
-  **Paywarr → Plex**: it lists every share next to the subscriptions.
+  **Paywarr → Plex share audit**: it lists every share next to the subscriptions.
 - **If the media server is unreachable when Wizarr needs to disable, Wizarr
   deletes the user instead.** On Jellyfin that means lost history. The customer
   gets a new invitation at the next payment, so the access repairs itself.

@@ -3,6 +3,18 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.48.0 (2026-11-29)
+
+- **Simpler server setup**: choose the integration, then choose a media
+  server for a direct connection. The URL examples and credential help
+  follow that choice. Direct Plex setup is under **Servers**.
+- **Plex share audit** appears in the Paywarr menu when an optional audit
+  connection is saved.
+- **Invitation ownership**: see the Paywarr customer, email, subscription
+  and the media account that redeemed the code when the server reports it.
+  Paywarr flags mismatched invitation IDs and codes for review and skips
+  them during cleanup.
+
 ## 1.47.1 (2026-11-29)
 
 - **Invitation checks**: recognize the saved labels in the searchable

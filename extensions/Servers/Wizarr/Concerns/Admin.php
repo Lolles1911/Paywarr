@@ -558,6 +558,7 @@ trait Admin
             $properties = ExtensionHelper::getServiceProperties($service);
             $owner = [
                 'service' => (int) $service->id,
+                'user_id' => (int) $service->user_id,
                 'customer' => trim(($service->user->first_name ?? '') . ' ' . ($service->user->last_name ?? '')) ?: (string) ($service->user->email ?? ''),
                 'email' => (string) ($service->user->email ?? ''),
                 'product' => (string) ($service->product->name ?? ''),
@@ -569,11 +570,16 @@ trait Admin
                     foreach ($ext->parseUsers((string) ($view[self::PROP_USERS] ?? '')) as $user) {
                         $users[$user['id']] = $owner;
                     }
-                    if (($view[self::PROP_INVITATION_ID] ?? '') !== '') {
-                        $invitations['id:' . $view[self::PROP_INVITATION_ID]] = $owner;
+                    $id = (string) ($view[self::PROP_INVITATION_ID] ?? '');
+                    $code = (string) ($view[self::PROP_INVITE_CODE] ?? '');
+                    $assignment = $owner + [
+                        'invite_id' => $id, 'invite_code' => $code, 'invite_url' => (string) ($view[self::PROP_INVITE_URL] ?? ''),
+                    ];
+                    if ($id !== '') {
+                        $invitations['id:' . $id] = $assignment;
                     }
-                    if (($view[self::PROP_INVITE_CODE] ?? '') !== '') {
-                        $invitations['code:' . strtoupper((string) $view[self::PROP_INVITE_CODE])] = $owner + ['invite_url' => (string) ($view[self::PROP_INVITE_URL] ?? '')];
+                    if ($code !== '') {
+                        $invitations['code:' . $code] = $assignment;
                     }
                 });
             }
@@ -656,22 +662,41 @@ trait Admin
                     // The invitation inventory is still usable if plex.tv cannot confirm acceptance.
                 }
             }
-            $backend['invitations'] = array_map(fn ($invitation) => [
-                'id' => (int) $invitation['id'],
-                'code' => (string) ($invitation['code'] ?? ''),
-                'status' => (string) ($invitation['status'] ?? ''),
-                'servers' => array_values(array_map('strval', (array) ($invitation['server_names'] ?? []))),
-                'expires' => (string) ($invitation['expires'] ?? ''),
-                'used_by' => (string) ($invitation['used_by'] ?? ''),
-                'opened_at' => $invitation['opened_at'] ?? null,
-                'progress' => $progress[$invitation['id']] ?? match ($invitation['status'] ?? '') {
-                    'pending' => !empty($invitation['opened_at']) ? 'opened' : ($client instanceof SiloClient ? 'silo_unclaimed' : 'pending'),
-                    'used' => $client instanceof PlexAccessClient ? 'plex_unknown' : ($client instanceof OwnClient || $client instanceof SiloClient ? 'account_created' : 'used'),
-                    default => (string) ($invitation['status'] ?? ''),
-                },
-                'url' => (string) ($owners['invitations']['code:' . strtoupper((string) ($invitation['code'] ?? ''))]['invite_url'] ?? ''),
-                'owner' => $owners['invitations']['id:' . $invitation['id']] ?? $owners['invitations']['code:' . strtoupper((string) ($invitation['code'] ?? ''))] ?? null,
-            ], $invitations);
+            $backend['invitations'] = array_map(function (array $invitation) use ($client, $users, $owners, $progress) {
+                $id = (string) $invitation['id'];
+                $code = (string) ($invitation['code'] ?? '');
+                $byId = $owners['invitations']['id:' . $id] ?? null;
+                $byCode = $owners['invitations']['code:' . $code] ?? null;
+                $owner = null;
+                if ($byId && ($byId['invite_code'] === '' || $byId['invite_code'] === $code)) {
+                    $owner = $byId;
+                } elseif ($byCode && ($byCode['invite_id'] === '' || $byCode['invite_id'] === $id)) {
+                    $owner = $byCode;
+                }
+
+                return [
+                    'id' => (int) $invitation['id'],
+                    'code' => (string) ($invitation['code'] ?? ''),
+                    'status' => (string) ($invitation['status'] ?? ''),
+                    'servers' => array_values(array_map('strval', (array) ($invitation['server_names'] ?? []))),
+                    'expires' => (string) ($invitation['expires'] ?? ''),
+                    'used_by' => (string) ($invitation['used_by'] ?? ''),
+                    'media_accounts' => array_values(array_map(fn (array $account) => [
+                        'username' => (string) ($account['username'] ?? ''),
+                        'email' => (string) ($account['email'] ?? ''),
+                        'server' => (string) ($account['server'] ?? ''),
+                    ], $this->invitationUsers($invitation, $users))),
+                    'opened_at' => $invitation['opened_at'] ?? null,
+                    'progress' => $progress[$invitation['id']] ?? match ($invitation['status'] ?? '') {
+                        'pending' => !empty($invitation['opened_at']) ? 'opened' : ($client instanceof SiloClient ? 'silo_unclaimed' : 'pending'),
+                        'used' => $client instanceof PlexAccessClient ? 'plex_unknown' : ($client instanceof OwnClient || $client instanceof SiloClient ? 'account_created' : 'used'),
+                        default => (string) ($invitation['status'] ?? ''),
+                    },
+                    'url' => (string) ($owner['invite_url'] ?? ''),
+                    'owner' => $owner,
+                    'ownership_conflict' => $owner === null && ($byId !== null || $byCode !== null),
+                ];
+            }, $invitations);
             $result[] = $backend;
         }
 

@@ -612,35 +612,7 @@ trait Grants
         }
 
         $all = $this->client()->users();
-        $found = [];
-
-        if ($usedBy !== '' && strcasecmp($usedBy, 'None') !== 0) {
-            $username = null;
-
-            // Wizarr documents used_by as a username but currently serialises
-            // the user object itself, which arrives as "<User 12>". Accept both.
-            if (preg_match('/^<User (\d+)>$/', $usedBy, $match)) {
-                foreach ($all as $user) {
-                    if ((int) $user['id'] === (int) $match[1]) {
-                        $found[(int) $user['id']] = $this->userRow($user);
-                        $username = (string) $user['username'];
-                    }
-                }
-            } else {
-                $username = $usedBy;
-            }
-
-            // One invitation can create the same username on several servers.
-            $servers = array_map('strval', (array) ($invitation['server_names'] ?? []));
-            if ($username !== null) {
-                foreach ($all as $user) {
-                    $onInvitedServer = !$servers || in_array((string) ($user['server'] ?? ''), $servers, true);
-                    if ((string) $user['username'] === $username && $onInvitedServer) {
-                        $found[(int) $user['id']] = $this->userRow($user);
-                    }
-                }
-            }
-        }
+        $found = $this->invitationUsers($invitation ?? [], $all);
 
         // Recorded users are only trusted when id AND username still match;
         // an id on its own may have been reused for someone else.
@@ -648,7 +620,7 @@ trait Grants
             $matched = false;
             foreach ($all as $user) {
                 if ((int) $user['id'] === $known['id'] && (string) $user['username'] === $known['username']) {
-                    $found[$known['id']] = $this->userRow($user);
+                    $found[$known['id']] = $user;
                     $matched = true;
                 }
             }
@@ -662,11 +634,48 @@ trait Grants
                 && ($server === null || (string) ($user['server'] ?? '') === $server)
                 && ($known['type'] === '' || strtolower((string) ($user['server_type'] ?? '')) === $known['type'])));
             if (count($same) === 1) {
-                $found[(int) $same[0]['id']] = $this->userRow($same[0]);
+                $found[(int) $same[0]['id']] = $same[0];
             }
         }
 
-        return array_values($found);
+        return array_values(array_map($this->userRow(...), $found));
+    }
+
+    /** The media accounts reported by the backend for this invitation. */
+    private function invitationUsers(array $invitation, array $all): array
+    {
+        $usedBy = trim((string) ($invitation['used_by'] ?? ''));
+        $found = [];
+
+        if ($usedBy !== '' && strcasecmp($usedBy, 'None') !== 0) {
+            $username = null;
+
+            // Wizarr documents used_by as a username but currently serialises
+            // the user object itself, which arrives as "<User 12>". Accept both.
+            if (preg_match('/^<User (\d+)>$/', $usedBy, $match)) {
+                foreach ($all as $user) {
+                    if ((int) $user['id'] === (int) $match[1]) {
+                        $found[(int) $user['id']] = $user;
+                        $username = (string) $user['username'];
+                    }
+                }
+            } else {
+                $username = $usedBy;
+            }
+
+            // One invitation can create the same username on several servers.
+            $servers = array_map('strval', (array) ($invitation['server_names'] ?? []));
+            if ($username !== null) {
+                foreach ($all as $user) {
+                    $onInvitedServer = !$servers || in_array((string) ($user['server'] ?? ''), $servers, true);
+                    if ((string) $user['username'] === $username && $onInvitedServer) {
+                        $found[(int) $user['id']] = $user;
+                    }
+                }
+            }
+        }
+
+        return $found;
     }
 
     /** @return array{id: int, username: string, type: string} */

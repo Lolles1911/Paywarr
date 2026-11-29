@@ -61,7 +61,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Wizarr',
     description: 'Invites paying customers to Plex, Jellyfin or Emby through Wizarr, and removes access again when they stop paying.',
-    version: '1.47.1',
+    version: '1.48.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -278,12 +278,33 @@ class Wizarr extends Server
      | Configuration
      * ----------------------------------------------------------------- */
 
-    /** The Wizarr server in Paymenter: only how to reach Wizarr or Silo. The rest is under Paywarr → Settings. */
+    /** Connection fields for a Paymenter server. */
     public function getConfig($values = []): array
     {
-        $fields = array_values(array_filter($this->allConfigFields(), fn ($f) => in_array($f['name'], self::CONNECTION_KEYS, true)));
-        $fields[] = ['name' => 'everything_else', 'label' => 'Admin -> Paywarr: Operations -> Settings', 'type' => 'placeholder',
-            'description' => 'Discord, Seerr, Tracearr, Sonarr/Radarr, reminders, events and the rest are set there, for the whole shop.'];
+        $values = (array) $values;
+        $backend = $values['backend'] ?? 'wizarr';
+        $connection = $backend === 'own' ? (($values['media_type'] ?? '') ?: 'jellyfin') : $backend;
+        [$example, $access, $credential] = match ($connection) {
+            'plex' => ['http://192.168.1.10:32400', 'https://app.plex.tv/', 'Plex server owner’s token'],
+            'jellyfin' => ['http://192.168.1.10:8096', 'https://jellyfin.example.com', 'Dashboard → API Keys'],
+            'emby' => ['http://192.168.1.10:8096', 'https://emby.example.com', 'Settings → API Keys'],
+            'silo' => ['http://192.168.1.10:8090', 'https://silo.example.com', 'Admin → API Keys (Full access)'],
+            default => ['http://192.168.1.10:5690', 'https://join.example.com', 'Settings → API Keys'],
+        };
+        $fields = [];
+        foreach ($this->allConfigFields() as $field) {
+            $name = $field['name'];
+            // Paymenter also asks for the full settings list with no values when saving.
+            if (!in_array($name, self::CONNECTION_KEYS, true) || ($name === 'media_type' && $values !== [] && $backend !== 'own')) {
+                continue;
+            }
+            $fields[] = match ($name) {
+                'host' => array_replace($field, ['placeholder' => $example]),
+                'public_url' => array_replace($field, ['placeholder' => $access, 'description' => $backend === 'wizarr' ? 'Where customers open invitations.' : 'Where customers open the media server.']),
+                'api_key' => array_replace($field, ['label' => $connection === 'plex' ? 'Plex token' : 'API key', 'description' => $credential]),
+                default => $field,
+            };
+        }
 
         return $fields;
     }
@@ -294,39 +315,41 @@ class Wizarr extends Server
         return [
             [
                 'name' => 'backend',
-                'label' => 'Connects to',
+                'label' => 'Integration',
                 'type' => 'select',
                 'default' => 'wizarr',
+                'required' => true,
+                'live' => true,
                 'options' => [
-                    ['value' => 'wizarr', 'label' => 'Wizarr (Plex, Jellyfin, Emby)'],
-                    ['value' => 'own', 'label' => 'Paywarr\'s own (Jellyfin, Emby or Plex directly)'],
-                    ['value' => 'silo', 'label' => 'Silo (directly, without Wizarr)'],
+                    ['value' => 'wizarr', 'label' => 'Wizarr'],
+                    ['value' => 'own', 'label' => 'Direct connection'],
+                    ['value' => 'silo', 'label' => 'Silo'],
                 ],
-                'description' => 'Paywarr\'s own: customers open their invitation in the client area. Paywarr connects directly to Jellyfin, Emby or Plex. Silo has invitations of its own. Add a second Paymenter server for another media server.',
             ],
             [
                 'name' => 'media_type',
-                'label' => 'Media server (Paywarr\'s own)',
+                'label' => 'Media server',
                 'type' => 'select',
                 'default' => 'jellyfin',
+                'required' => true,
+                'live' => true,
                 'options' => [
                     ['value' => 'jellyfin', 'label' => 'Jellyfin'],
                     ['value' => 'emby', 'label' => 'Emby'],
                     ['value' => 'plex', 'label' => 'Plex'],
                 ],
-                'description' => 'Only for "Paywarr\'s own". The URL and API key below are then the media server\'s.',
             ],
             [
                 'name' => 'host',
-                'label' => 'URL (internal): Wizarr, Silo or the media server',
+                'label' => 'Internal URL',
                 'type' => 'text',
                 'required' => true,
                 'placeholder' => 'http://192.168.1.10:5690',
-                'description' => 'How Paymenter reaches Wizarr (e.g. port 5690), Silo (its own port, e.g. 8090; not the Jellyfin-compatible 8096), or Jellyfin/Emby (e.g. port 8096). Never shown to customers.',
+                'description' => 'Address Paymenter connects to.',
             ],
             [
                 'name' => 'public_url',
-                'label' => 'URL (public)',
+                'label' => 'Customer URL',
                 'type' => 'text',
                 'required' => true,
                 'placeholder' => 'https://join.example.com',
@@ -606,19 +629,19 @@ class Wizarr extends Server
             ],
             [
                 'name' => 'plex_url',
-                'label' => 'Plex server address (internal)',
+                'label' => 'Plex audit URL',
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:32400',
-                'description' => 'Optional, for Paywarr → Plex: test the server and compare its shares with your customers. Easiest: Paywarr → Plex → Sign in with Plex and Find Plex. Wizarr still makes the shares.',
+                'description' => 'Optional connection for the Plex share audit. Set up subscription access under Servers.',
             ],
             [
                 'name' => 'plex_token',
-                'label' => 'Plex token',
+                'label' => 'Plex audit token',
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'The server owner\'s Plex token. Filled in by "Sign in with Plex" on Paywarr → Plex.',
+                'description' => 'The Plex server owner’s token for the audit connection.',
             ],
             [
                 'name' => 'streams_over_limit',
@@ -817,7 +840,7 @@ class Wizarr extends Server
                 $name = $n === '1' ? 'Seerr' : 'Seerr ' . $n;
                 if (!in_array($n, $this->seerrInstances(), true)) {
                     if (trim((string) $this->config($this->seerrPrefix($n) . 'url')) !== '' || trim((string) $this->config($this->seerrPrefix($n) . 'api_key')) !== '') {
-                        return 'Wizarr works, but the ' . $name . ' settings are incomplete: fill in the URL and the API key, or neither.';
+                        return 'The server answered. ' . $name . ' settings are incomplete. Enter the URL and API key in Paywarr Settings.';
                     }
                     continue;
                 }
@@ -825,7 +848,7 @@ class Wizarr extends Server
                 $seerr->version();
                 $type = $seerr->mediaServerType(); // needs the owner's key
                 if ($type === null) {
-                    return 'Wizarr works, but ' . $name . ' is not connected to a media server yet.';
+                    return 'The server answered. Connect ' . $name . ' to a media server in Paywarr Settings.';
                 }
                 $type === 'plex' ? $seerr->plexUsersToImport() : $seerr->mediaServerUsers();
             }
@@ -835,10 +858,10 @@ class Wizarr extends Server
                 // server ID and that the bot was invited, without a real member.
                 $discord = $this->discord();
                 if (!$discord->isMember((string) $this->config('discord_guild_id'), $discord->botUserId())) {
-                    return 'Wizarr works, but the Discord bot is not in your server. Invite it (see the README).';
+                    return 'The server answered. Invite the Discord bot to your Discord server.';
                 }
             } elseif ($this->anyDiscordSetting()) {
-                return 'Wizarr works, but the Discord settings are incomplete: fill in all of them, or none.';
+                return 'The server answered. Discord settings are incomplete. Complete the connection in Paywarr Settings.';
             }
 
             return true;

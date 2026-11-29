@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
 
+use App\Admin\Resources\ServerResource;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -26,11 +27,8 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Throwable;
 
 /**
- * Paywarr → Plex: your Plex server directly, next to Wizarr. Sign in with
- * Plex (like Tracearr), find the server on your account or your network,
- * test it, and see its shares next to your customers: who has a share
- * without paying, and which customer has no share. A share can be removed
- * here. The token is kept encrypted and never reaches the browser.
+ * Optional audit of Plex shares and the subscriptions they belong to.
+ * Subscription servers are configured through Paymenter's Servers resource.
  */
 class PaywarrPlex extends Page implements HasTable
 {
@@ -42,9 +40,9 @@ class PaywarrPlex extends Page implements HasTable
 
     protected static ?int $navigationSort = 302;
 
-    protected static ?string $navigationLabel = 'Plex';
+    protected static ?string $navigationLabel = 'Plex share audit';
 
-    protected static ?string $title = 'Plex';
+    protected static ?string $title = 'Plex share audit';
 
     protected static ?string $slug = 'paywarr-plex';
 
@@ -57,6 +55,13 @@ class PaywarrPlex extends Page implements HasTable
         return (bool) Auth::user()?->hasPermission('admin.servers.update');
     }
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        $ext = new Wizarr([]);
+
+        return filled($ext->config('plex_url')) || filled($ext->config('plex_token'));
+    }
+
     private function ext(): Wizarr
     {
         return new Wizarr([]);
@@ -65,6 +70,16 @@ class PaywarrPlex extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         $ext = $this->ext();
+        if (!static::shouldRegisterNavigation() && !session()->has('paywarr.plex.pin')) {
+            return $schema->components([
+                Section::make('Set up Plex access')->schema([
+                    Text::make('In Servers, choose Direct connection and then Plex. Add the internal URL, customer URL and server owner’s Plex token.'),
+                    Actions::make([
+                        Action::make('openServers')->label('Open Servers')->icon('ri-server-line')->url(ServerResource::getUrl()),
+                    ]),
+                ]),
+            ]);
+        }
 
         return $schema->components([
             // While a sign-in waits, the section asks at once and every few seconds (plexCheck): in this tab, and in the
@@ -90,12 +105,12 @@ class PaywarrPlex extends Page implements HasTable
         }
         $ext = $this->ext();
         if (!$ext->plexConfigured()) {
-            return 'Not set up yet. Press "Sign in with Plex", then "Find Plex" and choose your server. Wizarr still makes the shares; this page lets you check them.';
+            return 'Set up subscription access under Servers. The share audit uses the optional Plex audit connection in Paywarr Settings.';
         }
         $info = Cache::get('paywarr:plex:info');
 
         return 'Plex: ' . $ext->config('plex_url') . ($info ? ' · ' . $info['name'] . ' (Plex ' . $info['version'] . ', owner ' . $info['owner'] . ')' : '')
-            . '. Below: every share on the server next to the Plex users in Wizarr and their subscriptions, problems first.';
+            . '. Review Plex shares and their associated subscriptions.';
     }
 
     /* ---------- the table ---------- */
@@ -135,7 +150,7 @@ class PaywarrPlex extends Page implements HasTable
                     }),
             ])
             ->emptyStateHeading('Nothing to show')
-            ->emptyStateDescription('No shares on the server and no Plex users in Wizarr, or none with this filter.');
+            ->emptyStateDescription('No Plex shares or subscriptions match this view.');
     }
 
     /** @return array<string, string> */
@@ -173,6 +188,9 @@ class PaywarrPlex extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         $ext = $this->ext();
+        if (!static::shouldRegisterNavigation() && !session()->has('paywarr.plex.pin')) {
+            return [];
+        }
 
         return [
             Action::make('signIn')->label('Sign in with Plex')->icon('ri-login-box-line')->color(fn () => $ext->plexConfigured() ? 'gray' : 'warning')
@@ -228,7 +246,7 @@ class PaywarrPlex extends Page implements HasTable
                     Cache::forget(self::SYNC_CACHE);
                     PaywarrInventory::forget();
                     $this->resetTable();
-                    Notification::make()->title('Read again from Plex and Wizarr')->success()->send();
+                    Notification::make()->title('Plex shares refreshed')->success()->send();
                 }),
         ];
     }
