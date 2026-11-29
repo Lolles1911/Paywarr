@@ -3,6 +3,11 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.47.1 (2026-11-29)
+
+- **Invitation checks**: recognize the saved labels in the searchable
+  subscription picker, which can select more than one subscription.
+
 ## 1.47.0 (2026-11-29)
 
 - **Create invitations in batches**: search active subscriptions by ID,

@@ -5039,7 +5039,9 @@ test('admin pages: a page with a form shows it, and a searchable select without 
             ok(str_contains($code, "EmbeddedSchema::make('form')"), basename($file) . ': the form is in content()');
         }
         if (str_contains($code, 'getSearchResultsUsing(')) {
-            ok(str_contains($code, 'getOptionLabelUsing('), basename($file) . ': getOptionLabelUsing next to getSearchResultsUsing');
+            $hasSingleLabel = str_contains($code, 'getOptionLabelUsing(');
+            $hasMultipleLabels = str_contains($code, '->multiple(') && str_contains($code, 'getOptionLabelsUsing(');
+            ok($hasSingleLabel || $hasMultipleLabels, basename($file) . ': searchable select can label its saved selection');
         }
     }
 });
