@@ -603,5 +603,19 @@
     "Cancel": "Annuller",
     "Send it on (optional)": "Send den (valgfrit)",
     "Empty: it goes now. A day ahead: we send it at 8:00 that day, for a birthday or Christmas.": "Tom: den sendes nu. En senere dag: vi sender den kl. 8:00 den dag, fx til en fødselsdag eller jul.",
-    "Choose a day from tomorrow, before the code expires.": "Vælg en dag fra i morgen, før koden udløber."
+    "Choose a day from tomorrow, before the code expires.": "Vælg en dag fra i morgen, før koden udløber.",
+    "Planned maintenance": "Planlagt vedligeholdelse",
+    "Planned maintenance: :title": "Planlagt vedligeholdelse: :title",
+    "Planned maintenance :when: :title": "Planlagt vedligeholdelse :when: :title",
+    ":title: :when.": ":title: :when.",
+    "The client area and the shop are closed while it lasts.": "Kundeområdet og butikken er lukket, mens det står på.",
+    "the client area and the shop are closed": "kundeområdet og butikken er lukket",
+    "We are back soon.": "Vi er snart tilbage.",
+    "We are back at :time.": "Vi er tilbage kl. :time.",
+    "We are back :day at :time.": "Vi er tilbage :day kl. :time.",
+    "in :count days": "om :count dage",
+    "in 1 hour": "om 1 time",
+    "in :count hours": "om :count timer",
+    "in :count minutes": "om :count minutter",
+    "any moment now": "når som helst nu"
 }

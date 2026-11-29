@@ -149,6 +149,12 @@ goes down (two checks in a row, every minute: Tracearr's servers, and every
 Silo) gets a notice by itself, posted in the announcements channel, and ended
 when it is back. Your own notices are made in admin (see Admin).
 
+Planned maintenance shows as a countdown in the bar from the first reminder,
+and under **Planned maintenance** on `/status`. Reminders come by the ways you
+chose (mail, Discord, the bell, the channel). With maintenance mode, customers
+see "We are back at …" instead of the client area and the shop while it lasts;
+they can still sign in and out, and see `/status`.
+
 ## Help and getting started
 
 **Help** in the menu of customers with a subscription (`/wizarr/help`): guides per device (TV, Apple TV, Android,

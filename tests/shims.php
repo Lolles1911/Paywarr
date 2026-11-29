@@ -155,6 +155,9 @@ namespace App\Models {
 
         public ?int $role_id = null;
 
+        /** Paymenter: a role makes an admin. */
+        public ?object $role = null;
+
         public int $id = 1;
 
         /** @var Service[] what $user->services()->...->get() returns */
@@ -339,6 +342,11 @@ namespace App\Models {
         {
             return new class
             {
+                public function with($relations): static
+                {
+                    return $this;
+                }
+
                 public function get(): array
                 {
                     return Service::$all;
@@ -952,6 +960,25 @@ namespace {
         }
     }
 
+    if (!function_exists('response')) {
+        /** Laravel's response($body, $status): what a test reads back. */
+        function response($content = '', $status = 200)
+        {
+            return new class((string) $content, (int) $status) {
+                public array $headers = [];
+
+                public function __construct(public string $content, public int $status) {}
+
+                public function header(string $name, string $value): static
+                {
+                    $this->headers[$name] = $value;
+
+                    return $this;
+                }
+            };
+        }
+    }
+
     function app($abstract = null)
     {
         // Laravel always has an application; create one the first time.
@@ -980,6 +1007,23 @@ namespace Illuminate\Routing {
     }
 }
 
+
+namespace App\Models {
+    if (!class_exists(Notification::class)) {
+        /** Paymenter's in-app notification (the bell): what was made. */
+        class Notification
+        {
+            public static array $created = [];
+
+            public static function create(array $attributes): static
+            {
+                self::$created[] = $attributes;
+
+                return new static;
+            }
+        }
+    }
+}
 
 namespace Illuminate\Http {
     /** Only so ShopGate.php can be loaded; the middleware glue itself is not run here. */

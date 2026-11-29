@@ -53,6 +53,6 @@ RUN chmod 755 /usr/local/bin/paywarr-entrypoint /usr/local/bin/paywarr-admin /us
 ENV APP_ENV=production PAYMENTER_SKIP_DEFAULT=true SESSION_DRIVER=database CACHE_STORE=file QUEUE_CONNECTION=database
 VOLUME ["/app/var", "/app/storage/app/public", "/app/storage/logs"]
 EXPOSE 80
-HEALTHCHECK --interval=60s --timeout=10s --start-period=120s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+HEALTHCHECK --interval=60s --timeout=10s --start-period=120s CMD wget -q -O /dev/null http://127.0.0.1/ || wget -q -O /dev/null http://127.0.0.1/status || exit 1
 ENTRYPOINT ["/bin/ash", "/usr/local/bin/paywarr-entrypoint"]
 CMD ["supervisord", "-n", "-c", "/etc/supervisord.conf"]

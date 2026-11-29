@@ -66,7 +66,9 @@ Paymenter decides **when**; the extension translates that into Wizarr:
   with apps and your Discord, reminders, "Problems? Get a new link", password
   reset, pausing instead of cancelling, extra users for family, a code to invite
   friends (free months for them), a come-back code after cancelling, an
-  anniversary thank-you, service status with a bar when a server is down, Help
+  anniversary thank-you, service status with a bar when a server is down,
+  planned maintenance with reminders, a countdown and a "We are back at"
+  page, Help
   with guides per device, Getting started, changing media server themselves,
   and Requests, "Report a problem" and Open in the top bar. → [What customers see](docs/customers.md)
 - **Trials, gift cards and refunds:** a trial per server that becomes a

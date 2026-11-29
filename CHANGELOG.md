@@ -3,6 +3,24 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.43.0 (2026-11-29)
+
+- **Planned maintenance** (Paywarr → Service status):
+  - **Reminders** before it starts (3 days, 24 hours, 3 hours, 1 hour) by mail,
+    Discord message, the bell in the client area (and the phone app) and/or
+    the announcements channel, each once. A countdown on top of the client
+    area and a **Planned maintenance** list on `/status`.
+  - **Fixed times**: maintenance at the same time every week (e.g. Sunday
+    03:00 for 2 hours) makes its notice a week ahead by itself. Delete one to
+    skip that week.
+  - **Maintenance mode**: customers get a "We are back at 05:00" page (503)
+    while it lasts. Admins can still sign in and use everything; signing in,
+    `/status` and payment webhooks keep working.
+  - **Outage alerts are quiet** while a maintenance is on; still down after
+    it, they come as usual.
+- Docker: the health check also accepts `/status`, so the container stays
+  healthy in maintenance mode.
+
 ## 1.42.0 (2026-11-29)
 
 - **Paywarr complete in Docker (Unraid)**: Paymenter with Paywarr, Paywarr

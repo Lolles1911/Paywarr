@@ -149,12 +149,43 @@ Silo is not in Tracearr, so Silo subscriptions have no stream limit.
 - **Service status:** the notices customers see (see What customers see):
   outages that came by themselves, and your own, e.g. planned maintenance from
   and until a time, for everyone or the customers of some servers, optionally
-  mailed and posted. End or delete them here.
+  mailed and posted. End or delete them here. See Planned maintenance below.
 - **Monthly reports:** made on the 1st for the month before and kept two years;
   "This month so far" at any time. Paid for subscriptions, paying customers,
   new and cancelled, trials and how many became paying, gift cards, what was
   done to keep customers (pauses, come-back codes, friends, anniversaries),
   watching (with Tracearr) and streams and sharing.
+
+## Planned maintenance
+
+On **Paywarr → Service status**, a **New notice** of the kind Maintenance has
+three extras:
+
+- **Remind the customers** 3 days, 24 hours, 3 hours and/or 1 hour before it
+  starts, **by** mail, a Discord message, the bell in the client area (and the
+  phone app), and/or the Discord announcements channel. Each reminder goes once;
+  one whose moment had passed when you made the notice is skipped (the notice
+  itself was the news). From the first reminder (at least 24 hours before),
+  the customers it concerns see a countdown on top of the client area, and
+  `/status` lists planned maintenance for the next 14 days.
+- **Maintenance mode**: while it lasts, customers and visitors get a page with
+  "We are back at 05:00" (the end time; "soon" without one), a countdown, your
+  text and a link to `/status`, with status 503 so search engines come back
+  later. It reloads by itself at the end. Admins (a user with a role) can sign in
+  and use everything; signing in, `/status`, the admin panel and the payment
+  providers' webhooks (`/extensions/…`) stay open. **End now** opens the shop
+  at once.
+- **Outage alerts are quiet** during any maintenance that is on: a media server
+  that goes down then gets no outage notice and no post (it is expected). Still
+  down when the maintenance ends, it gets them as usual. A maintenance for some
+  servers quiets the Silo of those servers only, and Tracearr's servers.
+
+**Fixed times** (the button next to New notice): maintenance at the same time
+every week, e.g. Sunday 03:00 for 120 minutes, for everyone or some servers,
+with the same reminders and maintenance mode. Its notice is made a week ahead
+by itself (so customers see it on `/status`), and the reminders tell them.
+Delete a notice that was made to skip that week; switch a fixed time off to
+stop it.
 
 ## Clean-up
 

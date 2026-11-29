@@ -14,6 +14,7 @@ require __DIR__ . '/../extensions/Servers/Wizarr/SiloClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/DiscordException.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/DiscordClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/ShopGate.php';
+require __DIR__ . '/../extensions/Servers/Wizarr/MaintenanceGate.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/TracearrClient.php';
@@ -4325,6 +4326,151 @@ test('status: a media server down twice in a row gets a notice by itself, ended 
     \Illuminate\Support\Facades\Auth::$user = null;
     ext()->endNotice($notice['id'], $now + 4100);
     same(['Something for everyone'], array_column(\Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now + 4200), 'title'), 'the maintenance ended early');
+    \App\Models\Property::$rows = [];
+});
+
+test('maintenance: reminders before it starts, once each, skipped when the notice came later; a countdown in the bar', function () {
+    \App\Models\Property::$rows = [];
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $now = strtotime('2026-12-06 01:00');
+    $a = wizarrService(95); $a->user->id = $a->user_id = 95;
+    Service::$all = [$a];
+    $ext = ext(['announce_channel_id' => '555'] + discordSettings());
+    $before = count(state()['discord']['messages'] ?? []);
+    $notice = $ext->addNotice('Plex update', 'Plex gets the new version.', 'maintenance', [], $now + 26 * 3600, $now + 28 * 3600,
+        remind: [24, 1, 999, 0], via: ['app', 'channel', 'pigeon'], mode: true, now: $now);
+    same([[24, 1], ['app', 'channel'], true], [$notice['remind'], $notice['via'], $notice['mode']], 'hours from 1 to 168 and known ways only');
+    same(true, $ext->addNotice('News', 'Hi', 'info', [], $now, null, mode: true)['mode'] === false, 'maintenance mode only for maintenance');
+    try { $ext->addNotice('Bad', 'x', 'maintenance', [], $now, $now - 1); ok(false, 'until before from'); } catch (\InvalidArgumentException $e) { ok(true, 'until has to be after from'); }
+
+    same([], $ext->maintenanceTick($now)['reminded'], '26 hours before: nothing yet');
+    same([$notice['id']], $ext->maintenanceTick($now + 2 * 3600)['reminded'], '24 hours before: the first reminder');
+    same([], $ext->maintenanceTick($now + 2 * 3600 + 60)['reminded'], 'once');
+    $bell = array_values(array_filter(\App\Models\Notification::$created ?? [], fn ($n) => ($n['user_id'] ?? 0) === 95));
+    ok(str_contains($bell[0]['title'] ?? '', 'Plex update') && str_contains($bell[0]['body'] ?? '', 'closed while it lasts'), 'the bell, with maintenance mode said');
+    $post = end(state()['discord']['messages']);
+    ok(count(state()['discord']['messages']) > $before && str_contains($post['content'] ?? '', 'in 24 hours'), 'the channel: "in 24 hours"');
+    same([$notice['id']], $ext->maintenanceTick($now + 25 * 3600 + 30)['reminded'], '1 hour before: the second');
+    same([24, 1], $W::notices()[0]['reminded'], 'both marked');
+
+    $late = $ext->addNotice('Quick fix', 'x', 'maintenance', [], $now + 1800, $now + 3600, remind: [24, 1], via: ['channel'], now: $now);
+    same([], $ext->maintenanceTick($now + 60)['reminded'], 'made half an hour before: its own announcement said it, no "24 hours" or "1 hour"');
+
+    // The bar: planned for a customer within its first reminder, with a countdown.
+    $viewer = $a->user;
+    \Illuminate\Support\Facades\Cache::$store = ['wizarr:has-subscription:' . $viewer->id => true, 'paywarr:status:who:' . $viewer->id => [[], []]];
+    \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => ($r['key'] ?? '') !== 'status_notices'));
+    $soon = $ext->addNotice('Weekly', 'x', 'maintenance', [], time() + 5 * 3600, time() + 7 * 3600, remind: [24]);
+    $ext->addNotice('Far away', 'x', 'maintenance', [], time() + 4 * 86400, time() + 4 * 86400 + 3600, remind: [24]);
+    same(['Weekly'], array_column($ext->upcomingFor($viewer), 'title'), 'only what starts within its first reminder');
+    \Illuminate\Support\Facades\Auth::$user = $viewer;
+    $bar = (string) ($ext->renderStatusBar()['view'] ?? '');
+    ok(str_contains($bar, 'Planned maintenance: Weekly') && str_contains($bar, 'data-paywarr-in="') && str_contains($bar, 'in 5 hours'), 'the bar counts down');
+    \Illuminate\Support\Facades\Auth::$user = null;
+    Service::$all = [];
+    \App\Models\Property::$rows = [];
+    \Illuminate\Support\Facades\Cache::$store = [];
+});
+
+test('maintenance: a fixed time makes its notice a week ahead, once; a deleted one is skipped', function () {
+    \App\Models\Property::$rows = [];
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    try { $W::saveMaintenanceSchedules([['title' => 'X', 'time' => '25:00']]); ok(false, 'bad time'); } catch (\InvalidArgumentException $e) { ok(true, 'the time is HH:MM'); }
+    $saved = $W::saveMaintenanceSchedules([['id' => 'forged', 'title' => ' Weekly ', 'text' => 'Updates.', 'weekday' => 7, 'time' => '03:00', 'minutes' => 120,
+        'servers' => ['4'], 'remind' => [24, 1], 'via' => ['channel'], 'mode' => true]]);
+    ok($saved[0]['id'] !== 'forged' && $saved[0]['title'] === 'Weekly' && $saved[0]['on'] === true && $saved[0]['servers'] === [4], 'a new ID, cleaned');
+    $monday = strtotime('2026-11-30 12:00'); // the next Sunday is Dec 6
+    $made = ext()->maintenanceTick($monday)['made'];
+    $notice = $W::notices()[0];
+    same([1, strtotime('2026-12-06 03:00'), strtotime('2026-12-06 05:00'), true, [4], $saved[0]['id']],
+        [count($made), $notice['starts'], $notice['ends'], $notice['mode'], $notice['servers'], $notice['schedule']], 'Sunday 03:00–05:00, with its settings');
+    same([], ext()->maintenanceTick($monday + 60)['made'], 'once');
+    ext()->deleteNotice($notice['id']);
+    same([], ext()->maintenanceTick($monday + 120)['made'], 'deleted: that week is skipped');
+    $again = $W::saveMaintenanceSchedules([['id' => $saved[0]['id']] + $saved[0]]);
+    same($saved[0]['id'], $again[0]['id'], 'saved again: the same one, remembering what it made');
+    same([], ext()->maintenanceTick($monday + 180)['made'], 'and still skipped');
+    same(1, count(ext()->maintenanceTick(strtotime('2026-12-07 12:00'))['made']), 'the week after: the next Sunday');
+    $W::saveMaintenanceSchedules([['id' => $saved[0]['id'], 'on' => false] + $saved[0]]);
+    same([], ext()->maintenanceTick(strtotime('2026-12-14 12:00'))['made'], 'switched off: nothing');
+    same([strtotime('2026-12-06 03:00'), strtotime('2026-12-13 03:00')], $W::scheduleStarts($saved[0], strtotime('2026-12-06 04:00')), 'on now counts (the scheduler was away), and next week');
+    \App\Models\Property::$rows = [];
+});
+
+test('maintenance mode: customers get "We are back at", admins, sign-in, /status and payments do not', function () {
+    \App\Models\Property::$rows = [];
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $now = time();
+    same([], $W::maintenanceModes(), 'nothing planned');
+    $app = freshBoot(scheduleAlreadyResolved: false);
+    ext()->boot();
+    same([], $app->make('router')->middlewareGroups, 'the gate is not there while nothing is planned');
+
+    $notice = ext()->addNotice('Moving the server', "New disks.\n<b>Sorry</b>", 'maintenance', [], $now + 600, $now + 3 * 3600, mode: true);
+    $app = freshBoot(scheduleAlreadyResolved: false);
+    ext()->boot();
+    same(['web' => [\Paymenter\Extensions\Servers\Wizarr\MaintenanceGate::class]], $app->make('router')->middlewareGroups, 'planned: the gate is on the web group');
+    $customer = new \App\Models\User('customer@example.com');
+    same(null, $W::maintenanceBlocks($customer, 'dashboard', 'dashboard', '', $now), 'not started yet: open');
+
+    $at = $now + 700;
+    same($notice['id'], $W::maintenanceBlocks($customer, 'dashboard', 'dashboard', '', $at)['id'] ?? null, 'a customer: closed');
+    same($notice['id'], $W::maintenanceBlocks(null, 'products.show', 'products/plex/month', '', $at)['id'] ?? null, 'a visitor in the shop: closed');
+    $admin = new \App\Models\User('admin@example.com');
+    $admin->role = (object) ['permissions' => ['*']];
+    same(null, $W::maintenanceBlocks($admin, 'dashboard', 'dashboard', '', $at), 'an admin: open everywhere');
+    foreach ([['login', 'login'], ['2fa', '2fa'], ['password.request', 'password/request'], ['extensions.wizarr.status-page', 'status'],
+        [null, 'admin'], [null, 'admin/services'], ['extensions.gateways.stripe.webhook', 'extensions/stripe/webhook']] as [$route, $path]) {
+        same(null, $W::maintenanceBlocks(null, $route, $path, '', $at), 'open: ' . $path);
+    }
+    same(null, $W::maintenanceBlocks(null, null, 'adminx', '', $at) === null ? 'open' : null, 'adminx is not admin');
+    $snapshot = fn (string $name) => json_encode(['components' => [['snapshot' => json_encode(['memo' => ['name' => $name]])]]]);
+    same(null, $W::maintenanceBlocks(null, 'paymenter.livewire.update', 'paymenter/update', $snapshot('auth.login'), $at), 'a visitor signing in (Livewire)');
+    same(null, $W::maintenanceBlocks($customer, 'paymenter.livewire.update', 'paymenter/update', $snapshot('auth.logout'), $at), 'a customer signing out');
+    ok($W::maintenanceBlocks($customer, 'paymenter.livewire.update', 'paymenter/update', $snapshot('cart'), $at) !== null, 'a customer\'s other Livewire calls: closed');
+    ok($W::maintenanceBlocks($customer, 'paymenter.livewire.update', 'paymenter/update', 'not json', $at) !== null, 'nonsense: closed');
+
+    $page = ext()->maintenancePage($W::maintenanceMode($at), $at);
+    same(503, $page->status, '503');
+    same((string) ($now + 3 * 3600 - $at), $page->headers['Retry-After'] ?? null, 'Retry-After: until it ends');
+    ok(str_contains($page->content, 'We are back at ' . date('H:i', $now + 3 * 3600)) || str_contains($page->content, 'We are back at'), '"We are back at …"');
+    ok(str_contains($page->content, '&lt;b&gt;Sorry&lt;/b&gt;') && !str_contains($page->content, '<b>Sorry'), 'the text escaped');
+    same(null, $W::maintenanceBlocks($customer, 'dashboard', 'dashboard', '', $now + 3 * 3600 + 1), 'over: open again');
+    ext()->endNotice($notice['id'], $at + 60);
+    same(null, $W::maintenanceBlocks($customer, 'dashboard', 'dashboard', '', $at + 120), 'ended early: open');
+    \App\Models\Property::$rows = [];
+    \Illuminate\Support\Facades\Cache::$store = [];
+});
+
+test('maintenance: a server down during it gives no outage notice or post; still down after, it does', function () {
+    \App\Models\Property::$rows = [];
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $now = time();
+    $down = [['server_name' => 'Jelly', 'server_type' => 'jellyfin', 'status' => 'down', 'historical' => false]];
+    $up = [['server_name' => 'Jelly', 'server_type' => 'jellyfin', 'status' => 'up', 'historical' => false]];
+    $ext = ext(['announce_channel_id' => '555'] + discordSettings());
+    $ext->addNotice('Maintenance', 'x', 'maintenance', [], $now - 60, $now + 600);
+    $posts = count(state()['discord']['messages'] ?? []);
+    $ext->monitorStatus($now, $down, [7 => ['Silo', false]]);
+    $ext->monitorStatus($now + 60, $down, [7 => ['Silo', false]]);
+    same([], array_column(array_filter($W::activeNotices($now + 60), fn ($n) => $n['kind'] === 'outage'), 'title'), 'down during maintenance: no outage notice');
+    same($posts, count(state()['discord']['messages'] ?? []), 'and no post');
+    $ext->monitorStatus($now + 120, $up, [7 => ['Silo', false]]);
+    same($posts, count(state()['discord']['messages'] ?? []), 'back up: nothing to say either');
+    $ext->monitorStatus($now + 700, $up, [7 => ['Silo', false]]);
+    same(['Silo is down'], array_column(array_filter($W::activeNotices($now + 700), fn ($n) => $n['kind'] === 'outage'), 'title'), 'still down after the maintenance: now the notice');
+    same($posts + 1, count(state()['discord']['messages'] ?? []), 'and the post');
+
+    // Maintenance for one server: another Silo is not quiet.
+    \App\Models\Property::$rows = [];
+    $ext->addNotice('Only 7', 'x', 'maintenance', [7], $now - 60, $now + 600);
+    $ext->monitorStatus($now, [], [7 => ['Silo', false], 8 => ['Other', false]]);
+    $ext->monitorStatus($now + 60, [], [7 => ['Silo', false], 8 => ['Other', false]]);
+    same(['Other is down'], array_column(array_filter($W::activeNotices($now + 60), fn ($n) => $n['kind'] === 'outage'), 'title'), 'only the server under maintenance is quiet');
     \App\Models\Property::$rows = [];
 });
 

@@ -133,6 +133,7 @@ it*) does. Run it before you take on paying customers.
 | `extensions/Servers/Wizarr/DiscordClient.php` | Membership and role calls to Discord's API |
 | `extensions/Servers/Wizarr/DiscordException.php` | Error type |
 | `extensions/Servers/Wizarr/ShopGate.php` | The gatekeeper in front of the shop |
+| `extensions/Servers/Wizarr/MaintenanceGate.php` | Maintenance mode: the "We are back at …" page (only on the web group while a notice with it is planned or on) |
 | `extensions/Servers/Wizarr/SiloClient.php` | The calls to Silo, answering like the Wizarr client |
 | `extensions/Servers/Wizarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
 | `extensions/Servers/Wizarr/TracearrClient.php` | The calls to Tracearr (streams, stopping one, rule breaks, recently added) |

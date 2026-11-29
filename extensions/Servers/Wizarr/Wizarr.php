@@ -61,7 +61,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Wizarr',
     description: 'Invites paying customers to Plex, Jellyfin or Emby through Wizarr, and removes access again when they stop paying.',
-    version: '1.42.0',
+    version: '1.43.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -88,6 +88,7 @@ class Wizarr extends Server
     use Concerns\Store;
     use Concerns\Broadcast;
     use Concerns\Status;
+    use Concerns\Maintenance;
     use Concerns\Anniversary;
     use Concerns\MonthlyReport;
     use Concerns\Cleanup;
@@ -1087,6 +1088,16 @@ class Wizarr extends Server
         // database only, without any hook. Remove their access first.
         User::deleting(fn (User $user) => $this->beforeUserDeleted($user));
 
+        // Maintenance mode (Maintenance): only while a notice with it is planned or on.
+        try {
+            if (self::maintenanceModes() !== []) {
+                MaintenanceGate::$extension = $this;
+                app('router')->pushMiddlewareToGroup('web', MaintenanceGate::class);
+            }
+        } catch (Throwable $e) {
+            // No database yet (installing): nothing is planned.
+        }
+
         if ($this->discordConfigured() && $this->truthy($this->config('discord_gate_shop'))) {
             ShopGate::$extension = $this;
             app('router')->pushMiddlewareToGroup('web', ShopGate::class);
@@ -1240,6 +1251,7 @@ class Wizarr extends Server
             // Max streams at once (products with a limit, through Tracearr).
             $schedule->call(function () {
                 $this->enforceStreamLimits();
+                $this->maintenanceTick();
                 $this->monitorStatus();
                 $this->remindWatchParties();
                 if ((int) date('i') % 5 === 0) {

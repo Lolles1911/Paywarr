@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   await page.click('form button[type=submit]');
   await page.waitForLoadState('networkidle');
   const paths = ['/', '/admin', '/admin/extensions', '/admin/settings', '/admin/servers', '/admin/products',
-    '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-plex', '/admin/paywarr-updates', '/admin/paywarr-checks'];
+    '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-plex', '/admin/paywarr-updates', '/admin/paywarr-checks', '/admin/paywarr-notices'];
   for (const path of paths) {
     const r = await page.goto(base + path, { waitUntil: 'networkidle' });
     const status = r ? r.status() : 0;
