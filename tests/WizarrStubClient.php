@@ -12,7 +12,7 @@ use Throwable;
  * v2026.10). Every call is authenticated with the X-API-Key header. Your own
  * instance documents the same API at /api/docs/.
  */
-class WizarrClient
+class WizarrStubClient implements MediaAccessClient
 {
     /** How often a call that is safe to repeat is tried before giving up. */
     private const ATTEMPTS = 3;

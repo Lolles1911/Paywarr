@@ -89,29 +89,22 @@ wrong links. `APP_URL` must be the public `https://` address.
 
 ### 6. Connect Paymenter to your media server
 
-**Jellyfin or Emby without Wizarr:** choose **Jellyfin** or **Emby** under
-**Connection type**; see [Media servers](media-servers.md#jellyfin-or-emby-without-wizarr-paywarrs-own).
-The Paywarr menu in admin appears once there is a server with the extension
-Wizarr. With Wizarr (Plex, or Jellyfin/Emby through Wizarr):
-
-Create a key in Wizarr: **Settings → API Keys**. Wizarr must have a
-**verified** media server (Settings → Servers → test and save).
-
-In Paymenter: **Admin → Servers → New server**, extension **Paywarr**:
+In Paymenter, open **Admin → Servers → New server**. Choose the **Paywarr**
+extension and add one connection for each media server. Give each connection
+a name you can recognize on products, such as **Plex Home** or **Silo**.
 
 | Field | Value |
 |---|---|
-| Connection type | **Legacy invitation gateway** (for Silo, see [Silo](media-servers.md#silo-without-wizarr)) |
-| Internal URL | `http://<ip>:<wizarr-port>`, the address Paymenter itself uses |
-| Customer URL | The address customers open, e.g. `https://join.yourdomain.com` |
-| API key | The key from Wizarr |
+| Connection type | **Plex**, **Jellyfin**, **Emby** or **Silo** |
+| Internal URL | The address Paymenter uses to reach that media server |
+| Customer URL | The public address customers use to watch |
+| API key or Plex token | The credential from your media server |
 
-Press **Test Connection**. Use IP and port as the internal address, not
-container names. That's all the server needs: everything else (Discord,
-Seerr, Tracearr, Sonarr/Radarr, reminders, events, clean-up) is for the whole
-shop and lives under **Admin → Paywarr: Operations → Settings**, in tabs. Those
-settings are optional and described further down. (Before 1.37 they were on
-the server; updating moves them there by itself.)
+Save and use **Test Connection**. See [Media servers](media-servers.md) for
+the credentials and URLs each connection needs. The Paywarr menu appears
+after you add your first server. Optional shop-wide settings for Discord,
+Seerr, Tracearr, Sonarr/Radarr and reminders live under
+**Admin → Paywarr: Operations → Settings**.
 
 ### 7. Create the product
 
@@ -119,18 +112,18 @@ the server; updating moves them there by itself.)
 
 1. Create a price plan of type **Recurring**, e.g. 1 month. (A "Free" or
    "One-time" plan never renews, and the customer gets no cancel button.)
-2. Select your Wizarr server under **Server**. The extension's fields then
+2. Select the main Paywarr connection under **Server**. The extension's fields then
    appear:
 
 | Field | What |
 |---|---|
-| Media server | Which server(s) (Plex/Jellyfin/Emby) the product gives access to. Each gets its own invitation. To let the customer choose, see *Jellyfin, Emby or both* |
-| Libraries | Empty = the server's default |
+| Main media server | Select the media server from that connection |
+| Additional media servers | Include other Paywarr connections in the same product. Each gets its own invitation |
+| Libraries | Choose libraries for the main and additional connections. An empty selection uses that server's defaults |
 | Invitation link is valid for | How long the customer has to create their user |
-| Access expires after (days) | **Leave empty for subscriptions.** Only for one-time-paid products |
-| Where customers watch | Optional. Becomes a button in the client area. With several media servers, each server's *External URL* in Wizarr is used instead (see *Jellyfin, Emby or both*) |
+| Where customers watch | Optional fallback for the Open button in the client area. Each connection can supply a Customer URL |
 | Trial: days | Only on a trial product; see *Trials* |
-| Requests included | See *Seerr as a paid add-on*, and for Silo *Silo, without Wizarr* |
+| Requests included | See *Seerr as a paid add-on*, and for Silo *Silo* |
 | Discord role while active | See *Discord roles* |
 | Require Discord membership | See *Discord membership at checkout* |
 

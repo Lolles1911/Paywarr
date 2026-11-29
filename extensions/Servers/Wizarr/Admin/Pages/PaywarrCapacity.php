@@ -92,6 +92,6 @@ class PaywarrCapacity extends Page implements HasTable
                     }),
             ])
             ->emptyStateHeading('No media servers')
-            ->emptyStateDescription('Paywarr shows the media servers of your Wizarr and Silo here.');
+            ->emptyStateDescription('Add a Paywarr connection under Servers to see its capacity here.');
     }
 }

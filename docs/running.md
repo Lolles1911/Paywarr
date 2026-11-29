@@ -31,9 +31,8 @@ docker compose exec -T database sh -c 'mariadb-dump --single-transaction -u "$MY
 - **Copy the backups off the machine.** A backup on the same disk is gone when
   the disk is. Copy `/var/backups/paymenter` to a NAS or another server, e.g.
   with `rsync` in the same crontab.
-- **Back up Wizarr too.** Its database (which invitation became which user) is
-  in Wizarr's data folder, `/data/database` inside its container. Include that
-  folder in your container backups.
+- **Back up the media server too.** Its own storage holds account data and
+  playback history.
 - **Restore:** unpack the archive, load `database.sql` with
   `mariadb <database> < database.sql`, and put `env` back as `.env`.
 
@@ -44,7 +43,7 @@ checks for:
 
 - **Suspensions or cancellations that keep failing.** Those customers still
   have access (see *Safety net* below).
-- **Wizarr not answering.**
+- **A media server is unreachable.**
 - **Paid subscriptions with no invitation after 15 minutes.** That almost
   always means Paymenter's queue worker isn't running, so nobody gets an
   invitation until it is fixed.
@@ -67,7 +66,7 @@ an uptime monitor such as [Uptime Kuma](https://github.com/louislam/uptime-kuma)
    run; when it stops, Uptime Kuma warns you.
 
 While you are in Uptime Kuma, add **HTTP** monitors for the public addresses of
-Paymenter, Wizarr and Jellyfin, with a Discord notification.
+Paymenter and your media servers, with a Discord notification.
 
 ## Email that arrives
 
@@ -96,7 +95,7 @@ address.
 ## Safety net: failed suspensions
 
 Paymenter marks a subscription as suspended or cancelled even if the call to
-Wizarr failed, and doesn't try again. The customer would then keep watching
+the media server failed, and doesn't try again. The customer would then keep watching
 without paying.
 
 So the extension puts a marker on the subscription while it suspends or

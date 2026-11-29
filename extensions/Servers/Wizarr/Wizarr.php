@@ -35,10 +35,10 @@ use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
 
 /**
- * Sells access to a media server through Wizarr.
+ * Manages subscription access through direct media server connections.
  *
  * Paymenter decides *when* (paid, overdue, cancelled); this class turns that
- * into Wizarr calls:
+ * into media access operations:
  *
  *   first invoice paid   -> createServer    -> single-use invitation, link mailed to the customer
  *   overdue              -> suspendServer   -> user disabled (or unused invitation withdrawn)
@@ -49,19 +49,18 @@ use Throwable;
  * their media server password without contacting you.
  *
  * Two safety features run alongside:
- *   - a suspension or termination that failed (Wizarr or the media server
+ *   - a suspension or termination that failed (the media server
  *     was down) is retried every hour until it goes through;
  *   - a product can require membership of your Discord server: customers
  *     connect their Discord account, and checkout refuses non-members.
  *
  * A renewal paid on time calls nothing: Paymenter just moves the due date, and
- * the Wizarr user keeps running. That is why invitations are created without an
- * expiry on the *user* unless the product says otherwise.
+ * the media account stays active.
  */
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '1.49.0',
+    version: '2.0.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -275,7 +274,7 @@ class Wizarr extends Server
     /** How long a "member / not member" answer is reused while browsing the shop. */
     private const MEMBERSHIP_CACHE_SECONDS = 600;
 
-    private WizarrClient|SiloClient|OwnClient|null $client = null;
+    private ?MediaAccessClient $client = null;
 
     /* ------------------------------------------------------------------
      | Configuration
@@ -285,14 +284,16 @@ class Wizarr extends Server
     public function getConfig($values = []): array
     {
         $values = (array) $values;
-        $backend = $values['backend'] ?? (empty($values['host']) ? '' : 'wizarr');
+        $backend = $values['backend'] ?? '';
         $connection = $values['connection_type'] ?? ($backend === 'own' ? (($values['media_type'] ?? '') ?: 'jellyfin') : $backend);
+        if (!in_array($connection, [...array_keys(OwnClient::TYPES), 'silo'], true)) {
+            $connection = '';
+        }
         [$example, $access, $credential, $addressHelp] = match ($connection) {
             'plex' => ['http://192.168.1.10:32400', 'https://app.plex.tv/', 'Use the token of the account that owns this Plex server.', 'Plex Media Server address, usually on port 32400.'],
             'jellyfin' => ['http://192.168.1.10:8096', 'https://jellyfin.example.com', 'Create a key in Jellyfin → Dashboard → API Keys.', 'Jellyfin address, usually on port 8096.'],
             'emby' => ['http://192.168.1.10:8096', 'https://emby.example.com', 'Create a key in Emby → Settings → API Keys.', 'Emby address, usually on port 8096.'],
             'silo' => ['http://192.168.1.10:8090', 'https://silo.example.com', 'Create a Full access key in Silo → Admin → API Keys.', 'Use Silo’s own port, usually 8090.'],
-            'wizarr' => ['http://192.168.1.10:5690', 'https://join.example.com', 'Create a key in Wizarr → Settings → API Keys.', 'Wizarr address, usually on port 5690.'],
             default => ['http://192.168.1.10:8096', 'https://media.example.com', 'Choose the connection type for credential instructions.', 'Address Paymenter uses to reach the server.'],
         };
         $fields = [];
@@ -304,7 +305,7 @@ class Wizarr extends Server
             $fields[] = match ($name) {
                 'connection_type' => array_replace($field, ['default' => $connection]),
                 'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp]),
-                'public_url' => array_replace($field, ['placeholder' => $access, 'description' => $connection === 'wizarr' ? 'Where customers open invitations.' : 'Where customers open the media server.']),
+                'public_url' => array_replace($field, ['placeholder' => $access]),
                 'api_key' => array_replace($field, ['label' => $connection === 'plex' ? 'Plex token' : 'API key', 'description' => $credential]),
                 default => $field,
             };
@@ -328,7 +329,6 @@ class Wizarr extends Server
                     ['value' => 'jellyfin', 'label' => 'Jellyfin'],
                     ['value' => 'emby', 'label' => 'Emby'],
                     ['value' => 'silo', 'label' => 'Silo'],
-                    ['value' => 'wizarr', 'label' => 'Legacy invitation gateway'],
                 ],
             ],
             [
@@ -336,7 +336,7 @@ class Wizarr extends Server
                 'label' => 'Internal URL',
                 'type' => 'text',
                 'required' => true,
-                'placeholder' => 'http://192.168.1.10:5690',
+                'placeholder' => 'http://192.168.1.10:8096',
                 'description' => 'Address Paymenter connects to.',
             ],
             [
@@ -344,8 +344,8 @@ class Wizarr extends Server
                 'label' => 'Customer URL',
                 'type' => 'text',
                 'required' => true,
-                'placeholder' => 'https://join.example.com',
-                'description' => 'The address your customers open. Wizarr: it turns Wizarr\'s /j/<code> into a link. Silo, Jellyfin or Emby: where customers watch (the "Open" button).',
+                'placeholder' => 'https://media.example.com',
+                'description' => 'Where customers open the media server.',
             ],
             [
                 'name' => 'api_key',
@@ -353,7 +353,6 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => true,
                 'encrypted' => true,
-                'description' => 'Wizarr → Settings → API Keys. Silo → Admin → API Keys (Full access). Jellyfin → Dashboard → API Keys. Emby → Settings → API Keys. Plex: the server owner’s Plex token.',
             ],
             [
                 'name' => 'refund_action',
@@ -372,7 +371,7 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'Optional. Paywarr posts here when something needs you: suspensions that keep failing, Wizarr down, invitations stuck in the queue. Discord: channel settings -> Integrations -> Webhooks.',
+                'description' => 'Optional. Paywarr posts here when something needs you: suspensions that keep failing, unreachable media servers, invitations stuck in the queue. Discord: channel settings -> Integrations -> Webhooks.',
             ],
             [
                 'name' => 'requests_page_for',
@@ -825,7 +824,7 @@ class Wizarr extends Server
 
             $verified = array_filter($client->servers(), fn ($server) => !empty($server['verified']));
             if (empty($verified)) {
-                return 'Connected, but Wizarr has no verified media server yet. Add and verify one in Wizarr first.';
+                return 'The connection answered but did not report a verified media server. Check the server address and credentials.';
             }
 
             foreach (['1', '2', '3'] as $n) {
@@ -888,7 +887,7 @@ class Wizarr extends Server
 
     public function getProductConfig($values = []): array
     {
-        // The product page must keep working when Wizarr is down, so fall
+        // The product page must keep working when the media server is down, so fall
         // back to plain text fields instead of letting the exception escape.
         $servers = [];
         $libraries = [];
@@ -915,7 +914,7 @@ class Wizarr extends Server
 
         $serverField = $reachable && $servers
             ? ['type' => 'select', 'multiple' => true, 'database_type' => 'array', 'options' => $servers]
-            : ['type' => 'text', 'placeholder' => '1', 'hint' => 'Wizarr could not be reached - type the server ID(s), comma separated.'];
+            : ['type' => 'text', 'placeholder' => '1', 'hint' => 'The media connection could not be read. Check it in Servers.'];
 
         $libraryField = $reachable && $libraries
             ? ['type' => 'select', 'multiple' => true, 'database_type' => 'array', 'options' => $libraries]
@@ -924,10 +923,9 @@ class Wizarr extends Server
         return [
             [
                 'name' => 'server_ids',
-                'label' => 'Media server',
+                'label' => 'Main media server',
                 'required' => true,
-                'description' => 'Which server(s) this product gives access to; each gets its own invitation. '
-                    . 'To let the customer choose, add a configurable option with environment variable "media_server" (see the README).',
+                'description' => 'The main server included in the product. Use Additional media servers to include other connections.',
             ] + $serverField,
             [
                 'name' => 'library_ids',
@@ -951,32 +949,12 @@ class Wizarr extends Server
                 'description' => 'How long the customer has to create their user. An expired link can be renewed from the client area.',
             ],
             [
-                'name' => 'access_days',
-                'label' => 'Access expires after (days)',
-                'type' => 'number',
-                'required' => false,
-                'validation' => 'nullable|integer|min:1',
-                'description' => 'LEAVE EMPTY for subscriptions: Paymenter suspends and terminates on its own. '
-                    . 'Only fill in for one-time products, where nothing else would ever end the access.',
-            ],
-            [
-                'name' => 'allow_downloads',
-                'label' => 'Allow downloads',
-                'type' => 'checkbox',
-            ],
-            [
-                'name' => 'allow_live_tv',
-                'label' => 'Allow live TV',
-                'type' => 'checkbox',
-            ],
-            [
                 'name' => 'login_url',
                 'label' => 'Where customers watch',
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'https://jellyfin.example.com',
-                'description' => 'Optional. Shown as a button in the client area once the user exists. With several media servers, '
-                    . 'each server\'s "External URL" in Wizarr is used instead.',
+                'description' => 'Optional fallback for the customer’s Open button. Each connection can provide its own customer URL in Servers.',
             ],
             [
                 'name' => 'trial_days',
@@ -1035,7 +1013,7 @@ class Wizarr extends Server
                 'name' => 'seerr_included',
                 'label' => 'Requests included',
                 'type' => 'checkbox',
-                'description' => 'Every subscription on this product can request movies and shows: in Seerr on a Wizarr server, in Silo itself on a Silo server. '
+                'description' => 'Every subscription on this product can request movies and shows: through Seerr for Plex, Jellyfin and Emby, or directly in Silo. '
                     . 'Leave off to sell requests as an add-on instead (a configurable option with environment variable "requests", see the README).',
             ],
             $this->discordRoleField(),
@@ -1636,12 +1614,12 @@ class Wizarr extends Server
      | Small helpers
      * ----------------------------------------------------------------- */
 
-    private function client(): WizarrClient|SiloClient|OwnClient
+    private function client(): MediaAccessClient
     {
         return $this->grantConnection()->primaryClient();
     }
 
-    private function primaryClient(): WizarrClient|SiloClient|OwnClient
+    protected function primaryClient(): MediaAccessClient
     {
         if ($this->config('backend') === 'own') {
             if ($this->config('media_type') === 'plex') {
@@ -1669,10 +1647,7 @@ class Wizarr extends Server
             );
         }
 
-        return $this->client ??= new WizarrClient(
-            (string) $this->config('host'),
-            (string) $this->config('api_key'),
-        );
+        throw new WizarrException('Choose a direct connection in Servers: Plex, Jellyfin, Emby or Silo.');
     }
 
     private function deleteUserQuietly(int $id): void

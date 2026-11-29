@@ -154,7 +154,7 @@
     "That Discord account is already connected to another user.": "Den Discord-konto er allerede forbundet til en anden bruger.",
     "That email address doesn't look right.": "Den e-mailadresse ser ikke rigtig ud.",
     "That has already been requested.": "Der er allerede anmodet om det.",
-    "The access in Wizarr/Jellyfin couldn't be removed (:reasons). Try again when Wizarr answers.": "Adgangen i Wizarr/Jellyfin kunne ikke fjernes (:reasons). Prøv igen, når Wizarr svarer.",
+    "Access could not be removed from the media server (:reasons). Try again when the server is reachable.": "Adgangen til medieserveren kunne ikke fjernes (:reasons). Prøv igen, når serveren svarer.",
     "The customer already has a user on every server. Use \"Reset user\" first.": "Kunden har allerede en bruger på alle servere. Brug \"Nulstil bruger\" først.",
     "The description can be at most 2000 characters.": "Beskrivelsen må højst være på 2000 tegn.",
     "The Discord login was cancelled. Please try again.": "Discord-login blev afbrudt. Prøv igen.",

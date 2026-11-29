@@ -98,6 +98,6 @@ class PaywarrAtRisk extends Page implements HasTable
                     }),
             ])
             ->emptyStateHeading('Nobody at risk')
-            ->emptyStateDescription('Every paying customer watched something lately, or Tracearr isn\'t set up on the Wizarr server.');
+            ->emptyStateDescription('Every paying customer watched something lately, or Tracearr isn\'t set up in Paywarr Settings.');
     }
 }

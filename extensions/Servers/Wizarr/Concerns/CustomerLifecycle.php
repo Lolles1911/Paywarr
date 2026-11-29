@@ -39,7 +39,6 @@ use Paymenter\Extensions\Servers\Wizarr\SeerrException;
 use Paymenter\Extensions\Servers\Wizarr\ShopGate;
 use Paymenter\Extensions\Servers\Wizarr\SiloClient;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrClient;
 use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 
 /** A customer deleted in Paymenter, and refunds. Part of Wizarr (Paywarr); uses its constants and helpers. */
@@ -102,7 +101,7 @@ trait CustomerLifecycle
                 ->danger()
                 ->persistent()
                 ->title(self::t('The user was not deleted'))
-                ->body(self::t("The access in Wizarr/Jellyfin couldn't be removed (:reasons). Try again when Wizarr answers.", ['reasons' => implode('; ', $failed)]))
+                ->body(self::t("Access could not be removed from the media server (:reasons). Try again when the server is reachable.", ['reasons' => implode('; ', $failed)]))
                 ->send();
         }
 

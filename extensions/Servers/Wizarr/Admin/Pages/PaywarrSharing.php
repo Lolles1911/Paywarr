@@ -95,7 +95,7 @@ class PaywarrSharing extends Page implements HasTable
                 SelectFilter::make('kind')->label('Kind')->options(['limit' => 'Stream limit', 'rule' => 'Tracearr rule']),
             ])
             ->emptyStateHeading('Nothing in the last 30 days')
-            ->emptyStateDescription('Set "Max streams at once" on products, and Tracearr on the Wizarr server. Rules such as sharing between places are made in Tracearr.');
+            ->emptyStateDescription('Set "Max streams at once" on products, and Tracearr in Paywarr Settings. Rules such as sharing between places are made in Tracearr.');
     }
 
     /** Both kinds, newest first, kept 5 minutes. */

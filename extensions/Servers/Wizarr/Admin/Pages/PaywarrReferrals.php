@@ -101,6 +101,6 @@ class PaywarrReferrals extends Page implements HasTable
                 TextColumn::make('months')->label('Free months given')->numeric(),
             ])
             ->emptyStateHeading('No codes yet')
-            ->emptyStateDescription('Customers get a code under "Invite a friend" once "Invite a friend" is set on the Wizarr server.');
+            ->emptyStateDescription('Customers get a code under "Invite a friend" once "Invite a friend" is enabled in Paywarr Settings.');
     }
 }

@@ -11,7 +11,7 @@ use Throwable;
  * Paywarr's own invitations, without Wizarr: Paywarr talks to Jellyfin or
  * Emby itself, and the customer makes their user in the client area.
  *
- * Like SiloClient, it answers with WizarrClient's methods and shapes, so the
+ * Like SiloClient, it answers with the same invitation and account operations, so the
  * rest of the extension works unchanged: the media server is one "server"
  * (ID 1). Users, libraries and invitations get whole-number IDs, as Wizarr's
  * have; Paywarr keeps which ID is which (users and libraries on the media
@@ -20,7 +20,7 @@ use Throwable;
  * The key goes in a header only, never in an address, a log or an error.
  * Server administrators are never changed.
  */
-class OwnClient
+class OwnClient implements MediaAccessClient
 {
     public const SERVER_ID = 1;
 

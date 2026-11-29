@@ -45,7 +45,7 @@ class PaywarrSatisfaction extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Customers are asked after a month as paying customers and every half year after ("Satisfaction survey" on the Wizarr server); those who cancel are asked why. NPS = % who give 9-10 minus % who give 0-6.';
+        return 'Customers are asked after a month as paying customers and every half year after ("Satisfaction survey" in Paywarr Settings); those who cancel are asked why. NPS = % who give 9-10 minus % who give 0-6.';
     }
 
     protected function getHeaderActions(): array

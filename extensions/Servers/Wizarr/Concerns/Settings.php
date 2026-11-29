@@ -137,8 +137,8 @@ trait Settings
             if (is_string($connection) && isset(OwnClient::TYPES[$connection])) {
                 return $key === 'backend' ? 'own' : $connection;
             }
-            if ($key === 'backend' && in_array($connection, ['silo', 'wizarr'], true)) {
-                return $connection;
+            if ($connection !== null && $connection !== '') {
+                return $key === 'backend' && $connection === 'silo' ? 'silo' : null;
             }
         }
         if (!in_array($key, self::CONNECTION_KEYS, true) && in_array($key, self::globalKeys(), true) && ($global = self::globalSettings()) !== null) {

@@ -39,7 +39,6 @@ use Paymenter\Extensions\Servers\Wizarr\SeerrException;
 use Paymenter\Extensions\Servers\Wizarr\ShopGate;
 use Paymenter\Extensions\Servers\Wizarr\SiloClient;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrClient;
 use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 
 /** Seerr as a paid add-on: accounts, permissions, request packages. Part of Wizarr (Paywarr); uses its constants and helpers. */
@@ -404,10 +403,10 @@ trait Seerr
         return $this->config('backend') === 'own';
     }
 
-    /** What a server connects to: wizarr, silo or own. */
+    /** What a server connects to: Silo, a direct media server, or nothing yet. */
     public function backendKind(): string
     {
-        return $this->isSilo() ? 'silo' : ($this->isOwn() ? 'own' : 'wizarr');
+        return $this->isSilo() ? 'silo' : ($this->isOwn() ? 'own' : 'unconfigured');
     }
 
     /**

@@ -201,7 +201,7 @@ class PaywarrInvitations extends Page implements HasTable
             ])
             ->filters([
                 SelectFilter::make('progress')->options(self::PROGRESS),
-                SelectFilter::make('backend')->label('Integration')->options(['own' => 'Paywarr', 'silo' => 'Silo', 'wizarr' => 'Wizarr']),
+                SelectFilter::make('backend')->label('Integration')->options(['own' => 'Paywarr', 'silo' => 'Silo']),
                 TernaryFilter::make('owned')->label('Subscription')->placeholder('All')->trueLabel('With a subscription')->falseLabel('Without a subscription'),
             ])
             ->recordActions([
@@ -249,7 +249,6 @@ class PaywarrInvitations extends Page implements HasTable
             if ($integration && $backend['kind'] !== $integration) {
                 continue;
             }
-            $public = $backend['kind'] === 'wizarr' && ($backend['invitations'] ?? []) ? $this->publicBase($backend) : '';
             foreach ($backend['invitations'] ?? [] as $invitation) {
                 $invitation['progress'] ??= $invitation['status'];
                 if ($progress && $invitation['progress'] !== $progress) {
@@ -266,9 +265,6 @@ class PaywarrInvitations extends Page implements HasTable
                 ]));
                 if ($search && !str_contains($haystack, mb_strtolower(trim($search)))) {
                     continue;
-                }
-                if ($invitation['url'] === '' && $public !== '' && $invitation['code'] !== '') {
-                    $invitation['url'] = $public . '/j/' . $invitation['code'];
                 }
                 $rows[$backend['key'] . '|' . $invitation['id']] = $invitation + [
                     'backend_key' => $backend['key'],
@@ -320,12 +316,6 @@ class PaywarrInvitations extends Page implements HasTable
     {
         return array_filter($this->rows(null, []), fn ($row) => empty($row['ownership_conflict'])
             && ($row['status'] === 'expired' || ($row['status'] === 'pending' && !$row['owner'])));
-    }
-
-    /** Where customers open a Wizarr link: the server's "Public address", else Wizarr's own. */
-    private function publicBase(array $backend): string
-    {
-        return rtrim((string) (PaywarrInventory::wizarrFor($backend)->config('public_url') ?: $backend['host']), '/');
     }
 
     private function backend(array $record): array

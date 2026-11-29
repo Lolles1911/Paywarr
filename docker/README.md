@@ -29,9 +29,9 @@ Image: `ghcr.io/lolles1911/paywarr:latest` (public, no login).
 
 Now open the address and sign in. Set your time zone under **Admin → Settings
 → General**, then follow **[Setting up Paywarr](../docs/setup.md#set-up-in-paymenter)**
-from "Set up in Paymenter": your Jellyfin or Emby (or Wizarr, or Silo), the
-server, a product. The Paywarr menu appears once there is a server with the
-extension Wizarr.
+from "Set up in Paymenter". Add a Plex, Jellyfin, Emby or Silo connection,
+then create a product. The Paywarr menu appears when you add your first
+server with the Paywarr extension.
 
 ## docker compose
 

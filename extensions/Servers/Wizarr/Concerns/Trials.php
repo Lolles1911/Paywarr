@@ -39,7 +39,6 @@ use Paymenter\Extensions\Servers\Wizarr\SeerrException;
 use Paymenter\Extensions\Servers\Wizarr\ShopGate;
 use Paymenter\Extensions\Servers\Wizarr\SiloClient;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrClient;
 use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 
 /** Trial products: the clock, the end, the take-over by a purchase. Part of Wizarr (Paywarr); uses its constants and helpers. */

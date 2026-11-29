@@ -39,7 +39,6 @@ use Paymenter\Extensions\Servers\Wizarr\SeerrException;
 use Paymenter\Extensions\Servers\Wizarr\ShopGate;
 use Paymenter\Extensions\Servers\Wizarr\SiloClient;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrClient;
 use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 
 /** "Report a problem": a fault in a movie or show, as a support ticket. Part of Wizarr (Paywarr); uses its constants and helpers. */

@@ -41,7 +41,6 @@ use Paymenter\Extensions\Servers\Wizarr\SeerrException;
 use Paymenter\Extensions\Servers\Wizarr\ShopGate;
 use Paymenter\Extensions\Servers\Wizarr\SiloClient;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrClient;
 use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 
 /** What the Paywarr pages in admin do. Part of Wizarr (Paywarr); uses its constants and helpers. */
@@ -978,7 +977,7 @@ trait Admin
             foreach ($backend['paymenter'] as $id => $name) {
                 $byServer[$id] = $backend;
             }
-            $label = ['silo' => 'Silo', 'own' => 'The media server', 'wizarr' => 'Wizarr'][$backend['kind']] . ' at ' . $backend['host'];
+            $label = (['silo' => 'Silo', 'own' => 'The media server'][$backend['kind']] ?? 'The media connection') . ' at ' . $backend['host'];
             if (!$backend['ok']) {
                 $add('error', $label . ' does not answer', $backend['error'], 'page:paywarr-status');
 
@@ -986,14 +985,14 @@ trait Admin
             }
             foreach ($backend['servers'] as $media) {
                 if (!$media['verified']) {
-                    $add('warning', 'Media server "' . $media['name'] . '" is not verified', 'Wizarr can\'t make invitations for it. Check it in Wizarr.', 'page:paywarr-status');
+                    $add('warning', 'Media server "' . $media['name'] . '" is not verified', 'Check the media connection in Servers before issuing invitations.', 'page:paywarr-status');
                 }
             }
         }
         foreach ($servers as $server) {
             $config = self::serverSettings($server);
-            if (trim((string) ($config['public_url'] ?? '')) === '' && ($config['backend'] ?? 'wizarr') === 'wizarr') {
-                $add('warning', 'Server "' . $server->name . '" has no public address', 'Invitation links then use Wizarr\'s own address, which customers may not reach.', 'server:' . $server->id);
+            if (trim((string) ($config['public_url'] ?? '')) === '') {
+                $add('warning', 'Server "' . $server->name . '" has no public address', 'Set the Customer URL so the Open button leads to an address customers can reach.', 'server:' . $server->id);
             }
             // The invite link alone is fine (the welcome mail's Discord button); the other four go together.
             $discord = array_filter(['discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token'], fn ($k) => trim((string) ($config[$k] ?? '')) !== '');
@@ -1041,7 +1040,7 @@ trait Admin
             }
         }
         if ($stuck) {
-            $add('error', $stuck . ' active subscription(s) without an invitation', 'Paid, but no invitation was made (the queue, or Wizarr was down). Use "New invitation" on them.', 'page:paywarr-customers');
+            $add('error', $stuck . ' active subscription(s) without an invitation', 'Paid, but no invitation was made (check the queue and the media connection). Use "New invitation" on them.', 'page:paywarr-customers');
         }
         if ($failed) {
             $add('warning', $failed . ' customer(s) whose link was used without a user', 'E.g. a Plex share that failed. See Customers → Problems.', 'page:paywarr-customers');

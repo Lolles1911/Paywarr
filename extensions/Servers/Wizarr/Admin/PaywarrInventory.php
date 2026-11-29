@@ -78,7 +78,7 @@ class PaywarrInventory
     /** A label for a backend: "Wizarr (wizarr.example.com)" or "Silo (silo.example.com)". */
     public static function label(array $backend): string
     {
-        $kind = ['silo' => 'Silo', 'own' => 'Paywarr\'s own: ' . ucfirst((string) ($backend['servers'][0]['type'] ?? 'media server'))][$backend['kind']] ?? 'Wizarr';
+        $kind = ['silo' => 'Silo', 'own' => ucfirst((string) ($backend['servers'][0]['type'] ?? 'media server'))][$backend['kind']] ?? 'Media connection';
 
         return $kind . ' (' . (parse_url($backend['host'], PHP_URL_HOST) ?: $backend['host']) . ')';
     }

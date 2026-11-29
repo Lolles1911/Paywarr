@@ -9,7 +9,7 @@ reports, and Paywarr Stats' pages) and **Paywarr: Mail** (Automatic mails,
 Recipients, Message customers, Sent, Design). Below, "Paywarr → X"
 is the page X in one of them. Staff who may view services see them; the
 buttons need the right to edit services (products for the libraries). The
-pages ask Wizarr and Silo at most once a minute.
+pages query the media servers at most once a minute.
 
 ![Paywarr customers](../screenshots/admin-customers.png)
 
@@ -28,10 +28,9 @@ and not bought). The menu shows how many customers need a look.
 |---|---|
 | New invitation | A new link for every server where the customer has no user yet; mailed or not |
 | Allow a new link | The customer gets "Get a new invitation link" once, even after using theirs (e.g. a failed Plex share) |
-| Sync now | Asks Wizarr/Silo again: records the user, moves a trial along, Discord role and Seerr in line. Says so when a link was used without a user |
+| Sync now | Checks the media server again: records the user, moves a trial along, Discord role and Seerr in line. Says so when a link was used without a user |
 | Password reset link | A link to choose a new password on Jellyfin, Emby or Silo; mailed or not |
-| Change media server | E.g. from Jellyfin to Plex on the same Wizarr: the new server gets an invitation, the user on the old one is removed, as at an upgrade |
-| Libraries for this customer | Used for the customer's next invitation instead of the product's (Wizarr can't change an existing user's libraries) |
+| Libraries for this customer | Used for the customer's next invitation instead of the product's (the selection applies on the next redemption) |
 | Link an existing user | Gives the subscription a user that already exists, e.g. a friend's account from before |
 | Note | About the customer, for you only |
 | Reset user | Forgets the user and sends a new invitation; can delete the user on the media server too |
@@ -56,8 +55,8 @@ that expired before a user was made.
 
 **After a new media server** (e.g. a new Jellyfin without the old users):
 check **Checks** first. If a product "uses a media server that is gone", the
-new server got a new ID in Wizarr: choose it on the product. Then press **Re-invite
-missing users** on top: every active customer whose user is gone gets a new
+update the product connection and library selection. Then press **Re-invite
+missing users** at the top: every active customer whose user is gone gets a new
 invitation by mail, the others are left alone.
 
 Click a customer's name for their **card**: everything above for that customer,
@@ -68,7 +67,7 @@ when (links are left out).
 
 ## Server status, users, invitations, libraries, checks
 
-- **Server status:** every Wizarr and Silo, with its media servers: online or
+- **Server status:** each configured media server: online or
   not verified, users, libraries, how fast it answered. One that doesn't answer
   shows the reason, a red badge in the menu and a line on the dashboard.
   **Test connection** checks the server response, API credentials and libraries
@@ -89,7 +88,7 @@ when (links are left out).
   gives, with its trial, link lifetime and Discord requirement; the libraries
   can be chosen there.
 - **Checks:** what might be wrong, worst first, each with a button to where it
-  is fixed: a Wizarr or Silo that doesn't answer, an unverified media server, a
+  is fixed: a media server that does not answer, an unverified media server, a
   product without a media server or with libraries that are gone, a server
   without a public address, Discord half set up, a trial product without a
   per-user limit, paid subscriptions that got no invitation.
@@ -190,7 +189,7 @@ stop it.
 ## Clean-up
 
 With **Clean-up: switch off users without a subscription after (days)** on the
-Wizarr server, users on the media servers that belong to no subscription
+media connection, users on the media servers that belong to no subscription
 (left over, made by hand) are switched off after that many days, checked
 daily, and with **delete them after (more days)** deleted that much later.
 Plex users can't be switched off; they are only deleted. Expired invitations
@@ -208,7 +207,7 @@ the media servers without a subscription. It shows when each last watched
 
 **Rules** (set on the page): after **Nothing watched for (days)** they get a
 warning ("Still watching?"; customers by mail and Discord, users without a
-subscription by mail when Wizarr or Silo knows their address), and **removed
+subscription by mail when Paywarr has their email address), and **removed
 after (days)** later: Plex's share is removed, Jellyfin, Emby and Silo users
 are switched off and deleted after **(days)** more, and a free subscription is
 cancelled. Watching anything in between resets it. New users are left alone
@@ -286,8 +285,7 @@ again.
 
 **Paywarr → Settings** (Operations): every setting for the whole shop, in
 tabs: Shop, Reminders, Loyalty, Discord, Connections (Seerr, Tracearr, Plex,
-Sonarr, Radarr) and Alerts and clean-up. The Wizarr server under Servers keeps
-only how Paymenter reaches Wizarr or Silo (address, public address, API key).
+Sonarr, Radarr) and Alerts and clean-up. Configure each media connection’s addresses and credentials under Servers.
 Keys, secrets and tokens are kept encrypted and are never shown on the page:
 their fields stay empty, and an empty field keeps the stored one. Updating from 1.36 or older moves the
 values from the server(s) here once, by themselves (the first server with a
@@ -375,7 +373,7 @@ server**.
   300 (**Open** shows the mail). Paymenter's own Email logs has every mail.
 - **Design:** the colour of buttons and the line under the logo, the logo or
   the site's name on top, and a line at the bottom (e.g. company name and
-  address), with a preview. ("Mail colour" is gone from the Wizarr server; a
+  address), with a preview. ("Mail colour" is gone from the server settings; a
   colour set there is used until you save one here.)
 
 ## The mail list

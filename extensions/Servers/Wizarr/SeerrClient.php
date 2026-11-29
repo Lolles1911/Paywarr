@@ -405,7 +405,7 @@ class SeerrClient
 
         $message = is_array($body) ? (string) ($body['message'] ?? '') : '';
         throw new SeerrException(status: $status, seerrMessage: $message, message: match (true) {
-            $status === 401 || $status === 403 && $message === '' => 'Seerr rejected the API key (' . $status . '). Check "Seerr API key" on the Wizarr server.',
+            $status === 401 || $status === 403 && $message === '' => 'Seerr rejected the API key (' . $status . '). Check "Seerr API key" in Paywarr Settings.',
             stripos($message, 'csrf') !== false => 'Seerr\'s "CSRF Protection" blocks API calls. Turn it off in Seerr: Settings -> Network.',
             default => 'Seerr answered ' . $status . ' for ' . strtoupper($method) . ' ' . $path . ($message !== '' ? ': ' . $message : '') . '.',
         });

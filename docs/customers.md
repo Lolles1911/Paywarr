@@ -25,7 +25,7 @@ The customer can close it with ✕; it comes back if the message changes (e.g.
 from "ready" to "expired").
 
 Pages don't get slower: the box is drawn from what is stored on the
-subscription and asks Wizarr in the background (at most 40 times a minute per
+subscription and checks the media account in the background (at most 40 times a minute per
 customer). It uses the theme's colours, so it fits the default theme and
 custom themes alike. If the queue gives up on creating the invitation, the box stops
 waiting after 15 minutes.
@@ -76,13 +76,12 @@ The customer has two logins:
   on the login page. It just needs Paymenter to be able to send email.
 - **The Jellyfin/Emby user** (where they watch): on an active subscription the
   client area shows the **username** and a button **"Reset password"**. The
-  button asks Wizarr for a reset link and sends the
-  customer straight to Wizarr's page, where they choose a new password. The link
+  button opens a Paywarr page where the customer chooses a new password. The link
   works for 24 hours, and a new click invalidates the previous one.
 
 The button only exists while the subscription is active, and only for the
-subscription's own user. Plex has no button, because Wizarr can't change a Plex
-password. If Wizarr can't be reached, the customer gets a short message to try
+subscription's own user. Plex customers reset their password through Plex.
+If the media server is unreachable, the customer gets a message to try
 again, and the actual error is written to Paymenter's log.
 
 ## Pausing
@@ -213,7 +212,7 @@ in Tracearr; Paywarr serves the images itself.
 
 Paywarr's mails share one design: the logo from Paymenter's settings on a
 dark top (the site's name without one), the button in **Mail colour** from the
-Wizarr server, and links to My <site name>, Help and Status at the bottom.
+media server, and links to My <site name>, Help and Status at the bottom.
 Paymenter's own mails (invoices, receipts) are Paymenter's.
 
 ## Campaigns, movie nights, challenges, friend pass
@@ -250,7 +249,7 @@ theme.
 **My → My devices** (`/wizarr/devices`): what plays on the customer's users
 right now, with **Stop**; the devices used in the last 30 days (device, app,
 last play, plays), from Tracearr; and **Choose a new password**, which opens
-Wizarr's page to set a new password for Jellyfin and Emby users (Plex
+a Paywarr page to set a new password for Jellyfin and Emby users (Plex
 passwords are the customer's own Plex account). At most 6 a hour.
 
 ## Coming soon

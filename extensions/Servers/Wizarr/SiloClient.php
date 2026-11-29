@@ -10,7 +10,7 @@ use Throwable;
  *
  * Silo has invitations and account management of its own, so Paywarr talks
  * to it directly. This class answers with the same methods and the same
- * shapes as WizarrClient, so the rest of the extension needs no Silo branch:
+ * shapes as the other media backends, so the rest of the extension needs no Silo branch:
  * Silo is one "server" (ID 1, type "silo"), its invitations and accounts
  * look like Wizarr's.
  *
@@ -21,7 +21,7 @@ use Throwable;
  * account. A key scoped to admin:users is not enough: invitations, password
  * reset links and libraries are outside that scope.
  */
-class SiloClient
+class SiloClient implements MediaAccessClient
 {
     /** The one "server" Silo is, in Wizarr's terms. */
     public const SERVER_ID = 1;

@@ -3,6 +3,18 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.0.0 (2026-11-29)
+
+- **Direct media server connections** for new installations. Add a Paywarr
+  connection for each Plex, Jellyfin, Emby or Silo server. A product can
+  include several connections, with its own invitation and library selection
+  for each server.
+- **Removed the Wizarr gateway.** Installations that still use the gateway
+  need a direct connection. This release has no migration for Wizarr accounts
+  or invitation records.
+- **Updated the admin and setup guide** to show the direct connection options,
+  credentials and invitation flows.
+
 ## 1.49.0 (2026-11-29)
 
 - **Paywarr in the Servers menu**: the bundled image and installer show the

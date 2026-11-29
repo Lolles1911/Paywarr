@@ -83,7 +83,7 @@ class PaywarrSettings extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Settings for the whole shop. How Paymenter reaches Wizarr or Silo (address and API key) stays on the Wizarr server under Servers.';
+        return 'Settings for the whole shop. Set each media server’s address and credentials under Servers.';
     }
 
     public function content(Schema $schema): Schema

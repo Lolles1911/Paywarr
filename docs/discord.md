@@ -41,7 +41,7 @@ Discord server can buy it.
 5. Find the server ID: Discord → Settings → Advanced → turn on
    **Developer Mode**. Right-click the server → **Copy Server ID**.
 6. Create an invite link to the server that never expires.
-7. In Paymenter: **Admin → Servers → your Wizarr server**. Fill in the five
+7. In Paymenter: **Admin → Paywarr → Settings → Discord**. Fill in the five
    Discord fields and press **Test Connection**. It now also checks that the
    bot is in your server.
 8. Tick **Require Discord membership** on the product.

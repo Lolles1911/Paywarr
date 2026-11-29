@@ -153,7 +153,7 @@ class DiscordClient
         $said = is_array($body) && isset($body['message']) ? ' Discord said: "' . $body['message'] . '".' : '';
 
         throw new DiscordException(match (true) {
-            $status === 401 => 'Discord rejected the bot token (401). Check "Discord bot token" on the Wizarr server in Paymenter.',
+            $status === 401 => 'Discord rejected the bot token (401). Check "Discord bot token" in Paywarr Settings.',
             $code === self::UNKNOWN_GUILD => 'Discord does not know that server ID (10004). Check "Discord server ID".',
             $code === self::UNKNOWN_MEMBER => 'That person is not a member of your Discord server (10007).',
             $code === self::UNKNOWN_ROLE => 'Discord does not know that role (10011). Pick the role again on the product.',
@@ -181,7 +181,7 @@ class DiscordClient
         }
 
         if ($response->status() === 401) {
-            throw new DiscordException('Discord rejected the bot token (401). Check "Discord bot token" on the Wizarr server in Paymenter.');
+            throw new DiscordException('Discord rejected the bot token (401). Check "Discord bot token" in Paywarr Settings.');
         }
 
         $id = $response->json()['id'] ?? null;
@@ -224,7 +224,7 @@ class DiscordClient
         }
 
         throw new DiscordException(match (true) {
-            $status === 401 => 'Discord rejected the bot token (401). Check "Discord bot token" on the Wizarr server in Paymenter.',
+            $status === 401 => 'Discord rejected the bot token (401). Check "Discord bot token" in Paywarr Settings.',
             $code === self::UNKNOWN_GUILD => 'Discord does not know that server ID (10004). Check "Discord server ID".',
             $code === self::MISSING_ACCESS || $status === 403 => 'The bot has no access to the server (' . ($code ?: $status) . '). '
                 . 'Invite the bot to your server, and turn on "Server Members Intent" under Bot in the Discord developer portal.',

@@ -51,7 +51,7 @@ class PaywarrMails extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Every mail Paywarr sends by itself. Write your own words (blank: Paywarr\'s, in the customer\'s language), or switch one off. Whether a reminder is used at all is still set on the Wizarr server; customers can unsubscribe from all but the "Always" ones.';
+        return 'Every mail Paywarr sends by itself. Write your own words (blank: Paywarr\'s, in the customer\'s language), or switch one off. Whether a reminder is used at all is configured in Paywarr Settings; customers can unsubscribe from all but the "Always" ones.';
     }
 
     public static function kindLabel(string $kind): string

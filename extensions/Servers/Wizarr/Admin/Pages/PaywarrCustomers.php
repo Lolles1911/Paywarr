@@ -121,7 +121,7 @@ class PaywarrCustomers extends Page implements HasTable
                 ->visible(fn () => $this->customer === null && self::canChange())
                 ->requiresConfirmation()
                 ->modalHeading('Re-invite everyone whose user is gone')
-                ->modalDescription('For a new media server, or users deleted there. Every active subscription whose user no longer exists on the media server gets a new invitation, mailed to the customer. Users that exist are left alone. If the media server got a new ID in Wizarr, choose it on the products first (Libraries per product).')
+                ->modalDescription('For a new media server, or users deleted there. Every active subscription whose user no longer exists on the media server gets a new invitation, mailed to the customer. Users that exist are left alone. If the media server was replaced, update the connection and library selections on the affected products first.')
                 ->action(function () {
                     $done = [];
                     $failed = [];
@@ -406,22 +406,8 @@ class PaywarrCustomers extends Page implements HasTable
 
                             return 'Password link: ' . implode(', ', array_map(fn ($server, $url) => $server . ' ' . $url, array_keys($links), $links));
                         })),
-                    $this->action('changeServers', 'Change media server', 'ri-swap-line', confirm: false)
-                        ->visible(fn (Service $record) => ($b = PaywarrInventory::backendFor((int) ($record->product->server->id ?? 0))) !== null && $b['kind'] === 'wizarr' && $b['ok'])
-                        ->modalDescription('E.g. from Jellyfin to Plex. New servers get an invitation (mailed); the user on servers taken away is removed, as at an upgrade.')
-                        ->fillForm(fn (Service $record) => ['servers' => array_map('strval', $this->summary($record)['servers'])])
-                        ->schema(fn (Service $record) => [
-                            CheckboxList::make('servers')->label('Media servers')->required()
-                                ->options(collect(PaywarrInventory::backendFor((int) $record->product->server->id)['servers'] ?? [])
-                                    ->filter(fn ($s) => $s['verified'])->mapWithKeys(fn ($s) => [(string) $s['id'] => $s['name'] . ' (' . ucfirst($s['type']) . ')'])->all()),
-                        ])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
-                            $wizarr->adminChangeServers($record, $data['servers']);
-
-                            return 'Media servers changed.';
-                        })),
                     $this->action('libraries', 'Libraries for this customer', 'ri-film-line', confirm: false)
-                        ->modalDescription('Used for the customer\'s next invitation instead of the product\'s. Wizarr can\'t change the libraries of a user that exists; use "Reset user" or "New invitation" to apply them.')
+                        ->modalDescription('Used for the customer\'s next invitation instead of the product\'s. Use "Reset user" or "New invitation" to apply the new selection.')
                         ->fillForm(fn (Service $record) => ['libraries' => array_map('strval', $this->summary($record)['libraries'])])
                         ->schema(fn (Service $record) => [
                             CheckboxList::make('libraries')->label('Libraries')->columns(2)->helperText('None chosen: the product\'s libraries.')
@@ -545,28 +531,8 @@ class PaywarrCustomers extends Page implements HasTable
                             }
                             Notification::make()->title('Sent to ' . count($sent) . ' customer(s)')->success()->send();
                         })->deselectRecordsAfterCompletion(),
-                    $this->bulk('bulkServers', 'Change media server', 'ri-swap-line', fn (Wizarr $wizarr, Service $service, array $data) => $wizarr->adminChangeServers($service, $data['servers']))
-                        ->modalDescription('Each selected subscription gets these media servers: new ones get an invitation (mailed), the user on servers taken away is removed.')
-                        ->schema(fn () => [CheckboxList::make('servers')->label('Media servers')->required()->options(self::allMediaServers())]),
                 ])->visible(fn () => self::canChange()),
             ]);
-    }
-
-    /** Verified media servers of every Wizarr, for "Change media server" on several. */
-    private static function allMediaServers(): array
-    {
-        $options = [];
-        foreach (PaywarrInventory::get() as $backend) {
-            if ($backend['kind'] === 'wizarr' && $backend['ok']) {
-                foreach ($backend['servers'] as $s) {
-                    if ($s['verified']) {
-                        $options[(string) $s['id']] = $s['name'] . ' (' . ucfirst($s['type']) . ')';
-                    }
-                }
-            }
-        }
-
-        return $options;
     }
 
     /** The same action on every selected subscription; tells which worked. */

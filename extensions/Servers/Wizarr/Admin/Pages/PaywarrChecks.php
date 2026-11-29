@@ -74,7 +74,7 @@ class PaywarrChecks extends Page implements HasTable
             ])
             ->emptyStateIcon('ri-shield-check-line')
             ->emptyStateHeading('Everything looks right')
-            ->emptyStateDescription('Wizarr and Silo answer, and every product and server is set up.');
+            ->emptyStateDescription('Your media servers answer, and every product and server is set up.');
     }
 
     /** The checks, keyed for the table. */

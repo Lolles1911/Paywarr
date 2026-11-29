@@ -108,8 +108,8 @@ class PaywarrStatus extends Page implements HasTable
                     ->url(fn (array $record) => $record['url'] ?: null, shouldOpenInNewTab: true)
                     ->visible(fn (array $record) => $record['url'] !== ''),
             ])
-            ->emptyStateHeading('No Wizarr or Silo server in Paymenter yet')
-            ->emptyStateDescription('Add one under Servers, with the extension Wizarr.');
+            ->emptyStateHeading('No media servers configured')
+            ->emptyStateDescription('Add a Paywarr connection under Servers.');
     }
 
     private function rows(): array

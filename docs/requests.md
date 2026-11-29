@@ -33,8 +33,9 @@ deleted when the add-on ends. Clean them up once in Seerr before you start.
 
 **Setup in Paymenter:**
 
-5. Admin → Servers → your Wizarr server: fill in **Seerr URL (internal)**,
-   **Seerr URL (public)** and **Seerr API key**, and press Test Connection.
+5. Admin → Paywarr → Settings → Connections: fill in **Seerr URL (internal)**,
+   **Seerr URL (public)** and **Seerr API key**. Run **Test Connection** on the
+   media server under **Servers**.
 6. Admin → Configurable Options → New:
    - Type: **Select** (a checkbox can't be added later in Paymenter)
    - **Upgradable**: on, so the customer can add or remove it later
@@ -136,9 +137,9 @@ their own limit, name and Seerr's approval rules apply.
 where the customer is signed in and requests it with their own account, and
 chooses a show's seasons. Silo doesn't let an API key request for someone else,
 so the request itself is made in Silo; their own limit, name and Silo's
-approval rules apply. The address is the server's *Wizarr or Silo URL
-(public)*. Requests must be switched on in Silo (*Admin → Settings → Requests →
-Allow requests*), or search and Discover stay empty.
+approval rules apply. The link uses the connection’s **Customer URL**. Enable
+**Allow requests** in Silo under **Admin → Settings → Requests** to populate
+search and Discover.
 
 **Who may request** is a server setting, *Requests: who may request*:
 
@@ -171,9 +172,8 @@ Seerr the extra requests count for movies and for TV seasons alike.
 
 Every customer with an active subscription gets **Report a problem** in the
 client area menu and the top bar, at `/wizarr/report`, with or without
-requests. They search their library, so it needs something to search: on a
-Silo server that is always there; on a Wizarr server (Jellyfin, Emby, Plex) it
-needs a Seerr set up on the server, or the link doesn't show.
+requests. Silo provides its own catalog. With Jellyfin, Emby or Plex, the
+link appears once Seerr is configured.
 
 1. They search their library and choose the title: on Silo its catalog, with
    Seerr only what is on the media server (available or partly available).

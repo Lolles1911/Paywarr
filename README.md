@@ -6,9 +6,9 @@
 
 **Subscriptions for your media server.** Paywarr is an extension for
 [Paymenter](https://paymenter.org): a customer pays, and gets an invitation to
-your Jellyfin or Emby (directly: they make their user in your shop), Plex
-(through [Wizarr](https://github.com/wizarrrr/wizarr)) or Silo. Unpaid, the
-access is paused; ended, it is removed. All by itself.
+your Jellyfin, Emby, Plex or Silo server. Paywarr connects to each server
+directly. It pauses access when payment is overdue and removes it when the
+subscription ends.
 
 > Made for sharing the costs of a server with family and friends, a club, or
 > content you have the rights to share. Paywarr only automates who has access;
@@ -17,9 +17,8 @@ access is paused; ended, it is removed. All by itself.
 
 ## Install
 
-You need Jellyfin or Emby (Paywarr talks to them itself), or
-[Wizarr](https://github.com/wizarrrr/wizarr) for Plex, or Silo; and a reverse
-proxy with https for the shop's address.
+You need a Jellyfin, Emby, Plex or Silo server and a reverse proxy with HTTPS
+for the shop’s address.
 
 ### Unraid
 
@@ -35,7 +34,7 @@ proxy with https for the shop's address.
 3. The container's icon → **Console** → `paywarr-admin`, to make yourself admin.
 
 Then sign in and follow **[Setting up Paywarr](docs/setup.md#set-up-in-paymenter)**:
-**Admin → Servers → New server** with the extension **Wizarr** (the Paywarr
+**Admin → Servers → New server** with the extension **Paywarr** (the Paywarr
 menu appears once there is one), connect your media server, make a product,
 and take a payment.
 
@@ -78,7 +77,7 @@ and take a payment.
 | [Discord](docs/discord.md) | Members only, roles, sign in with Discord, commands |
 | [Trials, gift cards and refunds](docs/subscriptions.md) | Trials, gift cards, refunds, deleting a customer |
 | [Requests, reports and statistics](docs/requests.md) | Seerr or Silo, request packages, "Report a problem", Paywarr Stats |
-| [Media servers](docs/media-servers.md) | Jellyfin, Emby or both, Plex, Silo without Wizarr |
+| [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |
 | [For theme authors and developers](docs/development.md) | Themes, security, tests, files |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
@@ -94,4 +93,4 @@ cd /opt/paywarr && git pull && bash install.sh /opt/paymenter
 
 ## License
 
-[MIT](LICENSE). Paymenter and Wizarr are separate projects with their own licenses.
+[MIT](LICENSE). Paymenter is a separate project with its own license.

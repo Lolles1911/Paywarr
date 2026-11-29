@@ -9,7 +9,8 @@ declare(strict_types=1);
 
 require __DIR__ . '/shims.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/WizarrException.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/WizarrClient.php';
+require __DIR__ . '/../extensions/Servers/Wizarr/MediaAccessClient.php';
+require __DIR__ . '/WizarrStubClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/SiloClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/DiscordException.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/DiscordClient.php';
@@ -149,6 +150,27 @@ class TestWizarr extends Wizarr
 {
     public static array $additionalServers = [];
 
+    private ?\Paymenter\Extensions\Servers\Wizarr\WizarrStubClient $stub = null;
+
+    public function backendKind(): string
+    {
+        $kind = parent::backendKind();
+
+        return $kind === 'unconfigured' ? 'wizarr' : $kind;
+    }
+
+    protected function primaryClient(): \Paymenter\Extensions\Servers\Wizarr\MediaAccessClient
+    {
+        if ($this->backendKind() !== 'wizarr') {
+            return parent::primaryClient();
+        }
+
+        return $this->stub ??= new \Paymenter\Extensions\Servers\Wizarr\WizarrStubClient(
+            (string) $this->config('host'),
+            (string) $this->config('api_key'),
+        );
+    }
+
     protected function additionalServerRecords(): iterable
     {
         return self::$additionalServers;
@@ -269,7 +291,7 @@ function grantProp($serviceOrProperties, string $name): ?string
 function legacySubscription(array $settings, string $username = 'mette', int $id = 1): Service
 {
     global $STUB;
-    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\WizarrClient($STUB . '/', 'stub-key'))->createInvitation([
+    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\WizarrStubClient($STUB . '/', 'stub-key'))->createInvitation([
         'server_ids' => array_map('intval', is_array($settings['server_ids']) ? $settings['server_ids'] : explode(',', $settings['server_ids'])),
         'duration' => 'unlimited',
         'unlimited' => false,
@@ -2033,7 +2055,7 @@ test('media: Emby added to the product later is not handed out for free', functi
 test('media: a pre-1.11 link withdrawn when overdue comes back for the same server only', function () {
     // Never redeemed, overdue, and the product has Emby by the time they pay.
     global $STUB;
-    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\WizarrClient($STUB . '/', 'stub-key'))->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false]);
+    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\WizarrStubClient($STUB . '/', 'stub-key'))->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false]);
     $service = service(3);
     foreach (['wizarr_invitation_id' => (string) $invitation['id'], 'wizarr_invite_code' => $invitation['code'], 'wizarr_invite_url' => 'https://join.example.com/j/' . $invitation['code']] as $key => $value) {
         $service->properties()->updateOrCreate(['key' => $key], ['name' => $key, 'value' => $value]);
@@ -2800,6 +2822,17 @@ test('own: testConfig talks to Jellyfin itself; a wrong key says so', function (
     $wrongKey = own('jellyfin', ['api_key' => 'nope'])->connectionReport();
     same(['Answered', 'Rejected or missing permissions', null], [$wrongKey['server'], $wrongKey['credentials'], $wrongKey['libraries']], 'wrong credentials, rather than a connection outage');
     ok(!str_contains($wrongKey['error'], 'nope'), 'no credentials exposed');
+});
+
+test('fresh Paywarr: an empty or retired connection never falls back to the gateway', function () {
+    $host = $GLOBALS['STUB'];
+    foreach ([[], ['backend' => 'wizarr'], ['connection_type' => 'wizarr', 'backend' => 'own']] as $settings) {
+        $native = new Wizarr($settings + ['host' => $host, 'api_key' => 'stub-key']);
+        same('Choose a direct connection in Servers: Plex, Jellyfin, Emby or Silo.', $native->testConfig(), 'invalid configuration requires a direct connection');
+    }
+    $own = new Wizarr(['connection_type' => 'jellyfin', 'host' => $host . '/jellyfin', 'api_key' => 'jf-key']);
+    same(true, $own->testConfig(), 'the production factory can still connect directly');
+    same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/')), 'no gateway requests were made');
 });
 
 test('direct servers: one Silo subscription grants a separate Plex invitation and manages both', function () {
@@ -4100,12 +4133,12 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     same([], array_values(array_diff($W::globalKeys(), $names)), 'every tab setting exists');
     $freshFields = array_column(ext()->getConfig(), null, 'name');
     same(['connection_type', 'host', 'public_url', 'api_key'], array_keys($freshFields), 'one selector for all connection types');
-    same(['plex', 'jellyfin', 'emby', 'silo', 'wizarr'], array_column($freshFields['connection_type']['options'], 'value'), 'all five connections can be chosen');
+    same(['plex', 'jellyfin', 'emby', 'silo'], array_column($freshFields['connection_type']['options'], 'value'), 'only direct connections can be chosen');
     same('', $freshFields['connection_type']['default'], 'a fresh server asks which connection to use');
     $plexFields = array_column(ext()->getConfig(['backend' => 'own', 'media_type' => 'plex']), null, 'name');
     same(['Plex token', 'http://192.168.1.10:32400', 'https://app.plex.tv/'], [$plexFields['api_key']['label'], $plexFields['host']['placeholder'], $plexFields['public_url']['placeholder']], 'direct Plex sees Plex-specific examples');
     same('plex', $plexFields['connection_type']['default'], 'existing direct Plex settings select Plex');
-    foreach (['plex', 'jellyfin', 'emby', 'silo', 'wizarr'] as $backend) {
+    foreach (['plex', 'jellyfin', 'emby', 'silo'] as $backend) {
         same(['connection_type', 'host', 'public_url', 'api_key'], array_column(ext()->getConfig(['connection_type' => $backend]), 'name'), $backend . ' has no direct media-server selector');
     }
     $direct = ext(['connection_type' => 'plex', 'backend' => 'own', 'media_type' => 'emby']);

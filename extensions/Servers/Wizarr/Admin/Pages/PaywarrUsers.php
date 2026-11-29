@@ -124,7 +124,7 @@ class PaywarrUsers extends Page implements HasTable
         return [
             Action::make('cleanupLog')->label('Clean-up log')->icon('ri-history-line')->color('gray')
                 ->modalHeading('What the clean-up did')
-                ->modalDescription('Users without a subscription are switched off after "Clean-up: switch off after (days)" and deleted after "Clean-up: delete after (days)" more, set on the Wizarr server. Expired invitations that belong to nobody are removed a week after they expired.')
+                ->modalDescription('Users without a subscription are switched off after "Clean-up: switch off after (days)" and deleted after "Clean-up: delete after (days)" more, set in Paywarr Settings. Expired invitations that belong to nobody are removed a week after they expired.')
                 ->modalSubmitAction(false)->modalCancelActionLabel('Close')
                 ->schema(fn () => [\Filament\Infolists\Components\TextEntry::make('log')->hiddenLabel()
                     ->state(array_map(fn ($e) => date('M j, Y H:i', (int) $e['at']) . ' · ' . $e['what'], array_slice(Wizarr::cleanupLog(), 0, 50)) ?: ['Nothing yet'])->listWithLineBreaks()]),
@@ -219,7 +219,7 @@ class PaywarrUsers extends Page implements HasTable
                 return $backend;
             }
         }
-        throw new DisplayException('That Wizarr or Silo is no longer set up.');
+        throw new DisplayException('That media connection is no longer set up.');
     }
 
     private function run(callable $fn): void

@@ -35,20 +35,12 @@ two extra things:
 
 ## Security choices in the code
 
-- **Always one-time invitations.** Wizarr's API sets `unlimited` to `true`
-  unless told otherwise, which would turn one subscription into a link anyone
-  can use.
-- **One subscription, one seat.** If "create" runs twice, the link is reused.
-  "Get a new link" only works if the old one was never used.
-- **Never guesses who the user is.** The extension follows the invitation's own
-  `used_by` and the users it has recorded itself, not the email address. If the
-  customer already has an account, it isn't touched.
-- **Doesn't trust a user ID alone.** IDs can be reused in Wizarr's database, so
-  both ID and username must match.
-- **Invitations are never created twice on network errors.** Everything else is
-  retried up to three times on short outages.
-- **Fails loudly.** If Wizarr can't be reached, the job fails instead of
-  pretending the access is closed.
+- **One-time invitations.** Paywarr reuses an existing link when provisioning
+  runs twice. Renewal applies to unused links.
+- **Account ownership.** Paywarr tracks redemption and the account identifiers
+  it recorded for each service.
+- **Suspension and cancellation.** Failed media-server operations are retried
+  by the scheduled cleanup.
 
 - **Links in mails** (unsubscribe, survey, why they cancelled) are signed over
   their path only and checked by `SignedLink.php`, which also accepts links
@@ -58,7 +50,7 @@ two extra things:
 
 ## Limitations
 
-- **If a suspension fails,** the safety net fixes it within an hour once Wizarr
+- **If a suspension fails,** the safety net fixes it within an hour once the media server
   answers again. Until then the user still has access.
 - **Refunds made directly at PayPal or Stripe, and chargebacks,** are not seen;
   suspend those yourself (see *Refunds*).
@@ -66,8 +58,6 @@ two extra things:
   email and password, or with one click through "Log in with Discord".
 - **Up to four media servers** per subscription get their own buttons in the
   client area.
-- Wizarr returns `used_by` as `<User 12>`, although its documentation says
-  username. The extension understands both.
 
 ## Tests
 
@@ -75,21 +65,10 @@ two extra things:
 tests/run.sh      # requires php 8.3+, python3, curl
 ```
 
-304 scenarios run the extension through the whole lifecycle against
-`tests/stub_wizarr.py` (which also plays Discord, including role permissions,
-Seerr, and Silo through `tests/stub_silo.py`): first payment, the Seerr add-on through purchase, suspension,
-upgrade and cancellation, the shop gate, Discord roles through the whole
-subscription, the "your access is ready" box, the client area, an expired link,
-password reset, suspension and reopening on both Jellyfin and Plex,
-cancellation, the safety net, the Discord check at checkout, outages at Wizarr
-and Discord, that other users are not touched, refunds, the alerts, Jellyfin,
-Emby or both with one invitation each (including switching later), Seerr
-request packages, up to three Seerr (including Plex), the Requests tab and
-extra requests, problem reports, Silo without Wizarr
-(its edit guard, paging, its own requests, and that administrators are never
-touched), and the
-languages (English, Danish, and that da.json has no lines left over; new
-texts get no Danish line and show in English).
+The PHP scenario suite covers provisioning, invitation redemption,
+password resets, subscription changes, and failed-job recovery. It uses a
+test-only invitation stub and exercises the direct adapters with mocked media
+server responses, including Plex, Jellyfin, Emby and Silo.
 
 `tests/banner/run.sh` runs the box's script in a real browser (Chromium):
 "being prepared" → "ready" without reloading, disappears when the user is
@@ -115,11 +94,8 @@ su -s /bin/bash www-data -c "php artisan route:list --path=wizarr"   # five rout
 su -s /bin/bash www-data -c "php artisan schedule:list"              # a line with wizarr-retry-pending
 ```
 
-**What the tests prove, and what they don't.** The stub is written from
-Wizarr's source code (v2026.10), and Paymenter is replaced by small stand-ins
-in `tests/shims.php`, written from Paymenter's source code. The tests alone
-don't prove it works against a real Paymenter and Wizarr; step 9 above (*Try
-it*) does. Run it before you take on paying customers.
+The scenario suite uses Paymenter stand-ins in `tests/shims.php`. For a live
+check, follow [Try it](setup.md) on a test Paymenter and media server.
 
 ## Files
 
@@ -128,18 +104,18 @@ it*) does. Run it before you take on paying customers.
 | `extensions/Servers/Wizarr/Wizarr.php` | The extension: settings, boot, Paymenter's hooks, small helpers |
 | `extensions/Servers/Wizarr/Concerns/` | The rest, one file per topic: client area, trials, gift cards, Seerr, requests, reports, Discord, grants, admin, mails, reminders, pausing and codes (Loyalty), stream limits (Streams), Discord commands, "New on the server", messages (Broadcast), service status, anniversaries, monthly reports, clean-up, free access, moving free users to paid (MoveToPaid), campaigns, movie nights (WatchParty), challenges, friend passes (FriendPass), the My page and the Overview tab (Hub), posters and the selection for visitors (Posters), the mail list (MailList), automatic mails and the design (MailCenter), seats and the waiting list (Capacity), My devices (Devices), Coming soon from Sonarr and Radarr (ComingSoon, with ArrClient.php), Save with yearly (Yearly), customers at risk (AtRisk), shop-wide settings (Settings), votes on requests (Wishes), the home-screen app (HomeScreen), price changes (PriceChanges), update checks (Updates), backups (Backup), help and getting started, changing media server, unpaid orders, satisfaction, and a small lasting store (Store) |
 | `extensions/Servers/Wizarr/Jobs/QueueHeartbeat.php` | The hourly test job that shows the queue moves |
-| `extensions/Servers/Wizarr/WizarrClient.php` | The calls to Wizarr's API |
+| `extensions/Servers/Wizarr/MediaAccessClient.php` | Access operations shared by the direct media adapters |
 | `extensions/Servers/Wizarr/WizarrException.php` | Error type |
 | `extensions/Servers/Wizarr/DiscordClient.php` | Membership and role calls to Discord's API |
 | `extensions/Servers/Wizarr/DiscordException.php` | Error type |
 | `extensions/Servers/Wizarr/ShopGate.php` | The gatekeeper in front of the shop |
 | `extensions/Servers/Wizarr/MaintenanceGate.php` | Maintenance mode: the "We are back at …" page (only on the web group while a notice with it is planned or on) |
-| `extensions/Servers/Wizarr/SiloClient.php` | The calls to Silo, answering like the Wizarr client |
+| `extensions/Servers/Wizarr/SiloClient.php` | The calls to Silo |
 | `extensions/Servers/Wizarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
 | `extensions/Servers/Wizarr/TracearrClient.php` | The calls to Tracearr (streams, stopping one, rule breaks, recently added) |
 | `extensions/Servers/Wizarr/SeerrException.php` | Error type |
 | `extensions/Servers/Wizarr/Admin/Pages/` | The Paywarr pages in Paymenter's admin |
-| `extensions/Servers/Wizarr/Admin/PaywarrInventory.php` | What those pages read from Wizarr and Silo, kept a minute |
+| `extensions/Servers/Wizarr/Admin/PaywarrInventory.php` | Media server data for the admin pages, cached for a minute |
 | `tools/discord-check.php` | Checks the Discord setup step by step |
 | `tools/seerr-check.php` | Checks the Seerr add-on for one customer |
 | `tools/backup-paymenter.sh` | Backs up Paymenter's database, `.env` and uploads |
