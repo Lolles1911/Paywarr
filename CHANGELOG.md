@@ -3,6 +3,13 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.44.1 (2026-11-29)
+
+- **Sign in with Plex comes back by itself**: after approving on plex.tv, Plex
+  sends you back to Paywarr → Plex, which takes the sign-in at once and shows
+  it in the tab you started from. Before, plex.tv said "you may close the
+  window" and nothing happened when the other tab had been paused.
+
 ## 1.44.0 (2026-11-29)
 
 - **Easy to install: a public image.** `ghcr.io/lolles1911/paywarr` has

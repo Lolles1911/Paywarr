@@ -94,14 +94,20 @@ class PlexClient
 
     /* ---------- signing in and finding the server ---------- */
 
-    /** Starts "Sign in with Plex": a PIN the owner approves on app.plex.tv. @return array{id: string, code: string, url: string} */
-    public static function startPin(string $clientId, string $plexTv = 'https://plex.tv'): array
+    /**
+     * Starts "Sign in with Plex": a PIN the owner approves on app.plex.tv,
+     * which then sends them back to $back (an https or http address).
+     *
+     * @return array{id: string, code: string, url: string}
+     */
+    public static function startPin(string $clientId, string $plexTv = 'https://plex.tv', ?string $back = null): array
     {
         $pin = self::call('POST', $plexTv . '/api/v2/pins', self::headers($clientId), ['strong' => 'true'], 'plex.tv');
         if (empty($pin['id']) || empty($pin['code'])) {
             throw new RuntimeException('plex.tv did not answer as expected. Please try again.');
         }
-        $query = http_build_query(['clientID' => $clientId, 'code' => $pin['code'], 'context' => ['device' => ['product' => 'Paywarr']]]);
+        $query = http_build_query(array_filter(['clientID' => $clientId, 'code' => $pin['code'], 'context' => ['device' => ['product' => 'Paywarr']],
+            'forwardUrl' => $back !== null && preg_match('~^https?://[^\s]+$~', $back) ? $back : null]));
 
         return ['id' => (string) $pin['id'], 'code' => (string) $pin['code'], 'url' => 'https://app.plex.tv/auth#?' . $query];
     }

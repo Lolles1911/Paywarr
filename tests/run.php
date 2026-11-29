@@ -4918,6 +4918,9 @@ test('Plex: sign-in PIN, and only private networks are looked on', function () {
     $pin = $C::startPin('client-1', $STUB . '/plextv');
     same(['4242', 'pin-code'], [$pin['id'], $pin['code']], 'a PIN');
     ok(str_starts_with($pin['url'], 'https://app.plex.tv/auth#?') && str_contains($pin['url'], 'pin-code'), 'the page to approve it');
+    $back = $C::startPin('client-1', $STUB . '/plextv', 'https://pay.example.com/admin/paywarr-plex')['url'];
+    ok(str_contains($back, 'forwardUrl=' . rawurlencode('https://pay.example.com/admin/paywarr-plex')), 'plex.tv sends the owner back to the Plex page');
+    ok(!str_contains($C::startPin('client-1', $STUB . '/plextv', 'javascript:alert(1)')['url'], 'forwardUrl'), 'never anything but a web address');
     same(null, $C::pinToken('client-1', '4242', 'pin-code', $STUB . '/plextv'), 'not approved yet');
     stub('/_test/set', ['plex' => ['pin_token' => 'new-token']]);
     same('new-token', $C::pinToken('client-1', '4242', 'pin-code', $STUB . '/plextv'), 'approved');
@@ -4930,7 +4933,7 @@ test('Plex: sign-in PIN, and only private networks are looked on', function () {
 
 test('Plex page: while a sign-in waits, the section itself asks plex.tv again (wire:poll on a Text is not drawn)', function () {
     $code = file_get_contents(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/PaywarrPlex.php');
-    ok(str_contains($code, "Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:poll.3s' => 'plexCheck']"), 'the poll is on the section');
+    ok(str_contains($code, "Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:init' => 'plexCheck', 'wire:poll.3s' => 'plexCheck']"), 'the poll is on the section');
     ok(str_contains($code, "Action::make('checkNow')"), 'and a button to check by hand');
 });
 

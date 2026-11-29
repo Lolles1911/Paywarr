@@ -67,8 +67,9 @@ class PaywarrPlex extends Page implements HasTable
         $ext = $this->ext();
 
         return $schema->components([
-            // While a sign-in waits, the section asks every few seconds (plexCheck); the button is for a phone that paused the tab.
-            Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:poll.3s' => 'plexCheck'] : [])->schema([
+            // While a sign-in waits, the section asks at once and every few seconds (plexCheck): in this tab, and in the
+            // Plex window when plex.tv sends it back here. The button is for a phone that paused the tab.
+            Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:init' => 'plexCheck', 'wire:poll.3s' => 'plexCheck'] : [])->schema([
                 Text::make(fn () => $this->summary()),
                 Actions::make([
                     Action::make('checkNow')->label('I have approved it')->icon('ri-check-line')->color('warning')->action(fn () => $this->plexCheck(true)),
@@ -178,7 +179,7 @@ class PaywarrPlex extends Page implements HasTable
                 ->extraAttributes(['x-on:click' => "window.paywarrPlex = window.open('about:blank', 'paywarr-plex', 'width=600,height=720')"])
                 ->action(function () {
                     try {
-                        $pin = PlexClient::startPin(Wizarr::plexClientId());
+                        $pin = PlexClient::startPin(Wizarr::plexClientId(), back: static::getUrl());
                     } catch (Throwable $e) {
                         $this->js('window.paywarrPlex && window.paywarrPlex.close()');
                         Notification::make()->title('plex.tv could not be reached')->body($e->getMessage())->danger()->send();
@@ -322,7 +323,8 @@ class PaywarrPlex extends Page implements HasTable
         session()->forget('paywarr.plex.pin');
         Wizarr::updateGlobalSettings(['plex_token' => $token]);
         Cache::forget(self::SYNC_CACHE);
-        $this->js('window.paywarrPlex && window.paywarrPlex.close()');
+        // Here in the Plex window (plex.tv sent it back): show it in the page that opened it, and close.
+        $this->js('window.paywarrPlex && window.paywarrPlex.close(); if (window.opener && !window.opener.closed && window.opener.location.host === location.host) { window.opener.location.reload(); window.close(); }');
         Notification::make()->title('Signed in with Plex')->body($this->ext()->config('plex_url') ? 'The new token is used.' : 'Now press "Find Plex" and choose your server.')->success()->send();
         $this->redirect(static::getUrl());
     }
