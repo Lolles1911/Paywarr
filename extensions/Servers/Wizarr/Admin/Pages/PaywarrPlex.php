@@ -7,6 +7,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
@@ -64,12 +65,18 @@ class PaywarrPlex extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         $ext = $this->ext();
-        $pending = session()->has('paywarr.plex.pin');
 
         return $schema->components([
-            Section::make()->schema([
-                Text::make(fn () => $this->summary())
-                    ->extraAttributes($pending ? ['wire:poll.3s' => 'plexCheck'] : []),
+            // While a sign-in waits, the section asks every few seconds (plexCheck); the button is for a phone that paused the tab.
+            Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:poll.3s' => 'plexCheck'] : [])->schema([
+                Text::make(fn () => $this->summary()),
+                Actions::make([
+                    Action::make('checkNow')->label('I have approved it')->icon('ri-check-line')->color('warning')->action(fn () => $this->plexCheck(true)),
+                    Action::make('cancelSignIn')->label('Cancel')->color('gray')->link()->action(function () {
+                        session()->forget('paywarr.plex.pin');
+                        $this->redirect(static::getUrl());
+                    }),
+                ])->visible(fn () => session()->has('paywarr.plex.pin')),
             ]),
             EmbeddedTable::make()->visible(fn () => $ext->plexConfigured()),
         ]);
@@ -283,7 +290,7 @@ class PaywarrPlex extends Page implements HasTable
     }
 
     /** While a sign-in waits: asks plex.tv every few seconds; the token goes straight to the settings (encrypted). */
-    public function plexCheck(): void
+    public function plexCheck(bool $asked = false): void
     {
         $pin = session('paywarr.plex.pin');
         if (!is_array($pin)) {
@@ -298,10 +305,18 @@ class PaywarrPlex extends Page implements HasTable
         }
         try {
             $token = PlexClient::pinToken(Wizarr::plexClientId(), (string) $pin['id'], (string) $pin['code']);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            if ($asked) {
+                Notification::make()->title('plex.tv could not be asked')->body($e->getMessage())->warning()->send();
+            }
+
             return; // plex.tv busy: the next check tries again
         }
         if ($token === null) {
+            if ($asked) {
+                Notification::make()->title('Not approved yet')->body('Approve Paywarr in the Plex window, then press the button again.')->warning()->send();
+            }
+
             return;
         }
         session()->forget('paywarr.plex.pin');

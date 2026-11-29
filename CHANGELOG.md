@@ -3,6 +3,13 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.41.1 (2026-11-29)
+
+- **Sign in with Plex finishes now**: after approving in the Plex window, the
+  page kept "Waiting for Plex…". It now notices by itself, and has an
+  **I have approved it** button (for a phone that paused the tab) and
+  **Cancel**.
+
 ## 1.41.0 (2026-11-29)
 
 - **Paywarr → Plex** (Operations): your Plex server directly, next to Wizarr.

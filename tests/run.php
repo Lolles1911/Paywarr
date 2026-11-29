@@ -4783,6 +4783,12 @@ test('Plex: sign-in PIN, and only private networks are looked on', function () {
     same(null, $C::network('plex.example.com'), 'a name is not a network');
 });
 
+test('Plex page: while a sign-in waits, the section itself asks plex.tv again (wire:poll on a Text is not drawn)', function () {
+    $code = file_get_contents(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/PaywarrPlex.php');
+    ok(str_contains($code, "Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:poll.3s' => 'plexCheck']"), 'the poll is on the section');
+    ok(str_contains($code, "Action::make('checkNow')"), 'and a button to check by hand');
+});
+
 test('settings page: secrets are never filled into the form', function () {
     $code = file_get_contents(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/PaywarrSettings.php');
     ok(str_contains($code, 'Wizarr::secretKeys(), true)') && str_contains($code, '$fill[$name] = null;'), 'secrets left empty');
