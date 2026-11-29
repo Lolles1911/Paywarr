@@ -6,6 +6,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -80,7 +81,7 @@ class PaywarrStatus extends Page implements HasTable
             ->records(fn () => $this->rows())
             ->paginated(false)
             ->columns([
-                TextColumn::make('backend')->label('Wizarr / Silo')->description(fn (array $record) => $record['paymenter']),
+                TextColumn::make('backend')->label('Connection')->description(fn (array $record) => $record['paymenter']),
                 TextColumn::make('name')->label('Media server')->description(fn (array $record) => $record['url'])->placeholder('—'),
                 TextColumn::make('type')->badge()->color('gray')->formatStateUsing(fn (?string $state) => ucfirst((string) $state))->placeholder('—'),
                 TextColumn::make('state')->label('Status')->badge()
@@ -90,6 +91,19 @@ class PaywarrStatus extends Page implements HasTable
                 TextColumn::make('ms')->label('Answer')->formatStateUsing(fn ($state) => $state === null ? '' : $state . ' ms')->placeholder('—'),
             ])
             ->recordActions([
+                Action::make('testConnection')->label('Test connection')->icon('ri-pulse-line')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close')
+                    ->schema(function (array $record): array {
+                        $report = PaywarrInventory::wizarrFor($record)->connectionReport();
+
+                        return [
+                            TextEntry::make('server')->label('Server response')->state($report['server']),
+                            TextEntry::make('credentials')->label('API credentials')->state($report['credentials']),
+                            TextEntry::make('libraries')->label('Libraries')->state($report['libraries'] === null ? 'Not checked' : ($report['libraries'] ?: 'No libraries returned'))->listWithLineBreaks(),
+                            TextEntry::make('error')->label('Details')->state($report['error'])->visible($report['error'] !== ''),
+                        ];
+                    }),
                 Action::make('open')->label('Open')->icon('ri-external-link-line')
                     ->url(fn (array $record) => $record['url'] ?: null, shouldOpenInNewTab: true)
                     ->visible(fn (array $record) => $record['url'] !== ''),
@@ -102,7 +116,7 @@ class PaywarrStatus extends Page implements HasTable
     {
         $rows = [];
         foreach (PaywarrInventory::get() as $backend) {
-            $common = ['backend' => PaywarrInventory::label($backend), 'paymenter' => 'Paymenter: ' . implode(', ', $backend['paymenter']), 'ms' => $backend['ms']];
+            $common = ['backend' => PaywarrInventory::label($backend), 'paymenter' => 'Paymenter: ' . implode(', ', $backend['paymenter']), 'ms' => $backend['ms'], 'server_id' => $backend['server_id']];
             if (!$backend['ok']) {
                 $rows[$backend['key']] = $common + ['name' => null, 'type' => $backend['kind'], 'url' => '', 'state' => 'Not answering: ' . mb_strimwidth($backend['error'], 0, 80, '…'), 'users' => null, 'libraries' => null];
 

@@ -422,9 +422,9 @@ trait Seerr
 
             return;
         }
-        $users = array_values(array_filter($this->allUsers($properties, resolve: false), fn ($user) => $user['type'] === 'silo'));
+        $users = array_values(array_filter($this->allUsers($properties, resolve: false, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
         if (!$users) {
-            $users = array_values(array_filter($this->allUsers($properties), fn ($user) => $user['type'] === 'silo'));
+            $users = array_values(array_filter($this->allUsers($properties, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
         }
         if (!$users) {
             return; // no account yet

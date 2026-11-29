@@ -159,6 +159,7 @@ trait Trials
 
             foreach ($this->grantKeys($properties) as $grant) {
                 $this->withGrant($grant, function () use ($service, $properties) {
+                    $this->assertGrantConnection($properties);
                     foreach ($this->parseUsers((string) ($this->grantView($properties)[self::PROP_USERS] ?? '')) as $user) {
                         $message = $this->client()->disableUser($user['id']);
                         if (stripos($message, 'deleted') !== false) {
@@ -222,15 +223,21 @@ trait Trials
             if (!$byGrant) {
                 continue;
             }
-            foreach (array_merge(...array_values($byGrant)) as $user) {
-                if (stripos($this->client()->enableUser($user['id']), 'enabled successfully') === false) {
-                    return false; // cannot be switched back on (Plex): invite as usual
+            foreach ($byGrant as $grant => $found) {
+                foreach ($found as $user) {
+                    if (stripos($this->withGrant((string) $grant, fn () => $this->client()->enableUser($user['id'])), 'enabled successfully') === false) {
+                        return false; // cannot be switched back on (Plex): invite as usual
+                    }
                 }
             }
 
             foreach ($byGrant as $grant => $found) {
                 $this->withGrant((string) $grant, function () use ($service, $other, $found, $props) {
                     $this->rememberUsers($service, $found);
+                    $connection = $this->grantView($props)[self::PROP_SERVER_CONNECTION] ?? null;
+                    if ($connection !== null) {
+                        $this->setProperty($service, $this->key(self::PROP_SERVER_CONNECTION), 'Paywarr connection', (string) $connection);
+                    }
                     $label = (string) ($this->grantView($props)[self::PROP_SERVER_LABEL] ?? '');
                     if ($this->grant !== '' && $label !== '') {
                         $this->setProperty($service, $this->key(self::PROP_SERVER_LABEL), 'Wizarr media server (' . $label . ')', $label);

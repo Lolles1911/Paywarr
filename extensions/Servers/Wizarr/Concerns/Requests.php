@@ -190,7 +190,7 @@ trait Requests
         foreach ($this->librarySources($user, $services, true) as $source) {
             $properties = ExtensionHelper::getServiceProperties($source['service']);
             if ($source['kind'] === 'silo') {
-                $silo = array_values(array_filter($source['ext']->allUsers($properties, resolve: false), fn ($u) => $u['type'] === 'silo'));
+                $silo = array_values(array_filter($source['ext']->allUsers($properties, resolve: false, primaryOnly: true), fn ($u) => $u['type'] === 'silo'));
                 $account = $silo[0]['id'] ?? null;
             } else {
                 $account = ((int) ($properties[self::PROP_SEERR_USER] ?? 0)) ?: null;

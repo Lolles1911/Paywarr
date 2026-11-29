@@ -12,7 +12,8 @@ set -euo pipefail
 
 PAYMENTER="${1:-/opt/paymenter}"
 PAYMENTER="${PAYMENTER%/}"
-SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/extensions/Servers/Wizarr"
+SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE="$SOURCE_ROOT/extensions/Servers/Wizarr"
 EXTENSIONS="$PAYMENTER/extensions"
 TARGET="$EXTENSIONS/Servers/Wizarr"
 
@@ -45,6 +46,7 @@ chown -R --reference="$EXTENSIONS/Gateways/Stripe" "$TARGET"
 chmod -R 755 "$TARGET"
 
 echo "Installed to $TARGET."
+sh "$SOURCE_ROOT/tools/paymenter-server-label.sh" "$PAYMENTER"
 
 if [ -f "$PAYMENTER/artisan" ] && command -v php >/dev/null 2>&1; then
   # As the user that owns storage/ (usually www-data): run as root, artisan can

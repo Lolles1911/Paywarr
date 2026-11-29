@@ -38,14 +38,13 @@ trait Join
             }
             try {
                 $ext = $this->forServiceServer($service);
-                if (!$ext->isOwn()) {
-                    continue;
-                }
                 $properties = ExtensionHelper::getServiceProperties($service);
                 foreach ($ext->grantKeys($properties) as $grant) {
                     $found = $ext->withGrant($grant, function () use ($ext, $properties, $code) {
                         $view = $ext->grantView($properties);
-                        $opened = $ext->client()->opened($code);
+                        $ext->assertGrantConnection($view);
+                        $client = $ext->client();
+                        $opened = $client instanceof OwnClient ? $client->opened($code) : null;
                         if ($opened === null) {
                             return null;
                         }
@@ -59,7 +58,7 @@ trait Join
                     if ($found !== null) {
                         if ($trackOpened && $found['kind'] === 'invitation') {
                             try {
-                                $ext->client()->recordInvitationOpening($found['id'], $code);
+                                $ext->withGrant($grant, fn () => $ext->client()->recordInvitationOpening($found['id'], $code));
                             } catch (Throwable $e) {
                                 Log::warning('Paywarr: could not record invitation opening for service ' . $service->id);
                             }
@@ -87,7 +86,11 @@ trait Join
             throw new WizarrException(self::t('The two passwords are not the same.'), 422);
         }
         $ext = $target['ext'];
-        $client = $ext->client();
+        $client = $ext->withGrant($target['grant'], function () use ($ext, $target) {
+            $ext->assertGrantConnection(ExtensionHelper::getServiceProperties($target['service']));
+
+            return $ext->client();
+        });
         if ($target['kind'] === 'reset') {
             $client->resetPassword($target['code'], $password);
 
@@ -122,9 +125,11 @@ trait Join
         $target['code'] = $code;
         $e = fn ($v) => e((string) $v);
         $reset = $target['kind'] === 'reset';
-        $client = $target['ext']->client();
+        $ext = $target['ext'];
+        $connection = $ext->withGrant($target['grant'], fn () => $ext->grantConnection());
+        $client = $connection->primaryClient();
         $plex = $client instanceof PlexAccessClient;
-        $type = OwnClient::TYPES[$target['ext']->config('media_type') ?: 'jellyfin'];
+        $type = OwnClient::TYPES[$connection->config('media_type') ?: 'jellyfin'];
         $error = '';
         $done = null;
         if (request()->isMethod('post')) {
@@ -137,7 +142,7 @@ trait Join
                 $error = self::t('We couldn\'t reach the media server right now. Please try again shortly.');
             }
         }
-        $watch = trim((string) $target['ext']->config('public_url'));
+        $watch = trim((string) $connection->config('public_url'));
         $back = route('services.show', ['service' => $target['service']->id]);
         if ($plex) {
             $title = self::t('Get Plex access');

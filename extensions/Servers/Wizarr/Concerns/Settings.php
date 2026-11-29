@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Wizarr\OwnClient;
 use Throwable;
 
 /**
@@ -17,7 +18,7 @@ use Throwable;
 trait Settings
 {
     /** What stays on the Wizarr server in Paymenter. */
-    public const CONNECTION_KEYS = ['backend', 'media_type', 'host', 'public_url', 'api_key'];
+    public const CONNECTION_KEYS = ['connection_type', 'backend', 'media_type', 'host', 'public_url', 'api_key'];
 
     /** The tabs of Paywarr → Settings and their settings, in order. */
     public const SETTING_TABS = [
@@ -131,6 +132,15 @@ trait Settings
     /** A setting: the connection from the server, the rest from Paywarr → Settings (or the server, before they are moved). */
     public function config($key)
     {
+        if ($key === 'backend' || $key === 'media_type') {
+            $connection = parent::config('connection_type');
+            if (is_string($connection) && isset(OwnClient::TYPES[$connection])) {
+                return $key === 'backend' ? 'own' : $connection;
+            }
+            if ($key === 'backend' && in_array($connection, ['silo', 'wizarr'], true)) {
+                return $connection;
+            }
+        }
         if (!in_array($key, self::CONNECTION_KEYS, true) && in_array($key, self::globalKeys(), true) && ($global = self::globalSettings()) !== null) {
             return $global[$key] ?? null;
         }

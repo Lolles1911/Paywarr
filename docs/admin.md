@@ -71,6 +71,8 @@ when (links are left out).
 - **Server status:** every Wizarr and Silo, with its media servers: online or
   not verified, users, libraries, how fast it answered. One that doesn't answer
   shows the reason, a red badge in the menu and a line on the dashboard.
+  **Test connection** checks the server response, API credentials and libraries
+  for that saved connection.
 - **Media server users:** every user on your media servers with the
   subscription it belongs to; by default those **without one**. Link one to a
   subscription, disable, enable or delete it.
@@ -103,7 +105,7 @@ doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 
 ## Plex share audit
 
-Set up Plex subscriptions in **Admin → Servers** under **Direct connection → Plex**.
+Set up Plex subscriptions in **Admin → Servers** by choosing **Plex** under **Connection type**.
 The optional audit compares Plex shares with Paywarr subscriptions. To show
 **Plex share audit** in the Paywarr menu, fill in **Plex audit URL** and
 **Plex audit token** in **Paywarr → Settings → Connections**. Existing audit

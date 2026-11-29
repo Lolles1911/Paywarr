@@ -112,7 +112,7 @@ trait Grants
                 continue;
             }
             foreach (self::GRANT_PROPS as $prop) {
-                if ($prop === self::PROP_SERVER_LABEL || $prop === self::PROP_SERVER_URL) {
+                if (in_array($prop, [self::PROP_SERVER_LABEL, self::PROP_SERVER_URL, self::PROP_SERVER_CONNECTION], true)) {
                     continue; // a label alone is no grant
                 }
                 if ($name === $prop) {
@@ -164,7 +164,7 @@ trait Grants
             // Filled only once Wizarr has answered: after a failed call the
             // next one asks again instead of getting "no servers".
             $info = [];
-            foreach ($this->client()->servers() as $server) {
+            foreach ($this->primaryClient()->servers() as $server) {
                 $info[(int) $server['id']] = [
                     'name' => (string) ($server['name'] ?? ''),
                     'type' => strtolower((string) ($server['server_type'] ?? '')),
@@ -187,10 +187,16 @@ trait Grants
      */
     public function chosenServerIds(array $settings, array $properties): array
     {
+        return array_values(array_unique([...$this->chosenPrimaryServerIds($settings, $properties), ...$this->additionalGrantIds($settings)]));
+    }
+
+    private function chosenPrimaryServerIds(array $settings, array $properties): array
+    {
         $product = $this->idList($settings['server_ids'] ?? null);
         $choice = strtolower(trim((string) ($properties[self::MEDIA_OPTION] ?? '')));
         if ($choice === '') {
-            $recorded = $this->idList((string) ($properties[self::PROP_SERVERS] ?? ''));
+            $recorded = array_values(array_filter($this->idList((string) ($properties[self::PROP_SERVERS] ?? '')),
+                fn (int $id) => !$this->isAdditionalGrant((string) $id)));
             if ($recorded) {
                 return array_values(array_intersect($recorded, $product)) ?: $recorded;
             }
@@ -264,6 +270,15 @@ trait Grants
      */
     private function watchUrl(array $settings, array $properties = [], ?Service $service = null): string
     {
+        if ($this->isAdditionalGrant($this->grant)) {
+            try {
+                $this->assertGrantConnection($properties);
+
+                return $this->webAddress((string) $this->grantConnection()->config('public_url'));
+            } catch (WizarrException) {
+                return '';
+            }
+        }
         $productUrl = $this->webAddress((string) ($settings['login_url'] ?? ''));
         if ($this->grant === '') {
             return $productUrl;
@@ -317,6 +332,9 @@ trait Grants
     private function grantServerName(): string
     {
         try {
+            if ($this->isAdditionalGrant($this->grant)) {
+                return $this->additionalConnection($this->grant)['name'];
+            }
             return $this->serverInfo()[(int) $this->grant]['name'] ?? ('server ' . $this->grant);
         } catch (Throwable $e) {
             return 'server ' . $this->grant;
@@ -338,9 +356,18 @@ trait Grants
         $explicit = trim((string) ($properties[self::MEDIA_OPTION] ?? '')) !== '' || trim((string) ($properties[self::PROP_SERVERS] ?? '')) !== '';
         // A subscription from before 1.11, with no choice made: it keeps the
         // servers it has, even if the product has more by now.
-        $wanted = !$explicit && $covered ? array_keys($covered) : $this->chosenServerIds($settings, $properties);
+        $additional = $this->additionalGrantIds($settings);
+        $coveredPrimary = array_filter(array_keys($covered), fn (int $id) => !$this->isAdditionalGrant((string) $id));
+        $wanted = !$explicit && $coveredPrimary ? [...$coveredPrimary, ...$additional] : $this->chosenServerIds($settings, $properties);
         if (!$wanted) {
             throw new WizarrException('This product has no media server selected. Edit the product and choose one.');
+        }
+        $extra = $this->extraUsers($settings, $properties);
+        if ($additional && count($wanted) * ($extra + 1) > self::MAX_GRANT_BUTTONS) {
+            throw new WizarrException('This product has more media accounts than the customer area can show. Reduce the selected servers or extra users.');
+        }
+        foreach ($additional as $grantId) {
+            $this->additionalConnection((string) $grantId);
         }
         $this->setProperty($service, self::PROP_SERVERS, 'Wizarr media servers', implode(',', $wanted));
         // Moving to another server (SwitchServer): the old one stays until the new user exists.
@@ -388,7 +415,6 @@ trait Grants
         }
 
         // Extra users: one more invitation per chosen server for each; those no longer bought lose their user.
-        $extra = $this->extraUsers($settings, $properties);
         foreach ($this->grantKeys($properties) as $grant) {
             if (self::seatOf($grant) > 1 && (!in_array((int) $grant, $wanted, true) || self::seatOf($grant) > $extra + 1)) {
                 $this->withGrant($grant, fn () => $this->terminateNow($service, $properties));
@@ -445,10 +471,13 @@ trait Grants
      *
      * @return array<int, array{id: int, username: string, type: string}>
      */
-    private function allUsers(array $properties, bool $resolve = true): array
+    private function allUsers(array $properties, bool $resolve = true, bool $primaryOnly = false): array
     {
         $users = [];
         foreach ($this->grantKeys($properties) as $grant) {
+            if ($primaryOnly && $this->isAdditionalGrant($grant)) {
+                continue;
+            }
             $users = array_merge($users, $this->withGrant($grant, function () use ($properties, $resolve) {
                 $view = $this->grantView($properties);
 
@@ -468,7 +497,8 @@ trait Grants
     private function issueInvitation(Service $service, array $settings): array
     {
         // A per-server grant invites to its own server only.
-        $serverIds = $this->grant === '' ? $this->idList($settings['server_ids'] ?? null) : [(int) $this->grant];
+        $additional = $this->isAdditionalGrant($this->grant);
+        $serverIds = $additional ? [1] : ($this->grant === '' ? $this->idList($settings['server_ids'] ?? null) : [(int) $this->grant]);
         if (!$serverIds) {
             throw new WizarrException('This product has no media server selected. Edit the product and choose one.');
         }
@@ -496,7 +526,9 @@ trait Grants
 
         $given = (string) (ExtensionHelper::getServiceProperties($service)[self::PROP_LIBRARIES] ?? '');
         $libraryIds = $this->idList($given !== '' ? $given : ($settings['library_ids'] ?? null));
-        if ($libraryIds && $this->grant !== '') {
+        if ($additional) {
+            $libraryIds = $this->additionalLibraryIds($settings);
+        } elseif ($libraryIds && $this->grant !== '') {
             // The product lists libraries of all its servers; this invitation
             // only takes this server's. None of them chosen: the server's default.
             $own = [];
@@ -522,7 +554,11 @@ trait Grants
         $this->setProperty($service, $this->key(self::PROP_INVITE_EXPIRES), 'Wizarr invite link expires' . $suffix, $invitation['expires'] ?? null);
         if ($this->grant !== '') {
             $this->setProperty($service, $this->key(self::PROP_SERVER_LABEL), 'Wizarr media server' . $suffix, $this->grantServerName());
-            $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Wizarr media server address' . $suffix, ($this->serverInfo()[(int) $this->grant]['url'] ?? '') ?: '-');
+            $url = $additional ? (string) $this->grantConnection()->config('public_url') : ($this->serverInfo()[(int) $this->grant]['url'] ?? '');
+            $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Wizarr media server address' . $suffix, $url ?: '-');
+            if ($additional) {
+                $this->setProperty($service, $this->key(self::PROP_SERVER_CONNECTION), 'Paywarr connection', hash('sha256', $this->grantConnection()->connectionIdentity()));
+            }
         }
         $this->rememberUsers($service, []);
 
@@ -535,6 +571,7 @@ trait Grants
      */
     private function findInvitation(array $properties): ?array
     {
+        $this->assertGrantConnection($properties);
         $properties = $this->grantView($properties);
         $id = (string) ($properties[self::PROP_INVITATION_ID] ?? '');
         $code = (string) ($properties[self::PROP_INVITE_CODE] ?? '');
@@ -603,6 +640,7 @@ trait Grants
      */
     private function resolveUsers(array $properties, ?array $invitation): array
     {
+        $this->assertGrantConnection($properties);
         $properties = $this->grantView($properties);
         $usedBy = is_array($invitation) ? trim((string) ($invitation['used_by'] ?? '')) : '';
         $recorded = $this->parseUsers((string) ($properties[self::PROP_USERS] ?? ''));

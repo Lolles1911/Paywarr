@@ -115,16 +115,19 @@ trait Admin
     }
 
     /** Sends a current link to its subscription owner. */
-    public function adminResendInvitation(Service $service, string $code): void
+    public function adminResendInvitation(Service $service, string $code, ?string $backendKey = null): void
     {
         if ($service->status !== 'active') {
             throw new DisplayException('Only active subscriptions can receive an invitation.');
         }
         $properties = ExtensionHelper::getServiceProperties($service);
         foreach ($this->grantKeys($properties) as $grant) {
-            $link = $this->withGrant($grant, function () use ($properties, $code) {
+            $link = $this->withGrant($grant, function () use ($properties, $code, $backendKey) {
                 $view = $this->grantView($properties);
                 if ($code === '' || !hash_equals((string) ($view[self::PROP_INVITE_CODE] ?? ''), $code) || !empty($view[self::PROP_USERS])) {
+                    return null;
+                }
+                if ($backendKey !== null && $this->grantConnection()->backendKey() !== $backendKey) {
                     return null;
                 }
                 $invitation = $this->findInvitation($view);
@@ -208,7 +211,7 @@ trait Admin
         $gone = [];
         $missing = [];
         foreach ($this->grantKeys($properties) as $grant) {
-            if ($grant !== '' && !in_array((int) $grant, $existing, true)) {
+            if ($grant !== '' && !$this->isAdditionalGrant($grant) && !in_array((int) $grant, $existing, true)) {
                 $gone[] = $grant;
 
                 continue;
@@ -330,6 +333,7 @@ trait Admin
         $properties = ExtensionHelper::getServiceProperties($service);
         foreach ($this->grantKeys($properties) as $grant) {
             $this->withGrant($grant, function () use ($service, $properties, $deleteOnServer) {
+                $this->assertGrantConnection($properties);
                 if ($deleteOnServer) {
                     foreach ($this->parseUsers((string) ($this->grantView($properties)[self::PROP_USERS] ?? '')) as $user) {
                         $this->deleteUserQuietly($user['id']);
@@ -552,9 +556,6 @@ trait Admin
                 continue;
             }
             $ext = $this->forServiceServer($service);
-            if ($ext->backendKey() !== $this->backendKey()) {
-                continue;
-            }
             $properties = ExtensionHelper::getServiceProperties($service);
             $owner = [
                 'service' => (int) $service->id,
@@ -567,6 +568,14 @@ trait Admin
             foreach ($ext->grantKeys($properties) as $grant) {
                 $ext->withGrant($grant, function () use ($ext, $properties, $owner, &$users, &$invitations) {
                     $view = $ext->grantView($properties);
+                    try {
+                        $ext->assertGrantConnection($view);
+                        if ($ext->grantConnection()->backendKey() !== $this->backendKey()) {
+                            return;
+                        }
+                    } catch (WizarrException) {
+                        return;
+                    }
                     foreach ($ext->parseUsers((string) ($view[self::PROP_USERS] ?? '')) as $user) {
                         $users[$user['id']] = $owner;
                     }

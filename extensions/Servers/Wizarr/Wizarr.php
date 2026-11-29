@@ -59,15 +59,16 @@ use Throwable;
  * expiry on the *user* unless the product says otherwise.
  */
 #[ExtensionMeta(
-    name: 'Wizarr',
-    description: 'Invites paying customers to Plex, Jellyfin or Emby through Wizarr, and removes access again when they stop paying.',
-    version: '1.48.0',
+    name: 'Paywarr',
+    description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
+    version: '1.49.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
 class Wizarr extends Server
 {
     use Concerns\ClientArea;
+    use Concerns\AdditionalServers;
     use Concerns\CustomerLifecycle;
     use Concerns\Trials;
     use Concerns\Seerr;
@@ -219,7 +220,9 @@ class Wizarr extends Server
     private const SERVER_URLS_SECONDS = 600;
 
     /** Properties that exist once per media server (grant), see key(). */
-    private const GRANT_PROPS = ['wizarr_invitation_id', 'wizarr_invite_code', 'wizarr_invite_url', 'wizarr_invite_expires', 'wizarr_users', 'wizarr_server', 'wizarr_server_url'];
+    private const PROP_SERVER_CONNECTION = 'paywarr_server_connection';
+
+    private const GRANT_PROPS = ['wizarr_invitation_id', 'wizarr_invite_code', 'wizarr_invite_url', 'wizarr_invite_expires', 'wizarr_users', 'wizarr_server', 'wizarr_server_url', self::PROP_SERVER_CONNECTION];
 
     /** How many servers can have their own buttons in the client area. */
     private const MAX_GRANT_BUTTONS = 8;
@@ -282,25 +285,26 @@ class Wizarr extends Server
     public function getConfig($values = []): array
     {
         $values = (array) $values;
-        $backend = $values['backend'] ?? 'wizarr';
-        $connection = $backend === 'own' ? (($values['media_type'] ?? '') ?: 'jellyfin') : $backend;
-        [$example, $access, $credential] = match ($connection) {
-            'plex' => ['http://192.168.1.10:32400', 'https://app.plex.tv/', 'Plex server owner’s token'],
-            'jellyfin' => ['http://192.168.1.10:8096', 'https://jellyfin.example.com', 'Dashboard → API Keys'],
-            'emby' => ['http://192.168.1.10:8096', 'https://emby.example.com', 'Settings → API Keys'],
-            'silo' => ['http://192.168.1.10:8090', 'https://silo.example.com', 'Admin → API Keys (Full access)'],
-            default => ['http://192.168.1.10:5690', 'https://join.example.com', 'Settings → API Keys'],
+        $backend = $values['backend'] ?? (empty($values['host']) ? '' : 'wizarr');
+        $connection = $values['connection_type'] ?? ($backend === 'own' ? (($values['media_type'] ?? '') ?: 'jellyfin') : $backend);
+        [$example, $access, $credential, $addressHelp] = match ($connection) {
+            'plex' => ['http://192.168.1.10:32400', 'https://app.plex.tv/', 'Use the token of the account that owns this Plex server.', 'Plex Media Server address, usually on port 32400.'],
+            'jellyfin' => ['http://192.168.1.10:8096', 'https://jellyfin.example.com', 'Create a key in Jellyfin → Dashboard → API Keys.', 'Jellyfin address, usually on port 8096.'],
+            'emby' => ['http://192.168.1.10:8096', 'https://emby.example.com', 'Create a key in Emby → Settings → API Keys.', 'Emby address, usually on port 8096.'],
+            'silo' => ['http://192.168.1.10:8090', 'https://silo.example.com', 'Create a Full access key in Silo → Admin → API Keys.', 'Use Silo’s own port, usually 8090.'],
+            'wizarr' => ['http://192.168.1.10:5690', 'https://join.example.com', 'Create a key in Wizarr → Settings → API Keys.', 'Wizarr address, usually on port 5690.'],
+            default => ['http://192.168.1.10:8096', 'https://media.example.com', 'Choose the connection type for credential instructions.', 'Address Paymenter uses to reach the server.'],
         };
         $fields = [];
         foreach ($this->allConfigFields() as $field) {
             $name = $field['name'];
-            // Paymenter also asks for the full settings list with no values when saving.
-            if (!in_array($name, self::CONNECTION_KEYS, true) || ($name === 'media_type' && $values !== [] && $backend !== 'own')) {
+            if (!in_array($name, self::CONNECTION_KEYS, true)) {
                 continue;
             }
             $fields[] = match ($name) {
-                'host' => array_replace($field, ['placeholder' => $example]),
-                'public_url' => array_replace($field, ['placeholder' => $access, 'description' => $backend === 'wizarr' ? 'Where customers open invitations.' : 'Where customers open the media server.']),
+                'connection_type' => array_replace($field, ['default' => $connection]),
+                'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp]),
+                'public_url' => array_replace($field, ['placeholder' => $access, 'description' => $connection === 'wizarr' ? 'Where customers open invitations.' : 'Where customers open the media server.']),
                 'api_key' => array_replace($field, ['label' => $connection === 'plex' ? 'Plex token' : 'API key', 'description' => $credential]),
                 default => $field,
             };
@@ -314,29 +318,17 @@ class Wizarr extends Server
     {
         return [
             [
-                'name' => 'backend',
-                'label' => 'Integration',
+                'name' => 'connection_type',
+                'label' => 'Connection type',
                 'type' => 'select',
-                'default' => 'wizarr',
                 'required' => true,
                 'live' => true,
                 'options' => [
-                    ['value' => 'wizarr', 'label' => 'Wizarr'],
-                    ['value' => 'own', 'label' => 'Direct connection'],
-                    ['value' => 'silo', 'label' => 'Silo'],
-                ],
-            ],
-            [
-                'name' => 'media_type',
-                'label' => 'Media server',
-                'type' => 'select',
-                'default' => 'jellyfin',
-                'required' => true,
-                'live' => true,
-                'options' => [
+                    ['value' => 'plex', 'label' => 'Plex'],
                     ['value' => 'jellyfin', 'label' => 'Jellyfin'],
                     ['value' => 'emby', 'label' => 'Emby'],
-                    ['value' => 'plex', 'label' => 'Plex'],
+                    ['value' => 'silo', 'label' => 'Silo'],
+                    ['value' => 'wizarr', 'label' => 'Legacy invitation gateway'],
                 ],
             ],
             [
@@ -870,6 +862,30 @@ class Wizarr extends Server
         }
     }
 
+    /** Read-only diagnostics for the saved server connection. */
+    public function connectionReport(): array
+    {
+        $report = ['server' => 'Response not confirmed', 'credentials' => 'Not checked', 'libraries' => null, 'error' => ''];
+        try {
+            $client = $this->client();
+            $client->status();
+            $report['server'] = 'Answered';
+            $report['credentials'] = 'Accepted for the status API';
+            $libraries = $client->libraries();
+            $report['credentials'] = 'Accepted for the status and library APIs';
+            $report['libraries'] = array_map(fn (array $library) => $library['server_name'] . ' · ' . $library['name'], $libraries);
+        } catch (Throwable $e) {
+            $status = $e instanceof WizarrException ? $e->status : $e->getCode();
+            if (in_array($status, [401, 403], true)) {
+                $report['server'] = 'Answered';
+                $report['credentials'] = 'Rejected or missing permissions';
+            }
+            $report['error'] = $e->getMessage();
+        }
+
+        return $report;
+    }
+
     public function getProductConfig($values = []): array
     {
         // The product page must keep working when Wizarr is down, so fall
@@ -919,6 +935,7 @@ class Wizarr extends Server
                 'required' => false,
                 'description' => 'Leave empty for the default libraries of the server.',
             ] + $libraryField,
+            ...$this->additionalServerFields((array) $values),
             [
                 'name' => 'link_lifetime',
                 'label' => 'Invitation link is valid for',
@@ -1611,6 +1628,7 @@ class Wizarr extends Server
         if ($this->grant !== '') {
             $this->setProperty($service, $this->key(self::PROP_SERVER_LABEL), '', null);
             $this->setProperty($service, $this->key(self::PROP_SERVER_URL), '', null);
+            $this->setProperty($service, $this->key(self::PROP_SERVER_CONNECTION), '', null);
         }
     }
 
@@ -1619,6 +1637,11 @@ class Wizarr extends Server
      * ----------------------------------------------------------------- */
 
     private function client(): WizarrClient|SiloClient|OwnClient
+    {
+        return $this->grantConnection()->primaryClient();
+    }
+
+    private function primaryClient(): WizarrClient|SiloClient|OwnClient
     {
         if ($this->config('backend') === 'own') {
             if ($this->config('media_type') === 'plex') {
@@ -1822,7 +1845,7 @@ class Wizarr extends Server
     private function inviteButton(string $url, string $server = ''): array
     {
         $label = $server !== '' ? self::t('Create your user on :server', ['server' => $server]) : self::t('Create your user');
-        if ($this->isOwn() && $this->config('media_type') === 'plex') {
+        if ($this->grantConnection()->isOwn() && $this->grantConnection()->config('media_type') === 'plex') {
             $label = self::t('Get Plex access');
         }
 

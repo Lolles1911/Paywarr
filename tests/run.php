@@ -128,6 +128,7 @@ function test(string $name, callable $fn): void
     NotificationHelper::$sent = [];
     NotificationHelper::$fail = false;
     \App\Models\Service::$all = [];
+    TestWizarr::$additionalServers = [];
     Log::$warnings = [];
     Log::$infos = [];
 
@@ -146,6 +147,13 @@ function test(string $name, callable $fn): void
 /** The extension, with Discord's API pointed at the stub. */
 class TestWizarr extends Wizarr
 {
+    public static array $additionalServers = [];
+
+    protected function additionalServerRecords(): iterable
+    {
+        return self::$additionalServers;
+    }
+
     protected function discordApiUrl(): string
     {
         return $GLOBALS['STUB'] . '/discord/api/v10';
@@ -2788,11 +2796,56 @@ test('own: testConfig talks to Jellyfin itself; a wrong key says so', function (
     ok(str_contains((string) own('jellyfin', ['api_key' => 'nope'])->testConfig(), 'refused the API key'), 'wrong key: ' . own('jellyfin', ['api_key' => 'nope'])->testConfig());
     $fields = array_column(own()->getProductConfig(), null, 'name');
     same(['Jellyfin: Movies', 'Jellyfin: Shows'], array_column($fields['library_ids']['options'], 'label'), 'its libraries, with whole-number IDs');
+    same(['server' => 'Answered', 'credentials' => 'Accepted for the status and library APIs', 'libraries' => ['Jellyfin · Movies', 'Jellyfin · Shows'], 'error' => ''], own()->connectionReport(), 'read-only connection report includes the libraries');
+    $wrongKey = own('jellyfin', ['api_key' => 'nope'])->connectionReport();
+    same(['Answered', 'Rejected or missing permissions', null], [$wrongKey['server'], $wrongKey['credentials'], $wrongKey['libraries']], 'wrong credentials, rather than a connection outage');
+    ok(!str_contains($wrongKey['error'], 'nope'), 'no credentials exposed');
+});
+
+test('direct servers: one Silo subscription grants a separate Plex invitation and manages both', function () {
+    \App\Models\Property::$rows = [];
+    $base = $GLOBALS['STUB'];
+    $siloConfig = ['connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com'];
+    $plexConfig = ['connection_type' => 'plex', 'host' => $base . '/', 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
+    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Wizarr'];
+    $plex = (object) ['id' => 21, 'name' => 'Family Plex', 'settings' => $plexConfig, 'extension' => 'Wizarr'];
+    TestWizarr::$additionalServers = [$silo, $plex];
+    $ext = ext($siloConfig);
+    $settings = siloSettings(['additional_server_ids' => ['21'], 'additional_library_ids' => ['21:202']]);
+    $service = wizarrService(1, $siloConfig);
+    $service->product->server = $silo;
+    $service->product->settings = $settings;
+    $fields = array_column($ext->getProductConfig($settings), null, 'name');
+    same([['value' => '21', 'label' => 'Family Plex']], $fields['additional_server_ids']['options'], 'the primary server is excluded from the picker');
+    same(['21:101', '21:202'], array_column($fields['additional_library_ids']['options'], 'value'), 'libraries are scoped to the additional server');
+
+    $issued = $ext->createServer($service, $settings, []);
+    same(['Silo', 'Family Plex'], array_column($issued['invites'], 'server'), 'one invitation per server');
+    $retried = $ext->createServer($service, $settings, props($service));
+    same(array_column($issued['invites'], 'url'), array_column($retried['invites'], 'url'), 'a job retry reuses both links');
+    $account = siloAccept($issued['invites'][0]['url'], 'silo-member');
+    $code = (string) $issued['invites'][1]['code'];
+    same(null, $ext->joinTarget(999, $code, [$service]), 'another customer cannot redeem the Plex link');
+    $target = $ext->joinTarget($service->user_id, $code, [$service], trackOpened: true);
+    same('plex-member@example.com', $ext->joinSubmit($target + ['code' => $code], 'plex-member@example.com', '', ''), 'redeems the link against Plex');
+    $plexRequests = array_values(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite'));
+    same([202], $plexRequests[0]['body']['shared_server']['library_section_ids'], 'only the library included in the product is shared');
+    $inventory = array_column($ext->adminInventory([$silo, $plex], [$service]), null, 'server_id');
+    same([1, 1], [$inventory[20]['invitations'][0]['owner']['service'] ?? null, $inventory[21]['invitations'][0]['owner']['service'] ?? null], 'both links show the same subscription in admin');
+    $ext->suspendServer($service, $settings, props($service));
+    same(false, siloAccount($account)['enabled'], 'Silo is paused');
+    same([501, 502, 503], array_column(state()['plex']['shares'], 'id'), 'the subscription’s Plex share is revoked');
+    $ext->unsuspendServer($service, $settings, props($service));
+    same(true, siloAccount($account)['enabled'], 'Silo is restored');
+    same([501, 502, 503, 101], array_column(state()['plex']['shares'], 'id'), 'Plex is invited again');
+    $ext->terminateServer($service, $settings, props($service));
+    same(null, siloAccount($account), 'Silo access ends');
+    same([501, 502, 503], array_column(state()['plex']['shares'], 'id'), 'Plex access ends');
 });
 
 test('own Plex: Paywarr invites, revokes and reopens only the subscription share', function () {
     \App\Models\Property::$rows = [];
-    $config = ['backend' => 'own', 'media_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
+    $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
     $ext = ext($config);
     same(true, $ext->testConfig(), 'Plex server and owner access');
     $service = service();
@@ -4045,12 +4098,18 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     $names = array_column(ext()->allConfigFields(), 'name');
     same([], array_values(array_diff($names, $W::CONNECTION_KEYS, $W::globalKeys())), 'every setting is on the server or a tab');
     same([], array_values(array_diff($W::globalKeys(), $names)), 'every tab setting exists');
-    same(['backend', 'media_type', 'host', 'public_url', 'api_key'], array_column(ext()->getConfig(), 'name'), 'Paymenter can save every connection field');
+    $freshFields = array_column(ext()->getConfig(), null, 'name');
+    same(['connection_type', 'host', 'public_url', 'api_key'], array_keys($freshFields), 'one selector for all connection types');
+    same(['plex', 'jellyfin', 'emby', 'silo', 'wizarr'], array_column($freshFields['connection_type']['options'], 'value'), 'all five connections can be chosen');
+    same('', $freshFields['connection_type']['default'], 'a fresh server asks which connection to use');
     $plexFields = array_column(ext()->getConfig(['backend' => 'own', 'media_type' => 'plex']), null, 'name');
     same(['Plex token', 'http://192.168.1.10:32400', 'https://app.plex.tv/'], [$plexFields['api_key']['label'], $plexFields['host']['placeholder'], $plexFields['public_url']['placeholder']], 'direct Plex sees Plex-specific examples');
-    foreach (['silo', 'wizarr'] as $backend) {
-        same(['backend', 'host', 'public_url', 'api_key'], array_column(ext()->getConfig(['backend' => $backend]), 'name'), $backend . ' has no direct media-server selector');
+    same('plex', $plexFields['connection_type']['default'], 'existing direct Plex settings select Plex');
+    foreach (['plex', 'jellyfin', 'emby', 'silo', 'wizarr'] as $backend) {
+        same(['connection_type', 'host', 'public_url', 'api_key'], array_column(ext()->getConfig(['connection_type' => $backend]), 'name'), $backend . ' has no direct media-server selector');
     }
+    $direct = ext(['connection_type' => 'plex', 'backend' => 'own', 'media_type' => 'emby']);
+    same(['own', 'plex'], [$direct->config('backend'), $direct->config('media_type')], 'the current connection wins over old settings');
     $W::forgetGlobalSettings();
     same('7', ext(['news_day' => '7'])->config('news_day'), 'before moving: the server\'s value');
     $server = (object) ['settings' => ['host' => 'http://w', 'news_day' => '5', 'discord_bot_token' => 'secret', 'winback_days' => '']];
@@ -4649,7 +4708,9 @@ test('maintenance mode: customers get "We are back at", admins, sign-in, /status
     $page = ext()->maintenancePage($W::maintenanceMode($at), $at);
     same(503, $page->status, '503');
     same((string) ($now + 3 * 3600 - $at), $page->headers['Retry-After'] ?? null, 'Retry-After: until it ends');
-    ok(str_contains($page->content, 'We are back at ' . date('H:i', $now + 3 * 3600)) || str_contains($page->content, 'We are back at'), '"We are back at …"');
+    $end = $now + 3 * 3600;
+    $day = date('Y-m-d', $at) === date('Y-m-d', $end) ? '' : date('l', $end) . ' ';
+    ok(str_contains($page->content, 'We are back ' . $day . 'at ' . date('H:i', $end)), 'the page shows when access resumes, including the day when maintenance crosses midnight');
     ok(str_contains($page->content, '&lt;b&gt;Sorry&lt;/b&gt;') && !str_contains($page->content, '<b>Sorry'), 'the text escaped');
     same(null, $W::maintenanceBlocks($customer, 'dashboard', 'dashboard', '', $now + 3 * 3600 + 1), 'over: open again');
     ext()->endNotice($notice['id'], $at + 60);

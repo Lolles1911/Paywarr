@@ -11,12 +11,11 @@ Paywarr talks to Jellyfin or Emby itself, and the customer makes their user
 shop where they choose a user name and password. There is no link to lose or
 expire for anybody else: only that customer, signed in, can open it.
 
-**Setup:** **Admin → Servers → New server**, extension **Wizarr**:
+**Setup:** **Admin → Servers → New server**, extension **Paywarr**:
 
 | Field | Value |
 |---|---|
-| Integration | **Direct connection** |
-| Media server | Jellyfin or Emby |
+| Connection type | **Jellyfin** or **Emby** |
 | Internal URL | How Paymenter reaches it, e.g. `http://192.168.1.10:8096` |
 | Customer URL | Where customers watch: the "Open" button |
 | API key | Jellyfin: **Dashboard → API Keys**; Emby: **Settings → API Keys** |
@@ -38,11 +37,10 @@ the subscription ends the access.
 
 ## Plex without Wizarr
 
-In **Admin → Servers → New server**, select the **Wizarr** extension, set
-**Integration** to **Direct connection**, and pick **Plex** as the media server.
+In **Admin → Servers → New server**, select the **Paywarr** extension, set
+**Connection type** to **Plex**.
 Enter the internal Plex server URL, the address customers use to watch (for
-example `https://app.plex.tv/`), and the server owner's Plex token as the API
-key. The PHP installation must include SimpleXML. Test the connection and
+example `https://app.plex.tv/`), and the server owner's token in **Plex token**. The PHP installation must include SimpleXML. Test the connection and
 select the libraries on the product.
 
 After payment, the customer opens **Get Plex access** in Paywarr and enters
@@ -54,6 +52,17 @@ Ending the subscription removes its share.
 
 Use a new Paymenter server for direct Plex. Changing the connection on an
 existing Wizarr server does not transfer its customer records or shares.
+
+## Several direct servers on one subscription
+
+Create a Paywarr connection in **Admin → Servers** for each media server.
+Assign the main connection to the product, then choose **Additional media
+servers** in the product’s server settings. Select libraries under
+**Libraries on additional servers**. Each selected server without a library
+selection uses its own default libraries. Every customer who buys the
+product receives a separate invitation per server. Suspension, resumed payment
+and cancellation apply to those servers too. Silo’s paid request packages
+use the main connection when it is Silo.
 
 ## Jellyfin, Emby or both
 
@@ -127,11 +136,11 @@ access **Full access**. The key belongs to your admin account. A key with only
 the `admin:users` scope is not enough: Silo keeps invitations, password reset
 links and the library list outside that scope.
 
-**Server in Paymenter.** **Admin → Servers → New server**, extension **Wizarr**:
+**Server in Paymenter.** **Admin → Servers → New server**, extension **Paywarr**:
 
 | Field | Value |
 |---|---|
-| Integration | **Silo** |
+| Connection type | **Silo** |
 | Internal URL | Silo's own address, e.g. `http://192.168.1.10:8090`. Not the Jellyfin-compatible port (8096) |
 | Customer URL | Where customers watch, e.g. `https://silo.yourdomain.com`; the "Open" button |
 | API key | The key from Silo (starts with `sa_`) |

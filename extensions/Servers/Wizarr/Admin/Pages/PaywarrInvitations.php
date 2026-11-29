@@ -304,10 +304,7 @@ class PaywarrInvitations extends Page implements HasTable
                     throw new DisplayException('That Paywarr subscription is unavailable.');
                 }
                 $ext = (new Wizarr([]))->forService($service);
-                if ($ext->backendKey() !== $record['backend_key']) {
-                    throw new DisplayException('The subscription has moved to another media server.');
-                }
-                $ext->adminResendInvitation($service, $record['code']);
+                $ext->adminResendInvitation($service, $record['code'], $record['backend_key']);
                 $sent++;
             } catch (Throwable $e) {
                 $failed[] = '#' . $id . ': ' . $e->getMessage();

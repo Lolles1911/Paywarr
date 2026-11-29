@@ -73,7 +73,7 @@ class PaywarrPlex extends Page implements HasTable
         if (!static::shouldRegisterNavigation() && !session()->has('paywarr.plex.pin')) {
             return $schema->components([
                 Section::make('Set up Plex access')->schema([
-                    Text::make('In Servers, choose Direct connection and then Plex. Add the internal URL, customer URL and server owner’s Plex token.'),
+                    Text::make('In Servers, choose Plex as the connection type. Add the internal URL, customer URL and server owner’s Plex token.'),
                     Actions::make([
                         Action::make('openServers')->label('Open Servers')->icon('ri-server-line')->url(ServerResource::getUrl()),
                     ]),

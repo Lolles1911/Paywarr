@@ -3,6 +3,18 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 1.49.0 (2026-11-29)
+
+- **Paywarr in the Servers menu**: the bundled image and installer show the
+  Paywarr label while keeping Paymenter's saved extension ID. Choose Plex,
+  Jellyfin, Emby, Silo or the legacy invitation gateway in one field. The
+  address examples and credential instructions follow the selected type.
+- **Test connection** under **Paywarr → Server status** shows the server
+  response, how the API credentials were accepted and the available libraries.
+- **Additional servers on a product**: include other direct connections with
+  their own library selections and invitations. Paywarr pauses, restores and
+  ends the subscription's access on each server.
+
 ## 1.48.0 (2026-11-29)
 
 - **Simpler server setup**: choose the integration, then choose a media
