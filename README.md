@@ -29,14 +29,18 @@ for the shop’s address.
      -o /boot/config/plugins/dockerMan/templates-user/my-Paywarr.xml
    ```
 
-2. **Docker → Add Container → Template: Paywarr.** Fill in **Address
-   (APP_URL)** (e.g. `https://shop.example.com`) and **Apply**.
-3. The container's icon → **Console** → `paywarr-admin`, to make yourself admin.
+2. **Docker → Add Container → Template: Paywarr.** Set **Address (APP_URL)**
+   to your public HTTPS address, such as `https://shop.example.com`. Point
+   the reverse proxy at the mapped **Web port** (default **8095**). Leave
+   **MariaDB host** empty to use SQLite, then select **Apply**.
+3. After the container starts, open its **Console**, run `paywarr-admin`
+   and choose the **Admin** role.
 
-Then sign in and follow **[Setting up Paywarr](docs/setup.md#set-up-in-paymenter)**:
-**Admin → Servers → New server** with the extension **Paywarr** (the Paywarr
-menu appears once there is one), connect your media server, make a product,
-and take a payment.
+Sign in and use **Add a media server** on the admin dashboard. Paywarr is
+already selected. Choose Plex, Jellyfin, Emby or Silo under **Connection
+type**. For Plex, **Sign in with Plex** can find your server and fill in the
+connection details. Then create a product. See the
+[setup guide](docs/setup.md#set-up-in-paymenter).
 
 ### Other ways
 
@@ -55,7 +59,8 @@ and take a payment.
 - **Trials, gift cards, refunds**, and codes to invite a friend.
 - **Discord**: members only, roles that follow the subscription, sign in with
   Discord, commands.
-- **Requests** through Seerr or Silo, with request packages.
+- **Requests** through Seerr or Silo, with separate views for finding titles
+  and tracking requests. Set up paid packages and quotas in **Config Options**.
 - **Status**: a notice when a server is down, planned maintenance with
   reminders and a "We are back at …" page.
 - **Admin pages**: customers, users, invitations, messages, monthly reports,
@@ -83,9 +88,11 @@ and take a payment.
 
 ## Updating
 
-**Paywarr → Updates** in the admin says when there is something new.
-Docker: apply the update (Unraid: **Check for Updates**; compose:
-`docker compose pull && docker compose up -d`). Without Docker:
+Check **Paywarr → Updates** in admin or the [GitHub releases](https://github.com/Lolles1911/Paywarr/releases).
+On Unraid, use **Docker → Check for Updates → Apply Update**. With Compose,
+run `docker compose pull && docker compose up -d`. If v2.2.0 or earlier
+cannot show the latest version in admin, the Docker update still works.
+Without Docker:
 
 ```bash
 cd /opt/paywarr && git pull && bash install.sh /opt/paymenter

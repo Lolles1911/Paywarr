@@ -4,7 +4,8 @@ One container with **Paymenter**, **Paywarr** and **Paywarr Stats**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
-Image: `ghcr.io/lolles1911/paywarr:latest` (public, no login).
+The public image is `ghcr.io/lolles1911/paywarr:latest`. To stay on a specific
+release, use its version tag, such as `ghcr.io/lolles1911/paywarr:v2.3.1`.
 
 ## Unraid
 
@@ -17,8 +18,9 @@ Image: `ghcr.io/lolles1911/paywarr:latest` (public, no login).
 
 2. **Docker → Add Container → Template: Paywarr.** Fill in
    **Address (APP_URL)**, the https address your customers will open (your
-   reverse proxy points it at the web port). Leave **MariaDB host** empty to
-   use the built-in database. **Apply.** The first start takes a minute.
+   reverse proxy points it at the web port, **8095** by default). Leave
+   **MariaDB host** empty to use the built-in database. **Apply.** The first
+   start takes a minute.
 3. **Make yourself admin.** The container's icon → **Console**, then:
 
    ```bash
@@ -27,11 +29,10 @@ Image: `ghcr.io/lolles1911/paywarr:latest` (public, no login).
 
    It asks for your name, email and password (choose the **Admin** role).
 
-Now open the address and sign in. Set your time zone under **Admin → Settings
-→ General**, then follow **[Setting up Paywarr](../docs/setup.md#set-up-in-paymenter)**
-from "Set up in Paymenter". Add a Plex, Jellyfin, Emby or Silo connection,
-then create a product. The Paywarr menu appears when you add your first
-server with the Paywarr extension.
+Open the public HTTPS address and sign in. Set your time zone under
+**Admin → Settings → General**, then use **Add a media server** on the admin
+dashboard. Choose Plex, Jellyfin, Emby or Silo, save the connection and
+create a product. See [Setting up Paywarr](../docs/setup.md#set-up-in-paymenter).
 
 ## docker compose
 

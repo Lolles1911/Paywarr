@@ -8,7 +8,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/Lolles1911/paywarr/issues</Support>
   <Project>https://github.com/Lolles1911/paywarr</Project>
-  <Overview>Subscriptions and access for your media server: Paymenter with Paywarr and Paywarr Stats. A subscription becomes an invitation to Jellyfin, Emby or Plex or Silo, paused when unpaid and removed when it ends. SQLite built in, or your MariaDB. After the first start: the container's icon → Console → paywarr-admin.</Overview>
+  <Overview>Paymenter with Paywarr and Paywarr Stats. Connect directly to Plex, Jellyfin, Emby or Silo and manage media invitations and subscription access. Uses built-in SQLite or your MariaDB. After the first start, run paywarr-admin in the container console, then choose Add a media server on the admin dashboard.</Overview>
   <Category>MediaServer:Other Tools:</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <Icon>https://raw.githubusercontent.com/Lolles1911/paywarr/main/assets/logo.png</Icon>

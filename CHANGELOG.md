@@ -3,12 +3,13 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.3.1 (2026-11-30)
 
 - Customers with Requests get a dashboard shortcut and, on Silo, a short
   guide to sending a request. Upgrades refresh the customer's navigation.
 - The default mobile menu lists each destination once, including the hub
   and **My stats**.
+- The README and Unraid template describe the current first-server setup.
 
 ## 2.3.0 (2026-11-30)
 
