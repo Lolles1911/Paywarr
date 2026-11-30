@@ -3,7 +3,7 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.7.0 (2026-11-30)
 
 - Products can receive requests directly through Sonarr and Radarr. Active
   subscribers use one credit per missing episode in a monitored series or
