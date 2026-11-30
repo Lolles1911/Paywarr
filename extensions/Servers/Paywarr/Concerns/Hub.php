@@ -144,7 +144,7 @@ trait Hub
 
         // Shortcuts.
         $shortcuts = [];
-        if (Cache::remember('wizarr:can-request:' . $user->id, 300, fn () => $this->librarySources($user, null, true) !== [])) {
+        if ($this->requestKinds($user) !== []) {
             $shortcuts[] = ['🔎', self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
         }
         try {
@@ -221,7 +221,7 @@ trait Hub
         }
         $stepper .= '</ol>';
         $shortcuts = [['📱', self::t('Apps and guides'), $this->routeOr('extensions.wizarr.help', '/wizarr/help')], ['🧭', self::t('My :name', ['name' => $this->siteName()]), $this->hubUrl()]];
-        if ($user && Cache::remember('wizarr:can-request:' . $user->id, 300, fn () => $this->librarySources($user, null, true) !== [])) {
+        if ($user && $this->requestKinds($user) !== []) {
             $shortcuts[] = ['🔎', self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
         }
         if ($user && Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {

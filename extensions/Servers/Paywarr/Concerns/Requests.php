@@ -44,6 +44,33 @@ use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 /** The Requests tab and extra requests (top-ups). Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Requests
 {
+    private function requestKinds($user): array
+    {
+        return Cache::remember('wizarr:request-kinds:' . $user->id, 300,
+            fn () => array_unique(array_column($this->librarySources($user, null, true), 'kind')));
+    }
+
+    /** The Requests shortcut above the customer dashboard widgets. */
+    public function renderRequestsShortcut(): array
+    {
+        $kinds = Auth::check() ? $this->requestKinds(Auth::user()) : [];
+        if ($kinds === []) {
+            return [];
+        }
+
+        $siloOnly = $kinds === ['silo'];
+        $description = $siloOnly
+            ? self::t('Find a movie or series, choose Request in Silo, and confirm with your Silo account.')
+            : self::t('Find a movie or series and track its status under My requests.');
+        $url = $this->routeOr('extensions.wizarr.requests', '/wizarr/requests');
+
+        return ['view' => new HtmlString('<section class="bg-background-secondary border border-neutral rounded-lg p-4">'
+            . '<h2 class="text-xl font-semibold">' . e(self::t('Requests')) . '</h2>'
+            . '<p class="mt-2 mb-4 text-base/80">' . e($description) . '</p>'
+            . '<a class="inline-flex items-center gap-2 rounded-lg border border-neutral bg-primary/5 hover:bg-primary/10 px-4 py-3 font-semibold" href="' . e($url) . '">'
+            . e(self::t('Open Requests')) . '</a></section>')];
+    }
+
     /* ------------------------------------------------------------------
      | The Requests tab: search, request, discover, my requests
      * ----------------------------------------------------------------- */

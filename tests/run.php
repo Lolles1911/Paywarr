@@ -3158,6 +3158,32 @@ test('Silo requests: a new package changes the limit; the same one costs no call
     same($before, count(siloState()['requests']), 'nothing to change: no calls');
 });
 
+test('Silo requests: the dashboard shortcut follows an upgrade and downgrade immediately', function () {
+    [$service, $account] = siloWithRequests('');
+    $extension = silo();
+    Service::$all = [$service];
+    \Illuminate\Support\Facades\Auth::$user = $service->user;
+
+    try {
+        same([], $extension->renderRequestsShortcut(), 'no shortcut before buying Requests');
+
+        $service->configs = [Wizarr::REQUESTS_OPTION => '20/30'];
+        $extension->upgradeServer($service, siloSettings(), props($service));
+        same([true, 'custom', 20, 30], siloLimit($account), 'upgrade applied in Silo');
+        $shortcut = (string) ($extension->renderRequestsShortcut()['view'] ?? '');
+        ok(str_contains($shortcut, 'href="' . url('/wizarr/requests') . '"'), 'shortcut opens Requests');
+        ok(str_contains($shortcut, 'confirm with your Silo account'), 'Silo-specific instructions');
+
+        $service->configs = [];
+        $extension->upgradeServer($service, siloSettings(), props($service));
+        same(false, siloLimit($account)[0], 'downgrade disables requests in Silo');
+        same([], $extension->renderRequestsShortcut(), 'shortcut hidden after downgrade');
+    } finally {
+        \Illuminate\Support\Facades\Auth::$user = null;
+        Service::$all = [];
+    }
+});
+
 test('Silo requests: always fit a Silo product, even with Seerr fields filled in on the Silo server', function () {
     silo(['seerr_url' => 'http://seerr.example.com', 'seerr_api_key' => 'k'])->checkSeerrServer(siloSettings(), [Wizarr::SEERR_OPTION => '10/30'], ['jellyfin']);
     ok(true, 'not refused');

@@ -98,7 +98,8 @@ trait Reports
         if (!$user) {
             return [];
         }
-        $services ??= Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'properties'])->get();
+        $services ??= Service::where('user_id', $user->id)->where('status', 'active')
+            ->with($withRequests ? ['product.server', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'] : ['product.server', 'properties'])->get();
         $sources = [];
         foreach ($services as $service) {
             if (($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {

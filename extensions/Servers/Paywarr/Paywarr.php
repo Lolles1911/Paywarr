@@ -1149,7 +1149,7 @@ class Wizarr extends Server
             'route' => 'extensions.wizarr.requests',
             'icon' => 'ri-movie-2',
             'priority' => 29,
-            'condition' => Auth::check() && Cache::remember('wizarr:can-request:' . Auth::id(), 300, fn () => $this->librarySources(Auth::user(), null, true) !== []),
+            'condition' => Auth::check() && $this->requestKinds(Auth::user()) !== [],
         ]);
 
         // "My <site name>": everything Paywarr offers the customer, as cards (Hub).
@@ -1169,6 +1169,7 @@ class Wizarr extends Server
             'priority' => 32,
             'condition' => Auth::check() && $this->hasSubscription(Auth::user()),
         ]);
+        Event::listen('pages.dashboard.requests', fn () => $this->renderRequestsShortcut());
         Event::listen('pages.dashboard', fn () => $this->renderChecklist());
 
         // "Report a problem", for every customer with a subscription to report from.
@@ -1226,8 +1227,8 @@ class Wizarr extends Server
                 $children[] = ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report'), 'spa' => false];
             }
             $children[] = ['name' => self::t('Service status'), 'url' => $this->statusPageUrl(), 'spa' => false];
-            $items[] = ['name' => $nb(self::t('My :name', ['name' => $this->siteName()])), 'children' => $children, 'spa' => false, 'icon' => 'ri-apps-2', 'priority' => 8];
-            if (Cache::remember('wizarr:can-request:' . $user->id, 300, fn () => $this->librarySources($user, null, true) !== [])) {
+            $items[] = ['name' => $nb(self::t('My :name', ['name' => $this->siteName()])), 'url' => $this->hubUrl(), 'children' => $children, 'spa' => false, 'icon' => 'ri-apps-2', 'priority' => 8];
+            if ($this->requestKinds($user) !== []) {
                 $items[] = ['name' => self::t('Requests'), 'url' => route('extensions.wizarr.requests'), 'icon' => 'ri-movie-2', 'priority' => 10];
             }
             $items[] = ['name' => self::t('Help'), 'url' => $this->routeOr('extensions.wizarr.help', '/wizarr/help'), 'icon' => 'ri-question', 'priority' => 14];
@@ -1565,6 +1566,7 @@ class Wizarr extends Server
      */
     public function upgradeServer(Service $service, $settings, $properties)
     {
+        $this->forgetCustomerCaches($service);
         if ($this->isGift($settings)) {
             return true;
         }
@@ -1790,6 +1792,7 @@ class Wizarr extends Server
                 (int) $limit === 0 => self::t('Unlimited'),
                 default => self::t(':count requests every :days days, in Silo', ['count' => (int) $limit, 'days' => (int) $days]),
             }];
+            $watch[] = ['type' => 'button', 'label' => self::t('Open Requests'), 'url' => $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
         }
 
         $seerrUrl = trim((string) $this->config($this->seerrPrefix((string) ($properties[self::PROP_SEERR_INSTANCE] ?? '') ?: '1') . 'public_url'));
