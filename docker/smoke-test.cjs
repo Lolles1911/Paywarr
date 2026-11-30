@@ -73,11 +73,20 @@ const { chromium } = require('playwright');
         ['Reminders', 'Choose when Paywarr sends reminders'],
         ['Loyalty', 'Manage subscription pauses'],
         ['Discord', 'Connect Discord for sign-in'],
-        ['Connections', 'Set up Seerr, Tracearr'],
+        ['Connections', 'Open an integration to edit it'],
         ['Alerts and clean-up', 'Set up service alerts'],
       ]) {
         await page.getByRole('tab', { name: tab, exact: true }).click();
         await page.getByText(help, { exact: false }).waitFor({ state: 'visible' });
+      }
+      await page.getByRole('tab', { name: 'Connections', exact: true }).click();
+      for (const [title, label] of [['Sonarr', 'Sonarr URL (internal)'], ['Radarr', 'Root folder for movie requests']]) {
+        const section = page.locator('section.fi-section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+        const toggle = section.locator('button[aria-expanded]');
+        await toggle.waitFor({ state: 'visible' });
+        if (await toggle.getAttribute('aria-expanded') !== 'false') errors.push(`${title} must start collapsed`);
+        await toggle.click();
+        await section.getByLabel(label, { exact: true }).waitFor({ state: 'visible' });
       }
     }
   }
