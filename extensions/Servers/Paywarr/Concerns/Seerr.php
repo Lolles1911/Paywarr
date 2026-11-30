@@ -153,6 +153,56 @@ trait Seerr
         return (array) ($settings['request_server_ids'] ?? ['primary']);
     }
 
+    /** Read-only preview of the Requests destinations selected on a product. */
+    public function requestSetupReport(array $settings): array
+    {
+        $rows = [];
+        $selected = $this->requestServerSelection($settings);
+        if (in_array('primary', $selected, true)) {
+            $rows['Main media server'] = $this->requestConnectionSummary(false);
+        }
+        $additional = $this->additionalConnections();
+        $included = $this->idList($settings['additional_server_ids'] ?? []);
+        foreach ($this->idList($selected) as $id) {
+            $connection = $additional[$id] ?? null;
+            $label = $connection['name'] ?? 'Server #' . $id;
+            if (!in_array($id, $included, true) || $connection === null) {
+                $rows[$label] = 'Add this connection under Additional media servers, or remove it from Requests.';
+                continue;
+            }
+            $rows[$label] = $connection['ext']->requestConnectionSummary(true);
+        }
+
+        return $rows;
+    }
+
+    private function requestConnectionSummary(bool $additional): string
+    {
+        if ($this->isSilo()) {
+            return 'Silo · Uses its own request system. Enable Allow requests in Silo Admin.';
+        }
+        $selected = (string) $this->config('requests_seerr_instance');
+        if ($selected === '' && $additional) {
+            return 'Choose Seerr for requests on this connection under Servers.';
+        }
+        $type = (string) $this->config('media_type');
+        if ($selected !== '' && !in_array($selected, $this->seerrInstances(), true)) {
+            return 'Seerr ' . $selected . ' is incomplete. Set its internal URL and API key in Paywarr Settings → Connections.';
+        }
+        try {
+            $match = $this->seerrForUsers([['type' => $type]], $selected);
+            if ($match === null) {
+                return $selected === ''
+                    ? 'No Seerr serves this media server type. Configure Seerr in Paywarr Settings → Connections.'
+                    : 'Seerr ' . $selected . ' does not serve ' . ucfirst($type) . '. Check the server selected in Seerr.';
+            }
+
+            return 'Seerr ' . $match[0] . ' · ' . ucfirst($match[1]);
+        } catch (Throwable) {
+            return 'Could not verify Seerr. Check its internal URL and API key in Paywarr Settings → Connections.';
+        }
+    }
+
     private function supportsAdditionalRequests(): bool
     {
         return $this->isSilo() || in_array((string) $this->config('requests_seerr_instance'), $this->seerrInstances(), true);

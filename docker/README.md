@@ -69,6 +69,11 @@ Stats, and a new Paymenter once Paywarr has been checked with it (below).
 The database is brought up to date when the container starts. Back up first
 (below).
 
+Before an image is published, GitHub tests it on a fresh installation and
+recreates a container running `latest` with the candidate image. The upgrade
+test checks admin login, an encrypted value, an upload and a mounted custom
+theme. It also restores the pre-upgrade backup with the previous image.
+
 ### Paymenter itself
 
 The image only moves to a new Paymenter after Paywarr was checked with it:
@@ -99,15 +104,28 @@ the key that unlocks saved secrets is `APP_KEY` in Paymenter's `.env`.
 
 ## Backups
 
-Keep the `var` folder (the key, and the database when you use the built-in
-one) and your MariaDB, if you use one. **Paywarr → Backup** also downloads
-Paywarr's own data.
+For SQLite, stop the container and copy the folders mounted at `/app/var`
+and `/app/storage/app/public` together. The first folder contains the database
+and its encryption key. Also copy any separately mounted theme files and
+built assets. For MariaDB, take a database backup in addition to those files.
+**Paywarr → Backup** also downloads Paywarr's own data.
+
+To roll back, stop the container. In Unraid's **Repository** field or the
+Compose file, select the previous version tag. Restore the matching pre-update
+files into fresh appdata folders and point the container's mounts at them.
+For MariaDB, restore the pre-update dump into a separate database and point the
+container at that database. Start the container and verify the old admin login,
+uploads and customer pages before sending traffic to it.
 
 ## Your own image
 
 To add more extensions or a theme, build `docker/Dockerfile` with them in
 `build/extras/` (as `extensions/…`, `themes/…`, `public/…`) and Paywarr Stats
 in `build/stats/`; `.github/workflows/docker.yml` shows how.
+
+For a theme maintained outside the image, keep the theme files mounted at
+`/app/themes/<name>` and its built assets mounted at `/app/public/<name>`
+across container updates. Keep the same name in Paymenter's theme setting.
 
 ## Notes
 

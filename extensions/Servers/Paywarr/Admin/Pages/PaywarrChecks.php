@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
 
 use App\Models\Product;
 use App\Models\Server;
+use App\Admin\Resources\ProductResource;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -49,6 +50,15 @@ class PaywarrChecks extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('setupGuide')->label('Setup guide')->icon('ri-route-line')
+                ->modalHeading('Set up a Paywarr product')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Close')
+                ->modalContent(fn () => view()->file(__DIR__ . '/../../resources/views/admin/setup-guide.blade.php', [
+                    'statusUrl' => PaywarrStatus::getUrl(),
+                    'productsUrl' => ProductResource::canViewAny() ? ProductResource::getUrl() : null,
+                    'invitationsUrl' => PaywarrInvitations::canAccess() ? PaywarrInvitations::getUrl() : null,
+                ])),
             Action::make('refresh')->label('Check again')->icon('ri-refresh-line')->action(function () {
                 PaywarrInventory::forget();
                 $this->resetTable();

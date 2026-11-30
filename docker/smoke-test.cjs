@@ -24,6 +24,11 @@ const { chromium } = require('playwright');
     if (path === '/admin' && status === 200) {
       const prompt = page.locator('[data-paywarr-dashboard-setup]');
       if (await prompt.isVisible() !== fresh) errors.push('Dashboard setup must only be visible before the first Paywarr server');
+      if (!fresh) {
+        const next = page.locator('[data-paywarr-setup-next]');
+        await next.getByRole('link', { name: 'Open setup checks' }).waitFor();
+        await next.getByRole('link', { name: 'Create a product' }).waitFor();
+      }
       if (fresh && await prompt.isVisible()) {
         if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) {
           errors.push('The dashboard overflows on mobile');
@@ -56,6 +61,11 @@ const { chromium } = require('playwright');
         await page.goto(base + '/admin/servers', { waitUntil: 'networkidle' });
         await page.getByText('Smoke media server', { exact: true }).waitFor({ state: 'visible' });
       }
+    }
+    if (path === '/admin/paywarr-checks' && status === 200) {
+      await page.getByRole('button', { name: 'Setup guide' }).click();
+      await page.getByText('Send a test invitation.', { exact: true }).waitFor();
+      await page.getByRole('link', { name: 'Open Invitations' }).waitFor();
     }
     if (path === '/admin/paywarr-settings' && status === 200) {
       for (const [tab, help] of [

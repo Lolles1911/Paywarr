@@ -3,9 +3,11 @@
 namespace Paymenter\Extensions\Servers\Wizarr\Admin;
 
 use App\Admin\Resources\ConfigOptionResource;
+use App\Models\Product;
 use App\Models\Server;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Paymenter\Extensions\Servers\Wizarr\OwnClient;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
@@ -41,6 +43,15 @@ final class ProductServerFields
                         ->label('Set up paid packages')
                         ->url(ConfigOptionResource::getUrl('create'), shouldOpenInNewTab: true));
                 }
+                if ($name === 'settings.request_server_ids') {
+                    $field->hintAction(Action::make('previewRequests')
+                        ->label('Preview Requests')
+                        ->modalHeading('Requests on this product')
+                        ->modalDescription('Check the destinations and limits before testing with a customer account.')
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Close')
+                        ->schema(fn (?Product $record) => self::requestPreview($extension, $values, $record)));
+                }
                 $advanced[] = $field;
             }
         }
@@ -56,5 +67,36 @@ final class ProductServerFields
         }
 
         return $basic;
+    }
+
+    private static function requestPreview(Wizarr $extension, array $values, ?Product $product): array
+    {
+        $destinations = [];
+        foreach ($extension->requestSetupReport($values) as $server => $summary) {
+            $destinations[] = $server . ' · ' . $summary;
+        }
+        $packages = [];
+        foreach ($product?->configOptions()->whereIn('env_variable', ['requests', 'seerr'])->with('children')->get() ?? [] as $option) {
+            foreach ($option->children as $choice) {
+                $value = (string) ($choice->env_variable ?? $choice->name);
+                $plan = Wizarr::requestPackagePlan($value);
+                $limit = match ($plan['limit'] ?? null) {
+                    0 => 'Unlimited',
+                    null => $plan === null ? 'Uses the product or shop default below' : 'Server default',
+                    default => $plan['limit'] . ' per ' . $plan['days'] . ' days',
+                };
+                $packages[] = $option->name . ' · ' . $choice->name . ' · ' . $limit;
+            }
+        }
+        $default = $extension->seerrPlan($values, []) === null ? 'Requests require a package.' : 'Requests included with the server default limits.';
+
+        return [
+            TextEntry::make('requestDestinations')->label('Destinations')->state($destinations ?: ['Choose at least one media server.'])->listWithLineBreaks(),
+            TextEntry::make('requestDefault')->label('Without a package')->state($default),
+            TextEntry::make('requestPackages')->label('Attached request packages')->state($packages ?: [
+                $product === null ? 'Save the product and attach a package under Config Options.' : 'No request packages attached.',
+            ])->listWithLineBreaks()
+                ->helperText('Silo counts requests together. Seerr applies the package limit separately to movies and TV seasons.'),
+        ];
     }
 }

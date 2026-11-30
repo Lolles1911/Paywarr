@@ -1,4 +1,8 @@
 {
+    "Finish setting up Paywarr": "Gør opsætningen af Paywarr færdig",
+    "Check that your connection works, then create a product with the media libraries and request access you want to offer.": "Tjek, at forbindelsen virker, og opret derefter et produkt med de mediebiblioteker og den adgang til anmodninger, du vil tilbyde.",
+    "Open setup checks": "Åbn opsætningstjek",
+    "Create a product": "Opret et produkt",
     "Connect your first media server": "Tilslut din første medieserver",
     "In Servers, choose Paywarr and connect Plex, Jellyfin, Emby or Silo to start sending invitations.": "Vælg Paywarr under Servers, og tilslut Plex, Jellyfin, Emby eller Silo for at kunne sende invitationer.",
     "Add a media server": "Tilføj en medieserver",

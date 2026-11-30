@@ -3,6 +3,14 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Docker publishing waits for a fresh installation, an upgrade from `latest`,
+  and a backup restore with the previous image.
+- Admin onboarding continues after the first server. The setup guide links to
+  connection checks and test invitations, and products can preview Requests
+  destinations and package limits.
+
 ## 2.4.0 (2026-11-30)
 
 - Choose which media servers accept Requests on a product, including bundles

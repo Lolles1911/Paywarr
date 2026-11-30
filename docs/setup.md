@@ -88,6 +88,13 @@ wrong links. `APP_URL` must be the public `https://` address.
 
 ## Set up in Paymenter
 
+After adding the first server, choose **Open setup checks** on the admin
+dashboard. **Paywarr → Checks → Setup guide** links to the connection test,
+product setup and test invitation. On the product use **Server → Advanced
+settings → Preview Requests** to see the chosen backends and attached quotas.
+Send the test invitation to an active test subscription with an email address
+you control, then open it as the test customer.
+
 ### 6. Connect Paymenter to your media server
 
 In Paymenter, open **Admin → Servers → New server**. The Paywarr image

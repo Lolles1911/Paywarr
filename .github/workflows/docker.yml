@@ -5,8 +5,11 @@ name: Docker
 # something in it has a newer release: Paywarr Stats, or a Paymenter that the
 # weekly check (paymenter-check.yml) passed. Run it by hand to build again.
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
   schedule:
     - cron: '41 3 * * *'
   workflow_dispatch:
@@ -29,10 +32,16 @@ jobs:
 
       - name: What goes in
         id: parts
+        env:
+          PAYWARR_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           newest() { git ls-remote --tags --sort=-v:refname "https://github.com/Lolles1911/$1" 'v*' | grep -v '\^{}' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1; }
-          if [ "${{ github.event_name }}" = push ]; then paywarr="$GITHUB_REF_NAME"; else paywarr="$(newest Paywarr)"; fi
+          paywarr="$PAYWARR_VERSION"
+          if [ -z "$paywarr" ]; then
+            paywarr="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          fi
           stats="$(newest Paywarr-stats)"
           # The newest Paymenter the weekly check passed (and that is not marked broken).
           paymenter="v$(jq -r '.broken as $b | [.tested[] | select(. as $v | $b | index($v) | not)] | sort_by(split(".") | map(tonumber)) | last' paymenter-compat.json)"
@@ -68,6 +77,35 @@ jobs:
       - uses: docker/setup-buildx-action@v3
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
 
+      - uses: docker/build-push-action@v6
+        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
+        with:
+          context: src
+          file: src/docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          build-args: |
+            PAYMENTER_VERSION=${{ steps.parts.outputs.paymenter }}
+            PAYWARR_VERSION=${{ steps.parts.outputs.paywarr }}
+            STATS_VERSION=${{ steps.parts.outputs.stats }}
+          tags: paywarr:release-candidate
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - uses: actions/setup-node@v4
+        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
+        with:
+          node-version: '22'
+
+      - name: Verify a fresh installation and upgrade from the live image
+        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+          bash src/docker/smoke-test.sh paywarr:release-candidate
+          docker pull ghcr.io/lolles1911/paywarr:latest
+          bash docker/upgrade-test.sh ghcr.io/lolles1911/paywarr:latest paywarr:release-candidate
+
       - uses: docker/login-action@v3
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
         with:
@@ -75,22 +113,21 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
+      - name: Publish the verified image
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-        with:
-          context: src
-          file: src/docker/Dockerfile
-          platforms: linux/amd64
-          push: true
-          build-args: |
-            PAYMENTER_VERSION=${{ steps.parts.outputs.paymenter }}
-            PAYWARR_VERSION=${{ steps.parts.outputs.paywarr }}
-            STATS_VERSION=${{ steps.parts.outputs.stats }}
-          tags: |
-            ghcr.io/lolles1911/paywarr:latest
-            ghcr.io/lolles1911/paywarr:${{ steps.parts.outputs.paywarr }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        env:
+          VERSION: ${{ steps.parts.outputs.paywarr }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/lolles1911/paywarr
+          current="$(docker image inspect "$image:latest" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')"
+          [[ "$current" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          docker tag paywarr:release-candidate "$image:$VERSION"
+          docker push "$image:$VERSION"
+          if [ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$VERSION" ]; then
+            docker tag paywarr:release-candidate "$image:latest"
+            docker push "$image:latest"
+          fi
 
       - name: Remember what was built
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'

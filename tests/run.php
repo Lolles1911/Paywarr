@@ -2911,6 +2911,10 @@ test('Requests: Silo and Plex on one subscription have separate quotas and one s
     $service->configs = ['requests' => '10/30'];
     $fields = array_column($ext->getProductConfig($settings), null, 'name');
     same(['primary', '21'], array_column($fields['request_server_ids']['options'], 'value'), 'both can be selected');
+    $preview = $ext->requestSetupReport($settings);
+    ok(str_contains($preview['Main media server'], 'Enable Allow requests') && $preview['Family Plex'] === 'Seerr 3 · Plex', 'preview identifies the native Silo switch and mapped Plex Seerr');
+    same(['Family Plex' => 'Add this connection under Additional media servers, or remove it from Requests.'],
+        $ext->requestSetupReport(['request_server_ids' => ['21']]), 'preview gives the fix when the selected destination is absent from the product');
 
     $issued = $ext->createServer($service, $settings, []);
     $siloId = siloAccept($issued['invites'][0]['url'], 'silo-subscriber');
