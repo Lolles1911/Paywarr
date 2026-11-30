@@ -14,7 +14,7 @@ use Throwable;
 trait Updates
 {
     public const UPDATE_SOURCES = [
-        'paywarr' => ['name' => 'Paywarr', 'repo' => 'Lolles1911/Paywarr', 'file' => 'extensions/Servers/Wizarr/Wizarr.php', 'folder' => '/opt/paywarr',
+        'paywarr' => ['name' => 'Paywarr', 'repo' => 'Lolles1911/Paywarr', 'file' => 'extensions/Servers/Paywarr/Paywarr.php', 'folder' => '/opt/paywarr',
             'class' => \Paymenter\Extensions\Servers\Wizarr\Wizarr::class],
         'stats' => ['name' => 'Paywarr Stats', 'repo' => 'Lolles1911/Paywarr-stats', 'file' => 'extensions/Others/PaywarrStats/PaywarrStats.php', 'folder' => '/opt/paywarr-stats',
             'class' => 'Paymenter\\Extensions\\Others\\PaywarrStats\\PaywarrStats'],

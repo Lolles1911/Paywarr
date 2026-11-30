@@ -79,7 +79,8 @@ The tests are in the repository, not in the downloads on the Releases page;
 clone the repository to run them. GitHub runs both on every push and pull request
 ([Actions](https://github.com/Lolles1911/paywarr/actions)). A release gets a
 tag such as `v1.10.0`, pushed or made with **Draft a new release** on GitHub:
-the tag must match the version in `Wizarr.php`, and the tests must pass.
+the tag must match the version in `extensions/Servers/Paywarr/Paywarr.php`,
+and the tests must pass.
 
 Booting (routes, menu item, checkout check and the hourly run) is tested
 against small stand-ins whose methods are copied from Laravel 13.40, the
@@ -101,28 +102,28 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 
 | File | Contents |
 |---|---|
-| `extensions/Servers/Wizarr/Wizarr.php` | The extension: settings, boot, Paymenter's hooks, small helpers |
-| `extensions/Servers/Wizarr/Concerns/` | The rest, one file per topic: client area, trials, gift cards, Seerr, requests, reports, Discord, grants, admin, mails, reminders, pausing and codes (Loyalty), stream limits (Streams), Discord commands, "New on the server", messages (Broadcast), service status, anniversaries, monthly reports, clean-up, free access, moving free users to paid (MoveToPaid), campaigns, movie nights (WatchParty), challenges, friend passes (FriendPass), the My page and the Overview tab (Hub), posters and the selection for visitors (Posters), the mail list (MailList), automatic mails and the design (MailCenter), seats and the waiting list (Capacity), My devices (Devices), Coming soon from Sonarr and Radarr (ComingSoon, with ArrClient.php), Save with yearly (Yearly), customers at risk (AtRisk), shop-wide settings (Settings), votes on requests (Wishes), the home-screen app (HomeScreen), price changes (PriceChanges), update checks (Updates), backups (Backup), help and getting started, changing media server, unpaid orders, satisfaction, and a small lasting store (Store) |
-| `extensions/Servers/Wizarr/Jobs/QueueHeartbeat.php` | The hourly test job that shows the queue moves |
-| `extensions/Servers/Wizarr/MediaAccessClient.php` | Access operations shared by the direct media adapters |
-| `extensions/Servers/Wizarr/WizarrException.php` | Error type |
-| `extensions/Servers/Wizarr/DiscordClient.php` | Membership and role calls to Discord's API |
-| `extensions/Servers/Wizarr/DiscordException.php` | Error type |
-| `extensions/Servers/Wizarr/ShopGate.php` | The gatekeeper in front of the shop |
-| `extensions/Servers/Wizarr/MaintenanceGate.php` | Maintenance mode: the "We are back at …" page (only on the web group while a notice with it is planned or on) |
-| `extensions/Servers/Wizarr/SiloClient.php` | The calls to Silo |
-| `extensions/Servers/Wizarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
-| `extensions/Servers/Wizarr/TracearrClient.php` | The calls to Tracearr (streams, stopping one, rule breaks, recently added) |
-| `extensions/Servers/Wizarr/SeerrException.php` | Error type |
-| `extensions/Servers/Wizarr/Admin/Pages/` | The Paywarr pages in Paymenter's admin |
-| `extensions/Servers/Wizarr/Admin/PaywarrInventory.php` | Media server data for the admin pages, cached for a minute |
+| `extensions/Servers/Paywarr/Paywarr.php` | The extension: settings, boot, Paymenter's hooks, small helpers |
+| `extensions/Servers/Paywarr/Concerns/` | The rest, one file per topic: client area, trials, gift cards, Seerr, requests, reports, Discord, grants, admin, mails, reminders, pausing and codes (Loyalty), stream limits (Streams), Discord commands, "New on the server", messages (Broadcast), service status, anniversaries, monthly reports, clean-up, free access, moving free users to paid (MoveToPaid), campaigns, movie nights (WatchParty), challenges, friend passes (FriendPass), the My page and the Overview tab (Hub), posters and the selection for visitors (Posters), the mail list (MailList), automatic mails and the design (MailCenter), seats and the waiting list (Capacity), My devices (Devices), Coming soon from Sonarr and Radarr (ComingSoon, with ArrClient.php), Save with yearly (Yearly), customers at risk (AtRisk), shop-wide settings (Settings), votes on requests (Wishes), the home-screen app (HomeScreen), price changes (PriceChanges), update checks (Updates), backups (Backup), help and getting started, changing media server, unpaid orders, satisfaction, and a small lasting store (Store) |
+| `extensions/Servers/Paywarr/Jobs/QueueHeartbeat.php` | The hourly test job that shows the queue moves |
+| `extensions/Servers/Paywarr/MediaAccessClient.php` | Access operations shared by the direct media adapters |
+| `extensions/Servers/Paywarr/WizarrException.php` | Error type |
+| `extensions/Servers/Paywarr/DiscordClient.php` | Membership and role calls to Discord's API |
+| `extensions/Servers/Paywarr/DiscordException.php` | Error type |
+| `extensions/Servers/Paywarr/ShopGate.php` | The gatekeeper in front of the shop |
+| `extensions/Servers/Paywarr/MaintenanceGate.php` | Maintenance mode: the "We are back at …" page (only on the web group while a notice with it is planned or on) |
+| `extensions/Servers/Paywarr/SiloClient.php` | The calls to Silo |
+| `extensions/Servers/Paywarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
+| `extensions/Servers/Paywarr/TracearrClient.php` | The calls to Tracearr (streams, stopping one, rule breaks, recently added) |
+| `extensions/Servers/Paywarr/SeerrException.php` | Error type |
+| `extensions/Servers/Paywarr/Admin/Pages/` | The Paywarr pages in Paymenter's admin |
+| `extensions/Servers/Paywarr/Admin/PaywarrInventory.php` | Media server data for the admin pages, cached for a minute |
 | `tools/discord-check.php` | Checks the Discord setup step by step |
 | `tools/seerr-check.php` | Checks the Seerr add-on for one customer |
 | `tools/backup-paymenter.sh` | Backs up Paymenter's database, `.env` and uploads |
-| `extensions/Servers/Wizarr/routes.php` | The pages under `/wizarr/discord` and the status lookup `/wizarr/status` |
-| `extensions/Servers/Wizarr/resources/views/discord.blade.php` | The customer's Discord page |
-| `extensions/Servers/Wizarr/resources/views/report.blade.php` | The customer's "Report a problem" page |
-| `extensions/Servers/Wizarr/lang/da.json` | Danish translation of everything customers see |
+| `extensions/Servers/Paywarr/routes.php` | The pages under `/wizarr/discord` and the status lookup `/wizarr/status` |
+| `extensions/Servers/Paywarr/resources/views/discord.blade.php` | The customer's Discord page |
+| `extensions/Servers/Paywarr/resources/views/report.blade.php` | The customer's "Report a problem" page |
+| `extensions/Servers/Paywarr/lang/da.json` | Danish translation of everything customers see |
 | `install.sh` | Copies the extension into Paymenter and reloads it |
 | `docker/` | The image (Dockerfile, start script, `paywarr-admin`), the Unraid template `paywarr.xml`, and a smoke test that starts it and clicks through the pages |
 | `paymenter-compat.json` | The Paymenter versions Paywarr was checked with (Paywarr → Updates and the image read it) |

@@ -1,7 +1,7 @@
 name: Release
 
 # A tag like v1.10.0 (pushed, or made with "Draft a new release" on GitHub)
-# is checked: it must match the version in extensions/Servers/Wizarr/Wizarr.php,
+# is checked: it must match the version in extensions/Servers/Paywarr/Paywarr.php,
 # and the tests must pass. A pushed tag gets its release made here.
 on:
   push:
@@ -16,9 +16,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tag matches the extension's version
         run: |
-          version="$(grep -oP "version: '\K[^']+" extensions/Servers/Wizarr/Wizarr.php)"
+          version="$(grep -oP "version: '\K[^']+" extensions/Servers/Paywarr/Paywarr.php)"
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "The tag is $GITHUB_REF_NAME, but Wizarr.php says version $version." >&2
+            echo "The tag is $GITHUB_REF_NAME, but Paywarr.php says version $version." >&2
             exit 1
           fi
 

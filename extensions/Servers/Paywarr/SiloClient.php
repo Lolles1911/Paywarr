@@ -345,15 +345,22 @@ class SiloClient implements MediaAccessClient
     public function requestDiscover(): array
     {
         $rows = [];
+        $lastError = null;
+        $answered = false;
         foreach (['trending_movies', 'trending_series', 'popular_movies', 'popular_series', 'upcoming_movies'] as $section) {
             try {
                 $items = array_map(fn ($result) => $this->requestRow($result), $this->request('get', '/api/v2/requests/discover/' . $section . '?page=1', headers: $this->asOwner())['results'] ?? []);
+                $answered = true;
             } catch (WizarrException $e) {
-                $items = [];
+                $lastError = $e;
+                continue;
             }
             if ($items) {
                 $rows[] = ['key' => $section, 'items' => array_slice($items, 0, 20)];
             }
+        }
+        if (!$answered && $lastError !== null) {
+            throw $lastError;
         }
 
         return $rows;

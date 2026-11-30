@@ -334,7 +334,7 @@ General → Allowed Languages**), otherwise the site's default language.
 | Language | File |
 |---|---|
 | English | Built in (the texts in the code) |
-| Danish | `extensions/Servers/Wizarr/lang/da.json` |
+| Danish | `extensions/Servers/Paywarr/lang/da.json` |
 
 Any other language shows English. To add one, copy `da.json` to the language's
 code, e.g. `de.json`, and translate the values on the right; leave the keys on

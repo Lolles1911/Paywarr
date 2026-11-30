@@ -8,25 +8,25 @@
 declare(strict_types=1);
 
 require __DIR__ . '/shims.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/WizarrException.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/MediaAccessClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/WizarrException.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/MediaAccessClient.php';
 require __DIR__ . '/WizarrStubClient.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/SiloClient.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/DiscordException.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/DiscordClient.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/ShopGate.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/MaintenanceGate.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/SeerrException.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/SeerrClient.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/TracearrClient.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/PlexClient.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/PlexServerCredential.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/OwnClient.php';
-require __DIR__ . '/../extensions/Servers/Wizarr/PlexAccessClient.php';
-foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Concerns/*.php') as $concern) {
+require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/DiscordException.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/DiscordClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/ShopGate.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/MaintenanceGate.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/SeerrException.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/SeerrClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/TracearrClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/PlexClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/PlexServerCredential.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/OwnClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/PlexAccessClient.php';
+foreach (glob(__DIR__ . '/../extensions/Servers/Paywarr/Concerns/*.php') as $concern) {
     require $concern;
 }
-require __DIR__ . '/../extensions/Servers/Wizarr/Wizarr.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Paywarr.php';
 
 use App\Exceptions\DisplayException;
 use App\Helpers\NotificationHelper;
@@ -2315,10 +2315,10 @@ test('languages: the client area, the box and the Discord button follow the lang
 });
 
 test('languages: no Danish translation is left over (new texts may stay English: no new Danish lines)', function () {
-    $dir = __DIR__ . '/../extensions/Servers/Wizarr';
+    $dir = __DIR__ . '/../extensions/Servers/Paywarr';
     $code = '';
-    $files = ['Wizarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php', 'resources/views/admin/dashboard-setup.blade.php'];
-    foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Concerns/*.php') as $concern) {
+    $files = ['Paywarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php', 'resources/views/admin/dashboard-setup.blade.php'];
+    foreach (glob(__DIR__ . '/../extensions/Servers/Paywarr/Concerns/*.php') as $concern) {
         $files[] = 'Concerns/' . basename($concern);
     }
     foreach ($files as $file) {
@@ -2697,6 +2697,7 @@ test('Silo: the product page lists Silo and its libraries', function () {
     $fields = array_column(silo()->getProductConfig(), null, 'name');
     same([['value' => '1', 'label' => 'Silo (silo)']], $fields['server_ids']['options'], 'one server: Silo');
     same(['Silo: Movies', 'Silo: Shows'], array_column($fields['library_ids']['options'], 'label'), 'its libraries');
+    ok(!isset($fields['additional_server_ids']), 'one configured server has no additional server picker');
 });
 
 test('Silo: first payment makes one link invitation for an ordinary account, with the chosen libraries', function () {
@@ -2859,7 +2860,13 @@ test('direct servers: one Silo subscription grants a separate Plex invitation an
     $service = wizarrService(1, $siloConfig);
     $service->product->server = $silo;
     $service->product->settings = $settings;
+    $single = array_column($ext->getProductConfig(), null, 'name');
+    same(['1'], $single['server_ids']['default'], 'the chosen direct connection supplies the primary server');
+    same([], $single['additional_library_ids']['default'], 'the additional library picker is initialized before a server is selected');
+    ok(!$ext->hasSelectedAdditionalServers([]) && !$ext->usesProductInvitationExpiry([]), 'a Silo-only product needs neither the additional library picker nor expiry');
     $fields = array_column($ext->getProductConfig($settings), null, 'name');
+    ok($ext->usesProductInvitationExpiry($settings), 'adding Plex shows the expiry setting for its link');
+    same([false, '7'], [$fields['link_lifetime']['required'], $fields['link_lifetime']['default']], 'a dynamically shown expiry can use the seven-day default');
     same([['value' => '21', 'label' => 'Family Plex']], $fields['additional_server_ids']['options'], 'the primary server is excluded from the picker');
     same(['21:101', '21:202'], array_column($fields['additional_library_ids']['options'], 'value'), 'libraries are scoped to the additional server');
 
@@ -3408,6 +3415,26 @@ test('Requests tab: the page shows it all, escapes what it prints, offers "Buy m
     $data['rows'][0]['items'][0]['title'] = '<script>x</script>';
     ok(!str_contains(ext()->requestsHtml($data), '<script>x'), 'escaped');
     ok(str_contains(inLocale('da', fn () => ext()->requestsHtml($data)), 'Mine anmodninger'), 'Danish');
+});
+
+test('Requests tab: finding titles and tracking requests load only what their view needs', function () {
+    [$service] = seerrTabCustomer('10/30');
+    $source = tabSource($service);
+    ext()->placeRequest([$source], $service->id, 'movie', 603);
+    stub('/_test/clear-requests');
+    $browse = ext()->requestsData($source, view: 'browse');
+    ok($browse['rows'] && !$browse['mine'], 'catalog without request history');
+    ok(!in_array('seerr:/request', array_column(state()['requests'], 'path'), true), 'browsing never asks Seerr for history');
+    $html = ext()->requestsHtml($browse);
+    ok(str_contains($html, 'view=mine">My requests') && !str_contains($html, 'id="mine"'), 'tracking has its own link');
+
+    stub('/_test/clear-requests');
+    $mine = ext()->requestsData($source, 'matrix', 1399, 'mine');
+    same(['The Matrix'], array_column($mine['mine'], 'title'), 'only the customer’s history');
+    same(['seerr:/user/' . $source['user'] . '/quota', 'seerr:/request'], array_values(array_filter(array_column(state()['requests'], 'path'),
+        fn (string $path) => !str_starts_with($path, 'seerr:/movie/'))), 'tracking fetches quota and history without discovery, search or seasons');
+    $html = ext()->requestsHtml($mine);
+    ok(str_contains($html, 'id="mine"') && !str_contains($html, 'role="search"'), 'history has a dedicated view');
 });
 
 /* ---------- extra requests: a top-up product ---------- */
@@ -5152,13 +5179,13 @@ test('satisfaction: asked after a month and every half year; NPS counted; why th
 });
 
 test('CSV: a header and rows Excel opens (UTF-8, semicolons, quotes)', function () {
-    require_once __DIR__ . '/../extensions/Servers/Wizarr/Admin/Csv.php';
+    require_once __DIR__ . '/../extensions/Servers/Paywarr/Admin/Csv.php';
     $text = \Paymenter\Extensions\Servers\Wizarr\Admin\Csv::text(['Name', 'Note'], [['Ølgod', 'a; b'], ['x', ['y', 'z']]]);
     same("\xEF\xBB\xBFName;Note\nØlgod;\"a; b\"\nx;\"y, z\"\n", $text, 'as Excel reads it');
 });
 
 test('admin pages: a page with a form shows it, and a searchable select without options can name its choice', function () {
-    foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/*.php') as $file) {
+    foreach (glob(__DIR__ . '/../extensions/Servers/Paywarr/Admin/Pages/*.php') as $file) {
         $code = file_get_contents($file);
         if (str_contains($code, 'public function form(Schema')) {
             ok(str_contains($code, "EmbeddedSchema::make('form')"), basename($file) . ': the form is in content()');
@@ -5265,7 +5292,7 @@ test('Plex: an XML server response can verify a connection', function () {
 });
 
 test('Plex page: while a sign-in waits, the section itself asks plex.tv again (wire:poll on a Text is not drawn)', function () {
-    $code = file_get_contents(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/PaywarrPlex.php');
+    $code = file_get_contents(__DIR__ . '/../extensions/Servers/Paywarr/Admin/Pages/PaywarrPlex.php');
     ok(str_contains($code, "Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:init' => 'plexCheck', 'wire:poll.3s' => 'plexCheck']"), 'the poll is on the section');
     ok(str_contains($code, "Action::make('checkNow')"), 'and a button to check by hand');
 });
@@ -5279,7 +5306,7 @@ test('Docker: the Paymenter in the image is one Paywarr was checked with', funct
 });
 
 test('settings page: secrets are never filled into the form', function () {
-    $code = file_get_contents(__DIR__ . '/../extensions/Servers/Wizarr/Admin/Pages/PaywarrSettings.php');
+    $code = file_get_contents(__DIR__ . '/../extensions/Servers/Paywarr/Admin/Pages/PaywarrSettings.php');
     ok(str_contains($code, 'Wizarr::secretKeys(), true)') && str_contains($code, '$fill[$name] = null;'), 'secrets left empty');
     ok(in_array('plex_token', \Paymenter\Extensions\Servers\Wizarr\Wizarr::secretKeys(), true), 'the Plex token is a secret');
 });

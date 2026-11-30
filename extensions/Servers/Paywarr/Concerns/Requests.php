@@ -222,10 +222,11 @@ trait Requests
      * seasons, discovery rows, the customer's own requests. Each part that
      * can't be read is left empty, so the rest still shows.
      */
-    public function requestsData(array $source, string $query = '', ?int $show = null): array
+    public function requestsData(array $source, string $query = '', ?int $show = null, string $view = 'all'): array
     {
         $data = ['label' => $source['label'], 'service' => (int) $source['service']->id, 'kind' => $source['kind'], 'ready' => $source['user'] !== null,
             'quota' => null, 'results' => [], 'rows' => [], 'mine' => [], 'show' => null, 'seasons' => [], 'query' => $query, 'errors' => 0,
+            'view' => $view === 'mine' ? 'mine' : 'browse', 'catalogUnavailable' => false,
             'more' => trim((string) $source['ext']->config('more_requests_url')),
             // Silo only lets an account request for itself (an API key can't act as one), so on Silo the
             // Request button opens the title in Silo, where the customer is signed in.
@@ -244,26 +245,41 @@ trait Requests
                 return $empty;
             }
         };
+        $loadCatalog = function (string $key, callable $fetch) use (&$data, $read): void {
+            $items = $read($fetch, null);
+            $data[$key] = $items ?? [];
+            $data['catalogUnavailable'] = $items === null;
+        };
         if ($source['kind'] === 'silo') {
             $client = $source['ext']->client();
             $data['quota'] = $read(fn () => $client->requestQuota($user), null);
-            $data['mine'] = $read(fn () => $client->myRequests($user), []);
+            if ($view !== 'browse') {
+                $data['mine'] = $read(fn () => $client->myRequests($user), null);
+            }
+            if ($view === 'mine') {
+                return $data;
+            }
             $show = null; // seasons are chosen in Silo
             if (mb_strlen(trim($query)) >= 2) {
-                $data['results'] = $read(fn () => $client->requestSearch(trim(mb_substr($query, 0, 100))), []);
+                $loadCatalog('results', fn () => $client->requestSearch(trim(mb_substr($query, 0, 100))));
             } else {
-                $data['rows'] = $read(fn () => $client->requestDiscover(), []);
+                $loadCatalog('rows', fn () => $client->requestDiscover());
             }
         } else {
             $seerr = $source['ext']->seerr($source['ext']->seerrInstanceOf($source['service']));
             $data['quota'] = $read(fn () => $seerr->requestQuota($user), null);
-            $data['mine'] = $read(fn () => $seerr->myRequests($user), []);
+            if ($view !== 'browse') {
+                $data['mine'] = $read(fn () => $seerr->myRequests($user), null);
+            }
+            if ($view === 'mine') {
+                return $data;
+            }
             if ($show !== null) {
                 $data['show'] = $read(fn () => $seerr->requestSeasons($user, $show), null);
             } elseif (mb_strlen(trim($query)) >= 2) {
-                $data['results'] = $read(fn () => $seerr->requestSearch($user, trim(mb_substr($query, 0, 100))), []);
+                $loadCatalog('results', fn () => $seerr->requestSearch($user, trim(mb_substr($query, 0, 100))));
             } else {
-                $data['rows'] = $read(fn () => $seerr->requestDiscover($user), []);
+                $loadCatalog('rows', fn () => $seerr->requestDiscover($user));
             }
         }
         if ($show !== null) {
@@ -320,12 +336,17 @@ trait Requests
         $sources = $this->requestsSources(Auth::user());
         abort_unless($sources !== [], 404);
         // Requests set up for a customer who just got them (no Seerr account yet).
-        foreach ($sources as $i => $source) {
+        $refresh = false;
+        foreach ($sources as $source) {
             if ($source['user'] === null) {
                 $source['ext']->syncSeerrQuietly($source['service'], 'active');
+                $refresh = true;
             }
         }
-        $sources = $this->requestsSources(Auth::user());
+        if ($refresh) {
+            $sources = $this->requestsSources(Auth::user());
+            abort_unless($sources !== [], 404);
+        }
         $chosen = $sources[0];
         foreach ($sources as $source) {
             if ((int) $source['service']->id === (int) request()->query('library', 0)) {
@@ -333,7 +354,8 @@ trait Requests
             }
         }
         $show = request()->query('show');
-        $data = $this->requestsData($chosen, (string) request()->query('q', ''), ctype_digit((string) $show) ? (int) $show : null);
+        $view = request()->query('view') === 'mine' ? 'mine' : 'browse';
+        $data = $this->requestsData($chosen, (string) request()->query('q', ''), ctype_digit((string) $show) ? (int) $show : null, $view);
         $data['libraries'] = array_map(fn ($s) => ['service' => (int) $s['service']->id, 'label' => $s['label']], $sources);
         // Most wanted: titles requested and not on the server yet (Seerr only).
         $available = [];
@@ -342,9 +364,11 @@ trait Requests
                 $available[] = self::wishKey((string) $item['type'], (int) $item['tmdb']);
             }
         }
-        self::wishesAvailable($available);
+        if ($available) {
+            self::wishesAvailable($available);
+        }
         $data['me'] = (int) Auth::id();
-        $data['wishes'] = $chosen['kind'] === 'silo' ? [] : self::wishes();
+        $data['wishes'] = $view === 'mine' || $chosen['kind'] === 'silo' ? [] : self::wishes();
         $data['notice'] = session('wizarr_requests_notice');
         $data['error'] = session('wizarr_requests_error');
 
@@ -357,15 +381,18 @@ trait Requests
         $sources = $this->requestsSources(Auth::user());
         abort_unless($sources !== [], 404);
         $library = (int) request()->input('library', 0);
-        $back = fn () => redirect()->route('extensions.wizarr.requests', array_filter(['library' => $library, 'q' => (string) request()->input('q', '')]));
-        $key = 'wizarr-request:' . Auth::id();
-        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 10)) {
-            return $back()->with('wizarr_requests_error', self::t('Too many requests at once. Please wait a minute.'));
-        }
-        \Illuminate\Support\Facades\RateLimiter::hit($key, 60);
-        $seasons = request()->input('seasons', 'all');
         $type = (string) request()->input('type', '');
         $tmdb = (int) request()->input('tmdb', 0);
+        $back = fn (array $params = []) => redirect()->route('extensions.wizarr.requests', $params + array_filter([
+            'library' => $library, 'q' => (string) request()->input('q', ''),
+        ]));
+        $show = $type === 'tv' && $tmdb > 0 && request()->input('vote') !== '1' ? ['show' => $tmdb] : [];
+        $key = 'wizarr-request:' . Auth::id();
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($key, 10)) {
+            return $back($show)->with('wizarr_requests_error', self::t('Too many requests at once. Please wait a minute.'));
+        }
+        \Illuminate\Support\Facades\RateLimiter::hit($key, 60);
+        $seasons = request()->input('seasons');
         $vote = fn () => self::voteWish((int) Auth::id(), $type, $tmdb, (string) request()->input('title', ''),
             ctype_digit((string) request()->input('year')) ? (int) request()->input('year') : null, (string) request()->input('poster', ''));
         if (request()->input('vote') === '1') {
@@ -374,7 +401,7 @@ trait Requests
             return $back()->with('wizarr_requests_notice', $count === 1 ? self::t('Noted: you want it.') : self::t('Noted: :count want it now.', ['count' => $count]));
         }
         try {
-            $this->placeRequest($sources, $library, $type, $tmdb, is_array($seasons) ? $seasons : 'all');
+            $this->placeRequest($sources, $library, $type, $tmdb, $type === 'tv' ? (is_array($seasons) ? $seasons : []) : 'all');
         } catch (DisplayException $e) {
             if ($e->getMessage() === self::t('That has already been requested.')) {
                 $vote();
@@ -382,7 +409,7 @@ trait Requests
                 return $back()->with('wizarr_requests_notice', self::t('Someone has already requested it; we noted that you want it too.'));
             }
 
-            return $back()->with('wizarr_requests_error', $e->getMessage());
+            return $back($show)->with('wizarr_requests_error', $e->getMessage());
         }
         $vote();
 
@@ -392,7 +419,8 @@ trait Requests
             // Only for "Getting started".
         }
 
-        return $back()->with('wizarr_requests_notice', self::t('Requested. You can follow it under "My requests".'));
+        return redirect()->route('extensions.wizarr.requests', ['library' => $library, 'view' => 'mine'])
+            ->with('wizarr_requests_notice', self::t('Request sent.'));
     }
 
     /** The tab's page body. Styled with the theme's colour variables. */
@@ -401,6 +429,7 @@ trait Requests
         $e = fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
         $url = fn (array $query = []) => $base . ($query ? '?' . http_build_query(array_filter($query, fn ($v) => $v !== null && $v !== '')) : '');
         $library = $data['service'];
+        $view = $data['view'] ?? 'browse';
         $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . '</style>'
             . '<header class="pr-head"><div><h1>' . $e(self::t('Requests')) . '</h1><p class="pr-muted">' . $e(self::t('Find a movie or show and ask for it to be added.')) . '</p></div>';
 
@@ -428,29 +457,27 @@ trait Requests
         $html .= '</header>';
 
         if (count($data['libraries'] ?? []) > 1) {
-            $html .= '<nav class="pr-tabs">';
+            $html .= '<nav class="pr-tabs" aria-label="' . $e(self::t('Libraries')) . '">';
             foreach ($data['libraries'] as $lib) {
-                $html .= '<a href="' . $e($url(['library' => $lib['service']])) . '"' . ($lib['service'] === $library ? ' class="pr-active"' : '') . '>' . $e($lib['label']) . '</a>';
+                $html .= '<a href="' . $e($url(['library' => $lib['service'], 'view' => $view === 'mine' ? 'mine' : null,
+                    'q' => $view === 'browse' ? $data['query'] : null])) . '"' . ($lib['service'] === $library ? ' class="pr-active" aria-current="page"' : '') . '>' . $e($lib['label']) . '</a>';
             }
             $html .= '</nav>';
         }
         foreach (['notice' => 'pr-ok', 'error' => 'pr-error'] as $key => $class) {
             if (!empty($data[$key])) {
-                $html .= '<p class="pr-flash ' . $class . '">' . $e($data[$key]) . '</p>';
+                $html .= '<p class="pr-flash ' . $class . '" role="' . ($key === 'error' ? 'alert' : 'status') . '">' . $e($data[$key]) . '</p>';
             }
         }
         if (!$data['ready']) {
             return $html . '<p class="pr-card">' . $e(self::t('Your requests are being set up. Once you have created your user, they are ready within a few minutes.')) . '</p></div>';
         }
-        if ($data['errors'] > 0 && !$data['results'] && !$data['rows'] && !$data['mine'] && !$data['seasons']) {
-            $html .= '<p class="pr-card">' . $e(self::t('Requests can\'t be loaded right now. Please try again later.')) . '</p>';
+        $html .= '<nav class="pr-views" aria-label="' . $e(self::t('Request views')) . '">';
+        foreach (['browse' => self::t('Find titles'), 'mine' => self::t('My requests')] as $key => $label) {
+            $html .= '<a href="' . $e($url(['library' => $library, 'view' => $key === 'mine' ? 'mine' : null])) . '"'
+                . ($view === $key ? ' aria-current="page"' : '') . '>' . $e($label) . '</a>';
         }
-
-        $html .= '<form class="pr-search" method="GET" action="' . $e($base) . '"><input type="hidden" name="library" value="' . $e($library) . '">'
-            . '<input type="search" name="q" value="' . $e($data['query']) . '" minlength="2" maxlength="100" placeholder="' . $e(self::t('Search for a movie or show')) . '">'
-            . '<button type="submit">' . $e(self::t('Search')) . '</button></form>'
-            . ($data['kind'] === 'silo' ? '<p class="pr-muted pr-tiny">' . $e(self::t('"Request in Silo" opens the title in Silo, where you request it with your own account.')) . '</p>' : '');
-
+        $html .= '</nav>';
         $badge = fn (string $state) => match ($state) {
             'available' => '<span class="pr-badge pr-b-ok">' . $e(self::t('Available')) . '</span>',
             'partial' => '<span class="pr-badge pr-b-ok">' . $e(self::t('Partly available')) . '</span>',
@@ -461,6 +488,38 @@ trait Requests
             'failed', 'cancelled' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Not added')) . '</span>',
             default => '',
         };
+        if ($view === 'mine') {
+            $html .= '<h2 class="pr-h" id="mine">' . $e(self::t('My requests')) . '</h2>';
+            if ($data['mine'] === null) {
+                $html .= '<p class="pr-card">' . $e(self::t('Your request history could not be loaded. Try again shortly.')) . '</p>';
+            } elseif (!$data['mine']) {
+                $html .= '<p class="pr-muted">' . $e(self::t('You haven\'t requested anything yet.')) . '</p>';
+            } else {
+                $html .= '<div class="pr-card pr-list">';
+                foreach ($data['mine'] as $request) {
+                    $when = ($ts = strtotime($request['date'])) ? date(self::t('M j, Y'), $ts) : '';
+                    $what = $request['type'] === 'tv' ? match (count($request['seasons'])) {
+                        0 => self::t('All seasons'),
+                        1 => self::t('Season :n', ['n' => $request['seasons'][0]]),
+                        default => self::t('Seasons :list', ['list' => implode(', ', $request['seasons'])]),
+                    } : self::t('Movie');
+                    $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
+                        . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'
+                        . '<div class="pr-grow"><div class="pr-title">' . $e($request['title']) . ($request['year'] ? ' <span class="pr-muted">(' . $e($request['year']) . ')</span>' : '') . '</div>'
+                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$what, $when]))) . '</div></div>' . $badge($request['status']) . '</div>';
+                }
+                $html .= '</div>';
+            }
+
+            return $html . '</div>';
+        }
+
+        $searchLabel = $e(self::t('Search for a movie or show'));
+        $html .= '<form class="pr-search" role="search" method="GET" action="' . $e($base) . '"><input type="hidden" name="library" value="' . $e($library) . '">'
+            . '<input type="search" name="q" value="' . $e($data['query']) . '" minlength="2" maxlength="100" aria-label="' . $searchLabel . '" placeholder="' . $searchLabel . '">'
+            . '<button type="submit">' . $e(self::t('Search')) . '</button></form>'
+            . ($data['kind'] === 'silo' ? '<p class="pr-muted pr-tiny">' . $e(self::t('"Request in Silo" opens the title in Silo, where you request it with your own account.')) . '</p>' : '');
+
         $hidden = '<input type="hidden" name="_token" value="' . $e($csrf) . '"><input type="hidden" name="library" value="' . $e($library) . '"><input type="hidden" name="q" value="' . $e($data['query']) . '">';
         $about = fn (array $item) => '<input type="hidden" name="title" value="' . $e($item['title']) . '"><input type="hidden" name="year" value="' . $e($item['year'] ?? '') . '">'
             . '<input type="hidden" name="poster" value="' . $e($item['poster'] ?? '') . '">';
@@ -484,7 +543,7 @@ trait Requests
                 }
             } elseif (in_array($item['state'], ['none'], true) || ($item['type'] === 'tv' && $item['state'] === 'partial')) {
                 $action = $item['type'] === 'tv'
-                    ? '<a class="pr-button pr-small-button" href="' . $e($url(['library' => $library, 'show' => $item['tmdb'], 'q' => $data['query']])) . '">' . $e(self::t('Request')) . '</a>'
+                    ? '<a class="pr-button pr-small-button" href="' . $e($url(['library' => $library, 'show' => $item['tmdb'], 'q' => $data['query']])) . '">' . $e(self::t('Choose seasons')) . '</a>'
                     : '<form method="POST" action="' . $e($base) . '">' . $hidden . $about($item) . '<input type="hidden" name="type" value="movie"><input type="hidden" name="tmdb" value="' . $e($item['tmdb']) . '">'
                         . '<button class="pr-button pr-small-button" type="submit">' . $e(self::t('Request')) . '</button></form>';
             } elseif (in_array($item['state'], ['requested', 'pending', 'approved', 'processing'], true)) {
@@ -496,14 +555,17 @@ trait Requests
         };
 
         // A show's seasons
-        if ($data['show'] !== null) {
+        if (!empty($data['catalogUnavailable'])) {
+            $html .= '<p class="pr-card">' . $e(self::t('Requests can\'t be loaded right now. Please try again later.')) . '</p>';
+        } elseif ($data['show'] !== null) {
             $show = $data['show'];
             $html .= '<section class="pr-card pr-seasons"><div class="pr-show"><span class="pr-thumb pr-thumb-big"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($show['title'] ?: '?', 0, 1))) . '</span>'
                 . ($show['poster'] ? '<img alt="" referrerpolicy="no-referrer" src="' . $e($show['poster']) . '" onerror="this.remove()">' : '') . '</span>'
                 . '<div><div class="pr-muted pr-tiny">' . $e(self::t('Show')) . '</div><div class="pr-title pr-big">' . $e($show['title']) . ($show['year'] ? ' <span class="pr-muted">(' . $e($show['year']) . ')</span>' : '') . '</div>'
                 . '<h2>' . $e(self::t('Which seasons?')) . '</h2></div></div>';
+            $back = '<a class="pr-muted" href="' . $e($url(['library' => $library, 'q' => $data['query']])) . '">' . $e(self::t('Back')) . '</a>';
             if (!$data['seasons']) {
-                $html .= '<p class="pr-muted">' . $e(self::t('The seasons can\'t be loaded right now.')) . '</p>';
+                $html .= '<p class="pr-muted">' . $e(self::t('The seasons can\'t be loaded right now.')) . '</p>' . $back;
             } else {
                 $html .= '<form method="POST" action="' . $e($base) . '">' . $hidden . $about($show) . '<input type="hidden" name="type" value="tv"><input type="hidden" name="tmdb" value="' . $e($show['tmdb']) . '"><div class="pr-season-list">';
                 foreach ($data['seasons'] as $season) {
@@ -515,16 +577,20 @@ trait Requests
                         . '<span class="pr-muted pr-tiny"> · ' . $e(self::t(':n episodes', ['n' => $season['episodes']])) . '</span></span>' . $badge($season['state']) . '</label>';
                 }
                 $html .= '</div><div class="pr-row"><button class="pr-button" type="submit">' . $e(self::t('Request the chosen seasons')) . '</button>'
-                    . '<a class="pr-muted" href="' . $e($url(['library' => $library, 'q' => $data['query']])) . '">' . $e(self::t('Back')) . '</a></div></form>';
+                    . $back . '</div></form>';
             }
             $html .= '</section>';
         } elseif ($data['query'] !== '') {
             $html .= '<h2 class="pr-h">' . $e(self::t('Results for ":q"', ['q' => $data['query']])) . '</h2>';
+            $html .= '<p class="pr-search-clear"><a href="' . $e($url(['library' => $library])) . '">' . $e(self::t('Clear search')) . '</a></p>';
             $html .= $data['results'] ? '<div class="pr-grid">' . implode('', array_map($card, $data['results'])) . '</div>'
                 : '<p class="pr-muted">' . $e(self::t('Nothing found. Try another spelling, or the original title.')) . '</p>';
         } else {
             $names = ['trending' => self::t('Trending'), 'trending_movies' => self::t('Trending movies'), 'trending_series' => self::t('Trending shows'),
                 'popular_movies' => self::t('Popular movies'), 'popular_series' => self::t('Popular shows'), 'upcoming_movies' => self::t('Coming soon')];
+            if (!$data['rows']) {
+                $html .= '<p class="pr-card">' . $e(self::t('No titles to browse right now. Try searching for a title.')) . '</p>';
+            }
             foreach ($data['rows'] as $row) {
                 $html .= '<h2 class="pr-h">' . $e($names[$row['key']] ?? $row['key']) . '</h2><div class="pr-row-scroll">' . implode('', array_map($card, $row['items'])) . '</div>';
             }
@@ -537,27 +603,6 @@ trait Requests
             foreach ($wanted as $wish) {
                 $item = ['type' => $wish['type'], 'tmdb' => $wish['tmdb'], 'title' => $wish['title'] ?: '?', 'year' => $wish['year'], 'poster' => $wish['poster'], 'state' => 'requested'];
                 $html .= $card($item);
-            }
-            $html .= '</div>';
-        }
-
-        // My requests
-        $html .= '<h2 class="pr-h" id="mine">' . $e(self::t('My requests')) . '</h2>';
-        if (!$data['mine']) {
-            $html .= '<p class="pr-muted">' . $e(self::t('You haven\'t requested anything yet.')) . '</p>';
-        } else {
-            $html .= '<div class="pr-card pr-list">';
-            foreach ($data['mine'] as $request) {
-                $when = ($ts = strtotime($request['date'])) ? date(self::t('M j, Y'), $ts) : '';
-                $what = $request['type'] === 'tv' ? match (count($request['seasons'])) {
-                    0 => self::t('All seasons'),
-                    1 => self::t('Season :n', ['n' => $request['seasons'][0]]),
-                    default => self::t('Seasons :list', ['list' => implode(', ', $request['seasons'])]),
-                } : self::t('Movie');
-                $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
-                    . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'
-                    . '<div class="pr-grow"><div class="pr-title">' . $e($request['title']) . ($request['year'] ? ' <span class="pr-muted">(' . $e($request['year']) . ')</span>' : '') . '</div>'
-                    . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$what, $when]))) . '</div></div>' . $badge($request['status']) . '</div>';
             }
             $html .= '</div>';
         }
@@ -579,6 +624,8 @@ trait Requests
             . "$c .pr-card{background:hsl(var(--color-background-secondary));border:1px solid hsl(var(--color-neutral));border-radius:1rem;padding:1.1rem 1.3rem}"
             . "$c .pr-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}$c .pr-tabs a{padding:.4rem .9rem;border-radius:9999px;border:1px solid hsl(var(--color-neutral));font-size:.9rem}"
             . "$c .pr-tabs a.pr-active{background:hsl(var(--color-primary));border-color:hsl(var(--color-primary));color:hsl(var(--color-background))}"
+            . "$c .pr-views{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.25rem;border-bottom:1px solid hsl(var(--color-neutral))}$c .pr-views a{padding:.65rem .9rem;border-bottom:2px solid transparent;font-weight:600}$c .pr-views a[aria-current=page]{border-color:hsl(var(--color-primary));color:hsl(var(--color-primary))}"
+            . "$c .pr-search-clear{margin:-.6rem 0 .45rem;font-size:.85rem}$c .pr-search-clear a{display:inline-flex;min-height:2.75rem;align-items:center;text-decoration:underline}"
             . "$c .pr-flash{border-radius:.75rem;padding:.75rem 1rem;margin:0 0 1rem;border:1px solid}$c .pr-ok{border-color:hsl(142 60% 45%)}$c .pr-error{border-color:hsl(0 70% 55%)}"
             . "$c .pr-search{display:flex;gap:.6rem;margin:0 0 .5rem}$c .pr-search input{flex:1;min-width:0;padding:.7rem 1rem;border-radius:.75rem;border:1px solid hsl(var(--color-neutral));background:hsl(var(--color-background-secondary));color:inherit}"
             . "$c .pr-search button,$c .pr-button{display:inline-block;padding:.65rem 1.1rem;border-radius:.75rem;border:0;background:hsl(var(--color-primary));color:hsl(var(--color-background));font-weight:700;cursor:pointer;text-align:center}"

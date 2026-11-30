@@ -13,11 +13,11 @@ set -euo pipefail
 PAYMENTER="${1:-/opt/paymenter}"
 PAYMENTER="${PAYMENTER%/}"
 SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOURCE="$SOURCE_ROOT/extensions/Servers/Wizarr"
+SOURCE="$SOURCE_ROOT/extensions/Servers/Paywarr"
 EXTENSIONS="$PAYMENTER/extensions"
 TARGET="$EXTENSIONS/Servers/Wizarr"
 
-if [ ! -f "$SOURCE/Wizarr.php" ]; then
+if [ ! -f "$SOURCE/Paywarr.php" ]; then
   echo "Cannot find the extension at $SOURCE" >&2
   exit 1
 fi
@@ -40,6 +40,8 @@ fi
 rm -rf "$TARGET"
 mkdir -p "$TARGET"
 cp -r "$SOURCE"/. "$TARGET"/
+# Match Paymenter's saved extension identifier for upgrades and Paywarr Stats.
+mv "$TARGET/Paywarr.php" "$TARGET/Wizarr.php"
 
 # Same owner as the extensions Paymenter put there itself.
 chown -R --reference="$EXTENSIONS/Gateways/Stripe" "$TARGET"
@@ -48,6 +50,8 @@ chmod -R 755 "$TARGET"
 echo "Installed to $TARGET."
 sh "$SOURCE_ROOT/tools/paymenter-server-label.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-dashboard-hook.sh" "$PAYMENTER"
+sh "$SOURCE_ROOT/tools/paymenter-product-form.sh" "$PAYMENTER"
+sh "$SOURCE_ROOT/tools/paymenter-config-options.sh" "$PAYMENTER"
 
 if [ -f "$PAYMENTER/artisan" ] && command -v php >/dev/null 2>&1; then
   # As the user that owns storage/ (usually www-data): run as root, artisan can

@@ -69,7 +69,16 @@ trait Seerr
      */
     public function seerrPlan(array $productSettings, array $properties): ?array
     {
-        $value = strtolower(trim((string) self::requestsChoice($properties)));
+        return self::requestPackagePlan(self::requestsChoice($properties))
+            ?? ($this->truthy($productSettings['seerr_included'] ?? false) || $this->config('requests_page_for') === 'all'
+                ? ['limit' => null, 'days' => null]
+                : null);
+    }
+
+    /** Parses a selected request package before applying product or shop defaults. */
+    public static function requestPackagePlan(?string $choice): ?array
+    {
+        $value = strtolower(trim((string) $choice));
         $default = ['limit' => null, 'days' => null];
 
         if (in_array($value, ['ja', 'yes', 'y', '1', 'true', 'on'], true)) {
@@ -82,8 +91,7 @@ trait Seerr
             return ['limit' => (int) $match[1], 'days' => isset($match[2]) && (int) $match[2] > 0 ? (int) $match[2] : 7];
         }
 
-        // No (or no option): only if the product includes requests, or the server gives them to everyone.
-        return $this->truthy($productSettings['seerr_included'] ?? false) || $this->config('requests_page_for') === 'all' ? $default : null;
+        return null;
     }
 
     /**

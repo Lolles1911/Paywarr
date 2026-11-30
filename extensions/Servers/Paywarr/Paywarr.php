@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.2.0',
+    version: '2.3.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -376,14 +376,14 @@ class Wizarr extends Server
             ],
             [
                 'name' => 'requests_page_for',
-                'label' => 'Requests: who may request',
+                'label' => 'Who can request titles?',
                 'type' => 'select',
                 'default' => 'buyers',
                 'options' => [
-                    ['value' => 'buyers', 'label' => 'Customers who bought requests (the "requests" option, or "Requests included")'],
-                    ['value' => 'all', 'label' => 'Every active customer on this server'],
+                    ['value' => 'buyers', 'label' => 'Customers with requests included or purchased'],
+                    ['value' => 'all', 'label' => 'All active subscriptions'],
                 ],
-                'description' => 'Who gets the Requests tab in the client area, and requests in Seerr or Silo. "Every active customer" gives requests with the default limit to all subscriptions here.',
+                'description' => 'Controls who gets the Requests page. All active subscriptions use the default Seerr or Silo limit unless the subscription has a request package.',
             ],
             [
                 'name' => 'more_requests_url',
@@ -416,7 +416,7 @@ class Wizarr extends Server
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:5055',
-                'description' => 'Optional. Only for selling Seerr as an add-on. See the README.',
+                'description' => 'The Seerr address Paymenter connects to. Use this for included requests and paid request add-ons.',
             ],
             [
                 'name' => 'seerr_public_url',
@@ -916,6 +916,9 @@ class Wizarr extends Server
         $serverField = $reachable && $servers
             ? ['type' => 'select', 'multiple' => true, 'database_type' => 'array', 'options' => $servers]
             : ['type' => 'text', 'placeholder' => '1', 'hint' => 'The media connection could not be read. Check it in Servers.'];
+        if ($this->isOwn() || $this->isSilo()) {
+            $serverField['default'] = $serverField['type'] === 'select' ? ['1'] : '1';
+        }
 
         $libraryField = $reachable && $libraries
             ? ['type' => 'select', 'multiple' => true, 'database_type' => 'array', 'options' => $libraries]
@@ -926,20 +929,20 @@ class Wizarr extends Server
                 'name' => 'server_ids',
                 'label' => 'Main media server',
                 'required' => true,
-                'description' => 'The main server included in the product. Use Additional media servers to include other connections.',
+                'description' => 'The server that provides the main connection.',
             ] + $serverField,
             [
                 'name' => 'library_ids',
                 'label' => 'Libraries',
                 'required' => false,
-                'description' => 'Leave empty for the default libraries of the server.',
+                'description' => 'Leave empty to use the server’s default libraries.',
             ] + $libraryField,
             ...$this->additionalServerFields((array) $values),
             [
                 'name' => 'link_lifetime',
-                'label' => 'Invitation link is valid for',
+                'label' => 'Invitation expiry',
                 'type' => 'select',
-                'required' => true,
+                'required' => false,
                 'default' => '7',
                 'options' => [
                     ['value' => '1', 'label' => '1 day'],
@@ -947,7 +950,7 @@ class Wizarr extends Server
                     ['value' => '30', 'label' => '30 days'],
                     ['value' => 'never', 'label' => 'Until used'],
                 ],
-                'description' => 'Applies to Plex, Jellyfin and Emby. Silo sets the expiry of its own links. Customers can renew an expired link from the client area.',
+                'description' => 'Default: 7 days. Applies to Plex, Jellyfin and Emby links.',
             ],
             [
                 'name' => 'login_url',
@@ -1014,15 +1017,14 @@ class Wizarr extends Server
                 'name' => 'seerr_included',
                 'label' => 'Requests included',
                 'type' => 'checkbox',
-                'description' => 'Every subscription on this product can request movies and shows: through Seerr for Plex, Jellyfin and Emby, or directly in Silo. '
-                    . 'Leave off to sell requests as an add-on instead (a configurable option with environment variable "requests", see the README).',
+                'description' => 'Give active subscriptions access to Requests. Plex, Jellyfin and Emby use Seerr. Silo handles requests itself. For a paid add-on, use the configurable option "requests".',
             ],
             $this->discordRoleField(),
             [
                 'name' => 'require_discord',
                 'label' => 'Require Discord membership',
                 'type' => 'checkbox',
-                'description' => 'Only members of your Discord server can buy this product. Needs the Discord settings on the server.',
+                'description' => 'Only Discord members can buy this product. Set up Discord in Paywarr Settings.',
             ],
         ];
     }

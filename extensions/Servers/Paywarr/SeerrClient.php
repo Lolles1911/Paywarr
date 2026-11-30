@@ -229,15 +229,22 @@ class SeerrClient
     public function requestDiscover(int $user): array
     {
         $rows = [];
+        $lastError = null;
+        $answered = false;
         foreach (['trending' => '/discover/trending', 'popular_movies' => '/discover/movies', 'popular_series' => '/discover/tv', 'upcoming_movies' => '/discover/movies/upcoming'] as $key => $path) {
             try {
                 $items = $this->requestRows(($this->call('get', $path . '?page=1', asUser: $user) ?? [])['results'] ?? []);
+                $answered = true;
             } catch (SeerrException $e) {
-                $items = [];
+                $lastError = $e;
+                continue;
             }
             if ($items) {
                 $rows[] = ['key' => $key, 'items' => array_slice($items, 0, 20)];
             }
+        }
+        if (!$answered && $lastError !== null) {
+            throw $lastError;
         }
 
         return $rows;

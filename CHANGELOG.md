@@ -3,6 +3,22 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.3.0 (2026-11-30)
+
+- **Simpler product setup.** Pick the main connection once. Additional
+  library fields appear when you add a server, and optional settings are
+  grouped under **Advanced settings**.
+- **Requests and tracking.** Customers can search in **Find titles** and
+  track requests in **My requests**. TV requests require a season selection.
+- **Request packages in Config Options.** Set up the option and enter a
+  quota and period from the form. Paymenter still handles the package price
+  and subscription upgrades.
+- **Repository layout.** The Paywarr source is under
+  `extensions/Servers/Paywarr`. Installation uses Paymenter's existing
+  extension ID so saved servers and Paywarr Stats keep working.
+  On v2.2.0 and earlier, use the Docker update or the installer directly if
+  the in-app update checker still points to the previous source path.
+
 ## 2.2.0 (2026-11-30)
 
 - **Plex sign-in in the server form.** Sign in with the Plex owner account

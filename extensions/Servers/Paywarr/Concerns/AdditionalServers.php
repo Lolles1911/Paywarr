@@ -82,12 +82,13 @@ trait AdditionalServers
             return [];
         }
         $connections = $this->additionalConnections();
-        if (!$connections && empty($values['additional_server_ids'])) {
+        $selected = $this->idList($values['additional_server_ids'] ?? null);
+        if (!$connections && !$selected) {
             return [];
         }
 
         $libraries = [];
-        foreach ($this->idList($values['additional_server_ids'] ?? null) as $id) {
+        foreach ($selected as $id) {
             if (!isset($connections[$id])) {
                 continue;
             }
@@ -107,7 +108,7 @@ trait AdditionalServers
         return [$this->additionalServersField($connections), [
             'name' => 'additional_library_ids',
             'label' => 'Libraries on additional servers',
-            'type' => 'select', 'multiple' => true, 'database_type' => 'array', 'options' => $libraries,
+            'type' => 'select', 'multiple' => true, 'database_type' => 'array', 'default' => [], 'options' => $libraries,
             'description' => 'Choose the included libraries on each additional server. A server with no selections uses its default libraries.',
         ]];
     }
@@ -122,8 +123,29 @@ trait AdditionalServers
         return [
             'name' => 'additional_server_ids', 'label' => 'Additional media servers',
             'type' => 'select', 'multiple' => true, 'database_type' => 'array', 'live' => true, 'options' => $options,
-            'description' => 'Everyone who buys this product gets a separate invitation for each selected server.',
+            'description' => 'Optional. Each selected server gets its own invitation.',
         ];
+    }
+
+    public function usesProductInvitationExpiry(array $values): bool
+    {
+        if (!$this->isSilo()) {
+            return true;
+        }
+
+        $connections = $this->additionalConnections();
+        foreach ($this->idList($values['additional_server_ids'] ?? null) as $id) {
+            if (isset($connections[$id]) && !$connections[$id]['ext']->isSilo()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasSelectedAdditionalServers(array $values): bool
+    {
+        return (bool) $this->idList($values['additional_server_ids'] ?? null);
     }
 
     private function additionalLibraryIds(array $settings): array

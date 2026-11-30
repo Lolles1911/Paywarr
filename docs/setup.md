@@ -54,8 +54,9 @@ bash /opt/paywarr/install.sh /opt/paymenter          # regular install or LXC
 bash /opt/paywarr/install.sh /path/to/compose-folder  # Docker
 ```
 
-The script copies the extension to `<folder>/extensions/Servers/Wizarr/` and
-replaces any earlier version.
+The script copies the Paywarr source to `<folder>/extensions/Servers/Wizarr/`
+under Paymenter's existing extension ID. That ID is used by saved servers
+and Paywarr Stats.
 
 - **Regular install or LXC:** it also reloads Paymenter (clears the caches and
   restarts the queue workers) as the owner of `storage/`, usually `www-data`.
@@ -120,8 +121,8 @@ Seerr, Tracearr, Sonarr/Radarr and reminders live under
 
 | Field | What |
 |---|---|
-| Main media server | Select the media server from that connection |
-| Additional media servers | Include other Paywarr connections in the same product. Each gets its own invitation |
+| Server | Select the main Paywarr connection. The Paywarr image uses this as the main media server automatically |
+| Additional media servers | Include other Paywarr connections. Library selection appears after you add a server |
 | Libraries | Choose libraries for the main and additional connections. An empty selection uses that server's defaults |
 | Invitation link is valid for | Expiry for Plex, Jellyfin and Emby links. Set Silo link expiry in Silo |
 | Where customers watch | Optional fallback for the Open button in the client area. Each connection can supply a Customer URL |

@@ -9,14 +9,14 @@ who have bought it can log in to Seerr.
 
 | Happens | Seerr |
 |---|---|
-| The add-on is bought and the customer has created their Jellyfin user | The customer is imported into Seerr with Seerr's default permissions |
+| The add-on is bought and the customer's media account is ready | The customer is imported into Seerr with the selected request limit and Seerr's default permissions |
 | The subscription is suspended | The account is kept but loses all permissions (Seerr keeps people logged in for 30 days) |
 | Paid again | The permissions come back |
 | Cancelled, or the add-on deselected | The Seerr account is deleted, and with it the customer's requests in Seerr |
 
-The import happens as soon as the customer has created their user and opens a
-page in the client area, otherwise at the next full hour at the latest. Only
-works with Jellyfin/Emby, not Plex.
+The import starts after the customer creates their Jellyfin or Emby user,
+or accepts their Plex share. Paywarr checks when the customer opens the client
+area and during its hourly sync.
 
 **Customers who already had a Seerr account are not touched**, not even
 deleted when the add-on ends. Clean them up once in Seerr before you start.
@@ -36,7 +36,14 @@ deleted when the add-on ends. Clean them up once in Seerr before you start.
 5. Admin → Paywarr → Settings → Connections: fill in **Seerr URL (internal)**,
    **Seerr URL (public)** and **Seerr API key**. Run **Test Connection** on the
    media server under **Servers**.
-6. Admin → Configurable Options → New:
+6. In **Admin → Config Options → New**, choose **Set up request packages** to
+   fill in the Paywarr key, the option type and the upgrade setting. Select
+   the subscription products, then open **Options**. Open each choice and
+   use **Set quota** to select the access level or enter a count and a period
+   in days. Set the price for that choice under **Pricing**.
+
+   If your installation uses Paymenter's standard form without the Paywarr
+   controls, enter the configuration manually:
    - Type: **Select** (a checkbox can't be added later in Paymenter)
    - **Upgradable**: on, so the customer can add or remove it later
    - Environment Variable: **`requests`** (`seerr`, as it was called before
@@ -102,6 +109,11 @@ The number before `/` is the limit, the one after it the days (7 when left
 out); write a single request a week as `1/7`, since `1` means Yes. Movies and
 TV get the same limit, and Seerr counts each TV season as one request.
 
+**No request package** still allows requests when the product already has
+**Requests included** enabled or the shop grants requests to all active
+subscriptions. Give the option's price the same billing period as the
+subscription when you want it to be billed with each renewal.
+
 - The limit is set on the customer's own Seerr account and shown in the
   client area ("Requests: 5 movies and 5 TV seasons every 7 days").
 - Changing package (upgrade/downgrade) changes the limit at once; nothing else
@@ -125,8 +137,8 @@ bar (`/wizarr/requests`), a request page inside Paymenter:
   available*, *Requested* or *Processing*; the others have a **Request**
   button. For a show the customer chooses the seasons (on Silo, in Silo).
 - **Discover:** rows of trending, popular and upcoming movies and shows.
-- **My requests:** their own, with their state (requested, approved,
-  processing, available, declined).
+- **My requests:** a separate view for tracking the customer's own requests.
+  Paywarr opens it after sending a request so the customer can see its status.
 - With subscriptions on more than one server, a tab per library.
 
 **With Seerr** everything happens as the customer (Seerr's `X-API-User`), so
@@ -141,12 +153,12 @@ approval rules apply. The link uses the connection’s **Customer URL**. Enable
 **Allow requests** in Silo under **Admin → Settings → Requests** to populate
 search and Discover.
 
-**Who may request** is a server setting, *Requests: who may request*:
+Set **Who can request titles?** under **Paywarr → Settings → Shop**.
 
 | Setting | Who gets the tab, and requests in Seerr or Silo |
 |---|---|
-| Customers who bought requests (default) | Subscriptions with the `requests` option, or *Requests included* on the product |
-| Every active customer on this server | Every active subscription on the server, with the default limit |
+| Customers with requests included or purchased (default) | Subscriptions with the `requests` option, or **Requests included** on the product |
+| All active subscriptions | Every active subscription with a connected Seerr or Silo account. The default limit applies unless the subscription has a request package |
 
 ### Extra requests (top-ups)
 
@@ -154,11 +166,10 @@ Customers who have used up their requests can buy more:
 
 1. Create a product, e.g. "Extra request", on the same server, with a
    **one-time** price per request and **Allow quantity: combined**, so the
-   customer chooses how many. (The product page asks for a media server too;
-   choose any, it isn't used.)
+   customer chooses how many.
 2. On the product, set **Extra requests (top-up product)** to how many one of
    it gives, e.g. `1`.
-3. On the server, put the product's page in **Requests: link to buy more**.
+3. In **Paywarr → Settings → Shop**, put the product's page in **Requests: link to buy more**.
    The Requests tab then shows **Buy more requests** when the limit is used.
 
 When paid, the requests are added to the customer's package (number × quantity)
