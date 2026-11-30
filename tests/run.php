@@ -3463,6 +3463,76 @@ test('Requests tab (Seerr): a movie and seasons are requested as the customer, a
     tellsCustomer(fn () => ext()->placeRequest($sources, 999, 'movie', 949), 'can\'t be requested', 'another customer\'s library');
 });
 
+/** Move the persisted deadlines without waiting for the hourly job. */
+function ageRequestRefunds(Service $service, int $days): void
+{
+    foreach ($service->propertyArray() as $key => $value) {
+        if (str_starts_with($key, 'paywarr_request_refund:')) {
+            $receipt = json_decode($value, true, flags: JSON_THROW_ON_ERROR);
+            $receipt['created'] = time() - $days * 86400;
+            $receipt['due'] = $receipt['created'] + $receipt['wait_days'] * 86400;
+            $service->properties()->updateOrCreate(['key' => $key], ['name' => 'Request refund', 'value' => json_encode($receipt, JSON_THROW_ON_ERROR)]);
+        }
+    }
+    $service->unsetRelation('properties');
+}
+
+test('Request refunds: expired movie quota is returned once and stays in request history', function () {
+    [$service] = seerrTabCustomer('10/30');
+    $service->product->server->settings['request_refund_days'] = 14;
+    $ext = ext(seerrSettings());
+    $ext->placeRequest([tabSource($service)], $service->id, 'movie', 603);
+    $ext->placeRequest([tabSource($service)], $service->id, 'movie', 5);
+    $ext->syncSeerr($service, settings(), props($service), 'active');
+    same([10, 10], array_column($ext->requestQuotaOf(tabSource($service))['parts'], 'limit'), 'no quota increase before the deadline');
+    $data = $ext->requestsData(tabSource($service), view: 'mine');
+    ok(str_contains($ext->requestsHtml($data), 'Refund check:'), 'deadline in the customer history');
+
+    ageRequestRefunds($service, 15);
+    // A failed request still counts in Seerr. Keep its history and restore only its movie credit.
+    $requests = state()['seerr']['requests'];
+    $requests[0]['status'] = 4;
+    $requests[1]['status'] = 5;
+    $requests[1]['media']['status'] = 5;
+    stub('/_test/set', ['seerr' => ['requests' => $requests, 'request_detail_down' => true]]);
+    $ext->reconcileSeerr([$service]);
+    ok(str_contains(implode(' ', Log::$warnings), '503'), 'the hourly job records the outage and will retry');
+    same([10, 10], array_column($ext->requestQuotaOf(tabSource($service))['parts'], 'limit'), 'no invented refund during an outage');
+    stub('/_test/set', ['seerr' => ['request_detail_down' => false]]);
+    $ext->reconcileSeerr([$service]);
+    $data = $ext->requestsData(tabSource($service), view: 'mine');
+    same([11, 10], array_column($data['quota']['parts'], 'limit'), 'only one movie credit');
+    same([0, 1], array_column($data['mine'], 'returned'), 'the delivered film keeps its charge and native history is preserved');
+    ok(str_contains($ext->requestsHtml($data), 'Credits returned: 1'), 'refund is visible');
+    $writes = quotaPosts();
+    $ext->syncSeerr($service, settings(), props($service), 'active');
+    same($writes, quotaPosts(), 'retries do not inflate the quota or rewrite it');
+
+    ageRequestRefunds($service, 31);
+    $ext->syncSeerr($service, settings(), props($service), 'active');
+    same([10, 10], array_column($ext->requestQuotaOf(tabSource($service))['parts'], 'limit'), 'the offset expires with the original quota period');
+});
+
+test('Request refunds: a series still airing waits, then returns its requested season units', function () {
+    [$service] = seerrTabCustomer('10/30');
+    $service->product->server->settings['request_refund_days'] = 7;
+    $ext = ext(seerrSettings());
+    $ext->placeRequest([tabSource($service)], $service->id, 'tv', 1396, [2, 3]);
+    ageRequestRefunds($service, 8);
+    stub('/_test/set', ['seerr' => ['episode_dates' => ['3' => [['airDate' => date('Y-m-d', time() + 86400)]]]]]);
+    $ext->syncSeerr($service, settings(), props($service), 'active');
+    same([10, 10], array_column($ext->requestQuotaOf(tabSource($service))['parts'], 'limit'), 'known future release defers the check');
+    ageRequestRefunds($service, 20);
+    stub('/_test/set', ['seerr' => ['episode_dates' => (object) []]]);
+    $ext->syncSeerr($service, settings(), props($service), 'active');
+    same([10, 12], array_column($ext->requestQuotaOf(tabSource($service))['parts'], 'limit'), 'only the two charged season units are returned');
+    $requests = state()['seerr']['requests'];
+    $requests[0]['status'] = 3;
+    stub('/_test/set', ['seerr' => ['requests' => $requests]]);
+    $ext->syncSeerr($service, settings(), props($service), 'active');
+    same([10, 10], array_column($ext->requestQuotaOf(tabSource($service))['parts'], 'limit'), 'decline already releases the native usage');
+});
+
 test('Requests tab (Seerr): the customer\'s own limit decides', function () {
     [$service] = seerrTabCustomer('1/7');
     $sources = [tabSource($service)];

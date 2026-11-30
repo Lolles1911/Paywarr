@@ -176,6 +176,25 @@ Set **Who can request titles?** under **Paywarr → Settings → Shop**.
 | Customers with requests included or purchased (default) | Subscriptions with the `requests` option, or **Requests included** on the product |
 | All active subscriptions | Every active subscription with a connected Seerr or Silo account. The default limit applies unless the subscription has a request package |
 
+### Return credits for undelivered requests
+
+In **Paywarr → Settings → Shop**, set **Requests: return unused credits after
+(days)** to enable this for new requests submitted through Paywarr to a managed
+Seerr account. Use a deadline shorter than your finite package period. For
+example, choose 14 days for a package with a 30-day window. An empty setting
+leaves the feature off for new requests.
+
+Paywarr checks requests hourly. It returns one movie credit or one credit per
+undelivered season, using Seerr's status for the selected library. Announced
+future releases postpone the check. Once the original request ages out of
+Seerr's rolling window or stops counting there, the temporary quota offset
+ends. The film or season request stays in Seerr. **My requests** shows the
+check date and the credits returned.
+
+This applies to finite packages with an explicit period. Seerr keeps its own
+season-based accounting. Silo, direct requests in Seerr and episodes priced
+individually use their existing rules.
+
 ### Extra requests (top-ups)
 
 Customers who have used up their requests can buy more:

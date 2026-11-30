@@ -462,12 +462,19 @@ trait Seerr
         // The request limit the customer bought, sent only when it changes.
         if ($state === 'active') {
             $plan = $this->withExtraRequests($this->seerrPlan($productSettings, $properties), $properties);
+            [$bonus, $refunds] = $this->reviewRequestRefunds($service, $properties, $instance, $managed, $seerr, $plan);
             $key = $this->quotaKey($plan);
+            if ($bonus['movie'] || $bonus['tv']) {
+                $key .= '|' . $bonus['movie'] . '|' . $bonus['tv'];
+            }
             // Nothing stored means Seerr's defaults, as a freshly imported user has.
             $stored = (string) ($properties[self::PROP_SEERR_QUOTA] ?? '');
             if (($stored === '' ? 'default' : $stored) !== $key) {
-                $seerr->setQuota($managed, $plan['limit'], $plan['days']);
+                $seerr->setQuota($managed, $plan['limit'], $plan['days'], $bonus['movie'], $bonus['tv']);
                 $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_QUOTA, 'Seerr request limit', $key);
+            }
+            foreach ($refunds as $property => $refund) {
+                $this->setProperty($service, $property, 'Request refund', json_encode($refund, JSON_THROW_ON_ERROR));
             }
         }
     }

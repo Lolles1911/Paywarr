@@ -379,6 +379,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(403, {"message": "You do not have permission to view this user's requests."})
             rows = [r for r in reversed(st["requests"]) if not by or r["requestedBy"] == by][: int((q.get("take") or ["10"])[0])]
             return self.send_json(200, {"pageInfo": {"results": len(rows)}, "results": rows})
+        if method == "GET" and len(parts) == 2 and parts[0] == "request" and parts[1].isdigit():
+            if st.get("request_detail_down"):
+                return self.send_json(503, {"message": "Request details unavailable."})
+            request = next((r for r in st["requests"] if r["id"] == int(parts[1])), None)
+            return self.send_json(200, request) if request else self.send_json(404, {})
         if method == "POST" and path == "/request":
             u = find(acting)
             if acting == 1 or not u or not (u["permissions"] & 32):
@@ -402,7 +407,7 @@ class Handler(BaseHTTPRequestHandler):
             q = quota_of(u, "movie" if kind == "movie" else "tv")
             if q.get("limit") and q["used"] + (1 if kind == "movie" else len(seasons)) > q["limit"]:
                 return self.send_json(403, {"message": "Quota exceeded."})
-            r = {"id": st["next_request"], "status": 1, "createdAt": "2026-11-15T10:00:00.000Z", "requestedBy": acting, "type": kind,
+            r = {"id": st["next_request"], "status": 1, "createdAt": now().isoformat(), "requestedBy": acting, "type": kind,
                  "media": {"tmdbId": entry["id"], "mediaType": kind, "status": 2},
                  "seasons": [{"id": n, "seasonNumber": n, "status": 1} for n in seasons]}  # as entity/SeasonRequest
             st["next_request"] += 1
@@ -419,6 +424,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and len(parts) == 2 and parts[0] in ("movie", "tv") and parts[1].isdigit():
             hit = next((r for r in SEERR_CATALOG if r["id"] == int(parts[1]) and r["mediaType"] == parts[0]), None)
             return self.send_json(200, with_state(hit)) if hit else self.send_json(404, {"message": "Unable to retrieve"})
+        if method == "GET" and len(parts) == 4 and parts[0] == "tv" and parts[2] == "season":
+            return self.send_json(200, {"episodes": st.get("episode_dates", {}).get(parts[3], [])})
         if method == "GET" and path == "/settings/main":
             # server/constants/server.ts: PLEX = 1, JELLYFIN = 2, EMBY = 3
             return self.send_json(200, {"mediaServerType": {"plex": 1, "jellyfin": 2, "emby": 3}.get(st["media"], 4), "applicationTitle": "Seerr"})

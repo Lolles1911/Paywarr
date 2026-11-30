@@ -72,6 +72,7 @@ class Wizarr extends Server
     use Concerns\Trials;
     use Concerns\Seerr;
     use Concerns\Requests;
+    use Concerns\RequestRefunds;
     use Concerns\Reports;
     use Concerns\Health;
     use Concerns\Discord;
@@ -403,6 +404,14 @@ class Wizarr extends Server
                 'required' => false,
                 'placeholder' => 'https://shop.example.com/products/extras/extra-requests',
                 'description' => 'Optional. The page of your extra requests product (see "Extra requests" in the README). Shown on the Requests tab as "Buy more requests".',
+            ],
+            [
+                'name' => 'request_refund_days',
+                'label' => 'Requests: return unused credits after (days)',
+                'type' => 'number',
+                'required' => false,
+                'validation' => 'nullable|integer|min:1|max:365',
+                'description' => 'Optional. For Paywarr requests sent to Seerr with a finite package. The deadline must be shorter than the package period. Empty leaves automatic returns off.',
             ],
             [
                 'name' => 'report_department',

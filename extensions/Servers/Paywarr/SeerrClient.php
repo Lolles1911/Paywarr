@@ -135,16 +135,16 @@ class SeerrClient
      * settings, and empties whatever is not sent, so those are read first and
      * sent back unchanged.
      */
-    public function setQuota(int $id, ?int $limit, ?int $days): void
+    public function setQuota(int $id, ?int $limit, ?int $days, int $movieCredits = 0, int $seasonCredits = 0): void
     {
         $current = $this->call('get', '/user/' . $id . '/settings/main') ?? [];
         $keep = array_intersect_key($current, array_flip([
             'username', 'email', 'locale', 'discoverRegion', 'streamingRegion', 'originalLanguage', 'watchlistSyncMovies', 'watchlistSyncTv',
         ]));
         $this->call('post', '/user/' . $id . '/settings/main', $keep + [
-            'movieQuotaLimit' => $limit,
+            'movieQuotaLimit' => $limit > 0 ? $limit + $movieCredits : $limit,
             'movieQuotaDays' => $days,
-            'tvQuotaLimit' => $limit,
+            'tvQuotaLimit' => $limit > 0 ? $limit + $seasonCredits : $limit,
             'tvQuotaDays' => $days,
         ]);
     }
@@ -297,6 +297,7 @@ class SeerrClient
             $title = $this->titleCached($type, $tmdb);
             $media = (int) ($request['media']['status'] ?? 1);
             $mine[] = [
+                'id' => (int) ($request['id'] ?? 0),
                 'type' => $type, 'tmdb' => $tmdb,
                 'title' => $title['title'] ?? '#' . $tmdb, 'year' => $title['year'] ?? null,
                 'poster' => isset($title['posterPath']) ? self::poster($title['posterPath']) : null,
@@ -321,13 +322,44 @@ class SeerrClient
      * Requests a movie, or a show's seasons ("all", or numbers), as the user.
      * Seerr's own rules apply: their permission, limit and auto-approval.
      */
-    public function createRequest(int $user, string $type, int $tmdb, array|string $seasons = 'all'): void
+    public function createRequest(int $user, string $type, int $tmdb, array|string $seasons = 'all'): array
     {
         $body = ['mediaType' => $type, 'mediaId' => $tmdb, 'is4k' => false];
         if ($type === 'tv') {
             $body['seasons'] = $seasons;
         }
-        $this->call('post', '/request', $body, asUser: $user);
+        return $this->call('post', '/request', $body, asUser: $user) ?? [];
+    }
+
+    /** Returns only a request owned by the specified Seerr account. */
+    public function ownRequest(int $user, int $id): ?array
+    {
+        $request = $this->call('get', '/request/' . $id, notFound: true);
+        $owner = $request['requestedBy'] ?? null;
+        if ((int) ($request['id'] ?? 0) !== $id || (int) (is_array($owner) ? ($owner['id'] ?? 0) : $owner) !== $user) {
+            return null;
+        }
+
+        return $request;
+    }
+
+    /** The newest announced release date of the movie or the requested seasons. */
+    public function requestReleaseDate(string $type, int $tmdb, array $seasons): int
+    {
+        if ($type === 'movie') {
+            $movie = $this->call('get', '/movie/' . $tmdb) ?? [];
+
+            return strtotime((string) ($movie['releaseDate'] ?? '')) ?: 0;
+        }
+        $latest = 0;
+        foreach ($seasons as $season) {
+            $details = $this->call('get', '/tv/' . $tmdb . '/season/' . $season) ?? [];
+            foreach ([$details['airDate'] ?? '', ...array_column($details['episodes'] ?? [], 'airDate')] as $date) {
+                $latest = max($latest, strtotime((string) $date) ?: 0);
+            }
+        }
+
+        return $latest;
     }
 
     /** @var array<string, ?array> */

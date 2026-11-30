@@ -331,7 +331,7 @@ trait Requests
             $seerr = $this->requestSeerr($source);
             $data['quota'] = $read(fn () => $seerr->requestQuota($user), null);
             if (in_array($view, ['all', 'mine'], true)) {
-                $data['mine'] = $read(fn () => $seerr->myRequests($user), null);
+                $data['mine'] = $read(fn () => $this->attachRequestRefunds($source, $seerr->myRequests($user)), null);
             }
             if (in_array($view, ['mine', 'quota'], true)) {
                 return $data;
@@ -380,7 +380,7 @@ trait Requests
             throw new DisplayException(self::t('That can\'t be requested right now.'));
         }
         try {
-            $this->requestSeerr($source)->createRequest((int) $source['user'], $type, $tmdb, $seasons);
+            $receipt = $this->requestSeerr($source)->createRequest((int) $source['user'], $type, $tmdb, $seasons);
         } catch (SeerrException|WizarrException $e) {
             $status = $e instanceof SeerrException ? $e->status : $e->status;
             Log::info('Wizarr: request by service ' . $serviceId . ' refused: ' . $e->getMessage());
@@ -389,6 +389,12 @@ trait Requests
                 $status === 403 || $status === 429 => self::t('You can\'t request more right now: your limit is used, or requests are off for your account.'),
                 default => self::t('The request couldn\'t be sent right now. Please try again shortly.'),
             });
+        }
+        try {
+            $this->recordRequestRefund($source, $receipt, $type, $tmdb);
+        } catch (Throwable $e) {
+            // Seerr already accepted the request. Keep the successful response to the customer.
+            Log::warning('Paywarr: could not record the refund deadline for service ' . $serviceId . ': ' . $e->getMessage());
         }
     }
 
@@ -590,10 +596,16 @@ trait Requests
                         1 => self::t('Season :n', ['n' => $request['seasons'][0]]),
                         default => self::t('Seasons :list', ['list' => implode(', ', $request['seasons'])]),
                     } : self::t('Movie');
+                    $refund = '';
+                    if (!empty($request['returned'])) {
+                        $refund = self::t('Credits returned: :n', ['n' => $request['returned']]);
+                    } elseif (($request['returned'] ?? null) === null && !empty($request['refund_due'])) {
+                        $refund = self::t('Refund check: :date', ['date' => date(self::t('M j, Y'), $request['refund_due'])]);
+                    }
                     $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
                         . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'
                         . '<div class="pr-grow"><div class="pr-title">' . $e($request['title']) . ($request['year'] ? ' <span class="pr-muted">(' . $e($request['year']) . ')</span>' : '') . '</div>'
-                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$request['library_label'] ?? null, $what, $when]))) . '</div></div>' . $badge($request['status']) . '</div>';
+                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$request['library_label'] ?? null, $what, $when, $refund]))) . '</div></div>' . $badge($request['status']) . '</div>';
                 }
                 $html .= '</div>';
             }

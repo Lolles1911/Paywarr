@@ -3,6 +3,11 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Optionally return unused movie and season credits for Paywarr requests sent
+  to Seerr. Customers can see the deadline and returned credits in **My requests**.
+
 ## 2.5.0 (2026-11-30)
 
 - Docker publishing waits for a fresh installation, an upgrade from `latest`,
