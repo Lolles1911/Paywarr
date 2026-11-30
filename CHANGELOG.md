@@ -3,7 +3,7 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.8.0 (2026-11-30)
 
 - Paywarr overview brings the admin pages together by task. Shop settings and
   product settings are grouped into collapsible sections, with Requests in
