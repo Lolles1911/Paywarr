@@ -105,10 +105,11 @@ doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 ## Plex share audit
 
 Set up Plex subscriptions in **Admin → Servers** by choosing **Plex** under **Connection type**.
-The optional audit compares Plex shares with Paywarr subscriptions. To show
-**Plex share audit** in the Paywarr menu, fill in **Plex audit URL** and
-**Plex audit token** in **Paywarr → Settings → Connections**. Existing audit
-connections appear there automatically. The audit page can test its connection
+The optional audit compares Plex shares with Paywarr subscriptions. Open
+**Plex share audit** (at `/admin/paywarr-plex` before it appears in the menu),
+use **Sign in with Plex**, then choose a reachable server under **Find Plex**.
+For manual setup, enter **Plex audit URL** and **Plex audit token** in
+**Paywarr → Settings → Connections**. The audit page can test its connection
 and change the saved server.
 
 | Shown | Means |

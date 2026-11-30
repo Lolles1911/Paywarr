@@ -36,9 +36,14 @@ To offer both Jellyfin and Emby, add a separate Paywarr connection for each.
 
 In **Admin → Servers → New server**, select the **Paywarr** extension, set
 **Connection type** to **Plex**.
-Enter the internal Plex server URL, the address customers use to watch (for
-example `https://app.plex.tv/`), and the server owner's token in **Plex token**. The PHP installation must include SimpleXML. Test the connection and
-select the libraries on the product.
+Use **Sign in with Plex** next to **Internal URL** to sign in as the Plex
+server owner. Return to Paymenter, continue, and choose a reachable address.
+Save the new server when the form is filled.
+
+For manual setup, enter the internal Plex server URL, the address customers
+use to watch (for example `https://app.plex.tv/`), and the server owner's token
+in **Plex token**. The PHP installation must include SimpleXML. Test the
+connection and select the libraries on the product.
 
 After payment, the customer opens **Get Plex access** in Paywarr and enters
 the email address of their Plex account. They accept the invitation in Plex.

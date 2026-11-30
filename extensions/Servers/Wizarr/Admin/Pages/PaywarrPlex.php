@@ -2,7 +2,6 @@
 
 namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
 
-use App\Admin\Resources\ServerResource;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -69,18 +68,6 @@ class PaywarrPlex extends Page implements HasTable
 
     public function content(Schema $schema): Schema
     {
-        $ext = $this->ext();
-        if (!static::shouldRegisterNavigation() && !session()->has('paywarr.plex.pin')) {
-            return $schema->components([
-                Section::make('Set up Plex access')->schema([
-                    Text::make('In Servers, choose Plex as the connection type. Add the internal URL, customer URL and server owner’s Plex token.'),
-                    Actions::make([
-                        Action::make('openServers')->label('Open Servers')->icon('ri-server-line')->url(ServerResource::getUrl()),
-                    ]),
-                ]),
-            ]);
-        }
-
         return $schema->components([
             // While a sign-in waits, the section asks at once and every few seconds (plexCheck): in this tab, and in the
             // Plex window when plex.tv sends it back here. The button is for a phone that paused the tab.
@@ -94,7 +81,8 @@ class PaywarrPlex extends Page implements HasTable
                     }),
                 ])->visible(fn () => session()->has('paywarr.plex.pin')),
             ]),
-            EmbeddedTable::make()->visible(fn () => $ext->plexConfigured()),
+            // On table pages Filament renders the header actions' dialogs inside the table.
+            EmbeddedTable::make(),
         ]);
     }
 
@@ -105,7 +93,9 @@ class PaywarrPlex extends Page implements HasTable
         }
         $ext = $this->ext();
         if (!$ext->plexConfigured()) {
-            return 'Set up subscription access under Servers. The share audit uses the optional Plex audit connection in Paywarr Settings.';
+            return filled($ext->config('plex_token'))
+                ? 'Plex sign-in is saved. Choose Find Plex and select a reachable server to load its shares.'
+                : 'To review Plex shares here, sign in with Plex and select a server. Set up customer access separately under Servers.';
         }
         $info = Cache::get('paywarr:plex:info');
 
@@ -149,8 +139,8 @@ class PaywarrPlex extends Page implements HasTable
                         $this->resetTable();
                     }),
             ])
-            ->emptyStateHeading('Nothing to show')
-            ->emptyStateDescription('No Plex shares or subscriptions match this view.');
+            ->emptyStateHeading(fn () => $this->ext()->plexConfigured() ? 'No matching Plex shares' : 'Plex audit is not connected')
+            ->emptyStateDescription(fn () => $this->ext()->plexConfigured() ? 'No Plex shares or subscriptions match this view.' : null);
     }
 
     /** @return array<string, string> */
@@ -161,6 +151,10 @@ class PaywarrPlex extends Page implements HasTable
 
     private function rows(?string $search, array $filters): array
     {
+        if (!$this->ext()->plexConfigured()) {
+            return [];
+        }
+
         try {
             $rows = Cache::remember(self::SYNC_CACHE, 60, fn () => $this->ext()->plexSync(PaywarrInventory::get()));
         } catch (Throwable $e) {
@@ -188,10 +182,6 @@ class PaywarrPlex extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         $ext = $this->ext();
-        if (!static::shouldRegisterNavigation() && !session()->has('paywarr.plex.pin')) {
-            return [];
-        }
-
         return [
             Action::make('signIn')->label('Sign in with Plex')->icon('ri-login-box-line')->color(fn () => $ext->plexConfigured() ? 'gray' : 'warning')
                 ->extraAttributes(['x-on:click' => "window.paywarrPlex = window.open('about:blank', 'paywarr-plex', 'width=600,height=720')"])
@@ -208,12 +198,13 @@ class PaywarrPlex extends Page implements HasTable
                     $this->js('if (window.paywarrPlex) { window.paywarrPlex.location = ' . Js::from($pin['url']) . ' } else { window.open(' . Js::from($pin['url']) . ') }');
                 }),
             Action::make('find')->label('Find Plex')->icon('ri-search-line')->color(fn () => $ext->config('plex_token') && !$ext->config('plex_url') ? 'warning' : 'gray')
+                ->visible(fn () => filled($ext->config('plex_token')))
                 ->modalHeading('Your Plex servers')->modalSubmitActionLabel('Use this one')
-                ->fillForm(fn () => ['network' => PlexClient::network(request()->getHost()) ?? '', 'server' => null])
+                ->fillForm(['server' => null])
                 ->schema(fn () => $this->findSchema())
                 ->action(function (array $data) {
                     $uri = (string) ($data['server'] ?? '');
-                    if (!preg_match('~^https?://[^\s/@]+$~', $uri)) {
+                    if (!in_array($uri, (array) session('paywarr.plex.found', []), true)) {
                         Notification::make()->title('Choose a server')->warning()->send();
 
                         return;
@@ -251,42 +242,25 @@ class PaywarrPlex extends Page implements HasTable
         ];
     }
 
-    /** The choices in "Find Plex": from the account when signed in, else on a network. */
+    /** The account's direct connections and their reachability from Paymenter. */
     private function findSchema(): array
     {
-        $ext = $this->ext();
-        $token = (string) $ext->config('plex_token');
-        if ($token !== '') {
-            try {
-                $found = Cache::remember('paywarr:plex:servers:' . hash('sha256', $token), 120, fn () => PlexClient::serversOf(Wizarr::plexClientId(), $token));
-                $help = $found === [] ? 'Your Plex account has no server of its own.' : 'From your Plex account, tried from Paymenter. Choose one it can reach.';
-            } catch (Throwable $e) {
-                $found = [];
-                $help = $e->getMessage();
-            }
-            session()->put('paywarr.plex.found', array_column(array_filter($found, fn ($s) => $s['ok']), 'uri'));
-
-            return [Select::make('server')->label('Found')->required()->helperText($help)
-                ->options(collect($found)->mapWithKeys(fn ($s) => [$s['uri'] => implode(' · ', array_filter([$s['name'], $s['uri'], $s['version'] !== '' ? 'Plex ' . $s['version'] : null,
-                    $s['local'] ? 'local' : null, $s['ok'] ? ($s['ms'] !== null ? $s['ms'] . ' ms' : null) : 'not reachable from Paymenter']))])->all())
-                ->disableOptionWhen(fn (string $value) => !in_array($value, (array) session('paywarr.plex.found', []), true))];
+        $token = (string) $this->ext()->config('plex_token');
+        try {
+            $found = Cache::remember('paywarr:plex:servers:' . hash('sha256', $token), 30, fn () => PlexClient::serversOf(Wizarr::plexClientId(), $token));
+            $reachable = array_column(array_filter($found, fn ($s) => $s['ok']), 'uri');
+            $help = $found === [] ? 'Plex did not list a direct connection for a server owned by this account.'
+                : ($reachable ? 'Choose an address Paymenter can reach.' : 'Paymenter could not reach these addresses. Check the network or use Address and token.');
+        } catch (Throwable $e) {
+            $found = $reachable = [];
+            $help = $e->getMessage();
         }
+        session()->put('paywarr.plex.found', $reachable);
 
-        return [
-            TextInput::make('network')->label('Network to look on')->placeholder('192.168.1')->live(onBlur: true)
-                ->helperText('The first three numbers of your network. Paymenter asks every address there on Plex\'s ports (only /identity, no token). Sign in with Plex first for the easy way.'),
-            Select::make('server')->label('Found')->required()
-                ->options(function ($get) {
-                    $network = PlexClient::network((string) $get('network'));
-                    if ($network === null) {
-                        return [];
-                    }
-                    $found = Cache::remember('paywarr:plex:scan:' . $network, 300, fn () => PlexClient::scan($network));
-
-                    return collect($found)->mapWithKeys(fn ($s) => [$s['uri'] => $s['uri'] . ($s['version'] !== '' ? ' · Plex ' . $s['version'] : '')])->all();
-                })
-                ->helperText('Empty: no Plex found there. Check the network, or use "Address and token".'),
-        ];
+        return [Select::make('server')->label('Found')->required()->helperText($help)
+            ->options(collect($found)->mapWithKeys(fn ($s) => [$s['uri'] => implode(' · ', array_filter([$s['name'], $s['uri'], $s['version'] !== '' ? 'Plex ' . $s['version'] : null,
+                $s['local'] ? 'local' : null, $s['ok'] ? ($s['ms'] !== null ? $s['ms'] . ' ms' : null) : 'not reachable from Paymenter']))])->all())
+            ->disableOptionWhen(fn (string $value) => !in_array($value, $reachable, true))];
     }
 
     /** Saves the address (and a typed token) after testing it. */

@@ -6,6 +6,7 @@ use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Wizarr\OwnClient;
+use Paymenter\Extensions\Servers\Wizarr\PlexServerCredential;
 use Throwable;
 
 /**
@@ -145,7 +146,12 @@ trait Settings
             return $global[$key] ?? null;
         }
 
-        return parent::config($key);
+        $value = parent::config($key);
+        if ($key === 'api_key' && is_string($value) && str_starts_with($value, PlexServerCredential::PREFIX)) {
+            return $this->config('media_type') === 'plex' ? PlexServerCredential::open($value, (string) parent::config('host')) : '';
+        }
+
+        return $value;
     }
 
     /** A Paymenter server's settings with the shop-wide ones on top. */

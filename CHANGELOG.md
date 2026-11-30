@@ -3,6 +3,16 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.2.0 (2026-11-30)
+
+- **Plex sign-in in the server form.** Sign in with the Plex owner account
+  under **Servers → New server → Plex**. Choose a connection that Paymenter
+  can reach. Paywarr fills the address and protects the token with encryption.
+  Manual setup remains available.
+- **Plex share audit.** The **Find Plex** dialog opens before the first audit
+  connection is saved. Plex discovery and connection checks also recognize
+  servers that respond with XML.
+
 ## 2.1.1 (2026-11-30)
 
 - **Simpler server setup.** Paywarr is the only extension offered and is

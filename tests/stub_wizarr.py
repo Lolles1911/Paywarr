@@ -517,6 +517,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "" and token is not None:
             if token != p["token"]:
                 self.send_json(401, {"error": "unauthorized"})
+            elif p.get("xml_identity"):
+                self.send_raw(200, b'<MediaContainer machineIdentifier="machine-1" friendlyName="Home Plex" version="1.41.0"/>', {"Content-Type": "application/xml"})
             else:
                 self.send_json(200, {"MediaContainer": {"machineIdentifier": p["machine"], "friendlyName": "Home Plex", "version": "1.41.0"}})
             return True

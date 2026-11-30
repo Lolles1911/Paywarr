@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.1.1',
+    version: '2.2.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -304,7 +304,8 @@ class Wizarr extends Server
             }
             $fields[] = match ($name) {
                 'connection_type' => array_replace($field, ['default' => $connection]),
-                'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp]),
+                'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp],
+                    $connection === 'plex' ? ['action' => \Paymenter\Extensions\Servers\Wizarr\Admin\ConnectPlexServer::class] : []),
                 'public_url' => array_replace($field, ['placeholder' => $access]),
                 'api_key' => array_replace($field, ['label' => $connection === 'plex' ? 'Plex token' : 'API key', 'description' => $credential]),
                 default => $field,

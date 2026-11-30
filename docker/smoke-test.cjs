@@ -41,7 +41,13 @@ const { chromium } = require('playwright');
         await serverField.press('Escape');
 
         await page.getByPlaceholder('Enter the name of the server').fill('Smoke media server');
-        await page.getByLabel(/Connection type/).selectOption('jellyfin');
+        const connectionType = page.getByLabel(/Connection type/);
+        await connectionType.selectOption('plex');
+        const plexSignIn = page.getByText('Sign in with Plex', { exact: true });
+        await plexSignIn.waitFor();
+        await page.getByLabel(/Plex token/).waitFor();
+        await connectionType.selectOption('jellyfin');
+        await plexSignIn.waitFor({ state: 'detached' });
         await page.getByLabel(/Internal URL/).fill('http://127.0.0.1:9');
         await page.getByLabel(/Customer URL/).fill('https://media.example.com');
         await page.getByLabel(/API key/).fill('smoke-test-key');

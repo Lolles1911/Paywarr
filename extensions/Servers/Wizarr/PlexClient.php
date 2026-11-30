@@ -43,7 +43,9 @@ class PlexClient
     /** The server: name, version and machine ID; and the owner's plex.tv name. */
     public function test(): array
     {
-        $root = $this->json(rtrim($this->url, '/') . '/', 'the Plex server')['MediaContainer'] ?? [];
+        $response = self::request('GET', rtrim($this->url, '/') . '/', self::headers($this->clientId, $this->token), [], 'the Plex server', $this->timeout);
+        self::checkResponse($response, 'the Plex server');
+        $root = self::serverIdentity($response);
         if (empty($root['machineIdentifier'])) {
             throw new RuntimeException('The address answered, but not like Plex does. Check the address.');
         }
@@ -255,8 +257,8 @@ class PlexClient
         $found = [];
         foreach ($answers as $uri => $answer) {
             if ($answer instanceof Response && $answer->successful()) {
-                $info = $answer->json('MediaContainer');
-                if (is_array($info) && !empty($info['machineIdentifier'])) {
+                $info = self::serverIdentity($answer);
+                if (!empty($info['machineIdentifier'])) {
                     $found[(string) $uri] = ['version' => mb_substr((string) ($info['version'] ?? ''), 0, 40),
                         'ms' => (int) round(((float) ($answer->handlerStats()['total_time'] ?? 0)) * 1000)];
                 }
@@ -264,6 +266,29 @@ class PlexClient
         }
 
         return $found;
+    }
+
+    /** Some Plex servers return XML even when the request prefers JSON. */
+    private static function serverIdentity(Response $response): array
+    {
+        $data = $response->json();
+        if (is_array($data['MediaContainer'] ?? null)) {
+            return $data['MediaContainer'];
+        }
+        $body = ltrim($response->body());
+        if (!str_starts_with($body, '<') || !function_exists('simplexml_load_string')) {
+            return [];
+        }
+        $xml = simplexml_load_string($body, options: LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        if ($xml === false || $xml->getName() !== 'MediaContainer') {
+            return [];
+        }
+
+        return [
+            'machineIdentifier' => (string) $xml['machineIdentifier'],
+            'friendlyName' => (string) $xml['friendlyName'],
+            'version' => (string) $xml['version'],
+        ];
     }
 
     /* ---------- HTTP ---------- */

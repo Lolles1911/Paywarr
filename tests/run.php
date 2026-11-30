@@ -20,6 +20,7 @@ require __DIR__ . '/../extensions/Servers/Wizarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/TracearrClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/PlexClient.php';
+require __DIR__ . '/../extensions/Servers/Wizarr/PlexServerCredential.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/OwnClient.php';
 require __DIR__ . '/../extensions/Servers/Wizarr/PlexAccessClient.php';
 foreach (glob(__DIR__ . '/../extensions/Servers/Wizarr/Concerns/*.php') as $concern) {
@@ -4147,6 +4148,7 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     same(['plex', 'jellyfin', 'emby', 'silo'], array_column($freshFields['connection_type']['options'], 'value'), 'only direct connections can be chosen');
     same('', $freshFields['connection_type']['default'], 'a fresh server asks which connection to use');
     $plexFields = array_column(ext()->getConfig(['backend' => 'own', 'media_type' => 'plex']), null, 'name');
+    same(\Paymenter\Extensions\Servers\Wizarr\Admin\ConnectPlexServer::class, $plexFields['host']['action'], 'Plex shows a sign-in action on the server form');
     same(['Plex token', 'http://192.168.1.10:32400', 'https://app.plex.tv/'], [$plexFields['api_key']['label'], $plexFields['host']['placeholder'], $plexFields['public_url']['placeholder']], 'direct Plex sees Plex-specific examples');
     same('plex', $plexFields['connection_type']['default'], 'existing direct Plex settings select Plex');
     foreach (['plex', 'jellyfin', 'emby', 'silo'] as $backend) {
@@ -5253,6 +5255,13 @@ test('Plex: sign-in PIN, and only private networks are looked on', function () {
     same('10.0.0', $C::network('10.0.0'), 'a network');
     same(null, $C::network('8.8.8.8'), 'never a public one');
     same(null, $C::network('plex.example.com'), 'a name is not a network');
+});
+
+test('Plex: an XML server response can verify a connection', function () {
+    $base = $GLOBALS['STUB'];
+    stub('/_test/set', ['plex' => ['xml_identity' => true]]);
+    $client = new \Paymenter\Extensions\Servers\Wizarr\PlexClient($base, 'plex-token', 'client-1', $base . '/plextv');
+    same(['name' => 'Home Plex', 'version' => '1.41.0', 'machine' => 'machine-1', 'owner' => 'plex-owner'], $client->test(), 'XML media server plus JSON Plex account');
 });
 
 test('Plex page: while a sign-in waits, the section itself asks plex.tv again (wire:poll on a Text is not drawn)', function () {
