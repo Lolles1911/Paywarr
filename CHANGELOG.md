@@ -3,7 +3,7 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.5.0 (2026-11-30)
 
 - Docker publishing waits for a fresh installation, an upgrade from `latest`,
   and a backup restore with the previous image.
