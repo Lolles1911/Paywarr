@@ -60,7 +60,11 @@ trait ClientArea
         if (!$this->isTopUp($settings) && !$this->isGift($settings)) {
             array_unshift($actions, ['type' => 'view', 'name' => 'overview', 'label' => self::t('Overview'), 'function' => 'overviewView']);
             $requests = self::t('Open Requests');
-            if ($this->seerrPlan($settings, $properties) !== null && $this->additionalRequestConnections($settings) !== []
+            if ($service->status === 'active' && $this->usesDirectRequests($settings) && $this->directRequestPlan($settings, $properties) !== null
+                && ($this->directArr('movie') || $this->directArr('episode'))) {
+                $actions = array_values(array_filter($actions, fn ($action) => !in_array($action['label'] ?? '', [$requests, self::t('Request movies and shows')], true)));
+                $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests.direct', '/wizarr/requests/direct') . '?service=' . $service->id];
+            } elseif ($this->seerrPlan($settings, $properties) !== null && $this->additionalRequestConnections($settings) !== []
                 && !in_array($requests, array_column($actions, 'label'), true)) {
                 $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
             }

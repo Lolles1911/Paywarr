@@ -109,7 +109,7 @@ trait Reports
             $additional = [];
             if ($withRequests) {
                 $settings = ExtensionHelper::settingsToArray($service->product->settings);
-                if ($ext->seerrPlan($settings, ExtensionHelper::getServiceProperties($service)) === null) {
+                if ($ext->usesDirectRequests($settings) || $ext->seerrPlan($settings, ExtensionHelper::getServiceProperties($service)) === null) {
                     continue;
                 }
                 foreach ($ext->additionalRequestConnections($settings) as $id => $connection) {

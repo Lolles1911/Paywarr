@@ -295,6 +295,11 @@ namespace App\Models {
             return $this;
         }
 
+        public function refresh(): static
+        {
+            return $this->unsetRelation('properties');
+        }
+
         private PropertyBag $bag;
 
         /** As Paymenter's columns. */
@@ -472,6 +477,21 @@ namespace Illuminate\Support\Facades {
             unset(self::$store[$key]);
 
             return true;
+        }
+
+        public static function lock(string $key, int $seconds): object
+        {
+            return new class {
+                public function get(\Closure $callback): mixed
+                {
+                    return $callback();
+                }
+
+                public function block(int $seconds, \Closure $callback): mixed
+                {
+                    return $this->get($callback);
+                }
+            };
         }
 
         public static function remember($key, $ttl, \Closure $callback)

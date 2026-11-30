@@ -134,7 +134,7 @@ Seerr, Tracearr, Sonarr/Radarr and reminders live under
 | Invitation link is valid for | Expiry for Plex, Jellyfin and Emby links. Set Silo link expiry in Silo |
 | Where customers watch | Optional fallback for the Open button in the client area. Each connection can supply a Customer URL |
 | Trial: days | Only on a trial product; see *Trials* |
-| Requests included | See *Seerr as a paid add-on*, and for Silo *Silo* |
+| Requests included | Choose Seerr, Silo or direct Sonarr/Radarr. See [Requests](requests.md) for packages and setup. |
 | Discord role while active | See *Discord roles* |
 | Require Discord membership | See *Discord membership at checkout* |
 

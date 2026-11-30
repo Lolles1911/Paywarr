@@ -1,6 +1,44 @@
 # Requests, reports and statistics
 
-Seerr or Silo for requests, request packages and top-ups, the Requests tab, "Report a problem", and Paywarr Stats.
+Seerr, Silo or direct Sonarr/Radarr for requests, request packages and top-ups, the Requests tab, "Report a problem", and Paywarr Stats.
+
+## Direct requests with Sonarr and Radarr
+
+Paywarr can accept requests from active subscribers and send them directly to
+Sonarr or Radarr. In **Admin → Paywarr: Operations → Settings → Connections**,
+enter the URL and API key for either or both. For Radarr, also enter the root
+folder path as Radarr sees it and the ID of the quality profile for new movies.
+You can find the profile ID at the end of the URL when editing the profile
+in Radarr.
+
+In the product's **Server → Advanced settings**, enable **Direct Requests with
+Sonarr/Radarr** and either tick **Requests included** or attach a `requests`
+package as a paid option. The product uses Paywarr's direct requests. Products
+that use Seerr or Silo can keep using them separately. All direct products
+use the same Sonarr/Radarr connections. Enable them only on products whose
+media libraries read those folders.
+
+Customers open **Requests** from their dashboard and pick **Movies** or
+**TV episodes**:
+
+- **Radarr** searches for films, adds new ones with the configured profile,
+  and starts a search. One missing film uses one movie credit.
+- **Sonarr** lists monitored series already in Sonarr. Each missing episode
+  selected uses one episode credit. Titles with a file already imported
+  use no credits.
+
+A `10/30` package gives 10 movie credits and 10 episode credits per rolling 30
+days. **Requests included** or `yes` gives 5 of each per rolling 7 days, and
+`unlimited` has no limit. Each subscription has its own balance and history.
+
+Under **Settings → Shop**, set **Requests: return unused credits after (days)**.
+Use fewer days than the quota period. Paywarr checks once an hour and returns
+the credit if Sonarr or Radarr still reports no imported file after the
+deadline. For a known future release, the wait starts on the release date.
+An outage postpones the check. **My requests** shows the result. Imported means
+the file has reached Sonarr or Radarr, and the media library may still need to
+scan it. A returned credit leaves the request in Sonarr or Radarr so that it
+can still be found later.
 
 ## Seerr as a paid add-on
 

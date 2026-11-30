@@ -156,6 +156,12 @@ trait Seerr
     /** Read-only preview of the Requests destinations selected on a product. */
     public function requestSetupReport(array $settings): array
     {
+        if ($this->usesDirectRequests($settings)) {
+            return [
+                'Radarr' => $this->directArr('movie') ? 'Direct · Movies' : 'Set the URL, API key, root folder and quality profile in Paywarr Settings.',
+                'Sonarr' => $this->directArr('episode') ? 'Direct · Missing episodes from existing series' : 'Set the URL and API key in Paywarr Settings.',
+            ];
+        }
         $rows = [];
         $selected = $this->requestServerSelection($settings);
         if (in_array('primary', $selected, true)) {
@@ -210,6 +216,9 @@ trait Seerr
 
     private function requestTopUpScope(array $settings): ?string
     {
+        if ($this->usesDirectRequests($settings)) {
+            return $this->directArr('movie') || $this->directArr('episode') ? '' : null;
+        }
         if (in_array('primary', $this->requestServerSelection($settings), true) && ($this->isSilo() || $this->seerrConfigured())) {
             return '';
         }
@@ -268,6 +277,17 @@ trait Seerr
 
     public function syncSeerr(Service $service, array $productSettings, array $properties, string $state): void
     {
+        if ($this->usesDirectRequests($productSettings)) {
+            $disabledState = $state === 'ended' ? 'ended' : 'suspended';
+            try {
+                $this->syncRequestAccount($service, $productSettings, $properties, $disabledState, '');
+            } finally {
+                $this->syncAdditionalRequestAccounts($service, $productSettings, $properties, $disabledState, null);
+            }
+
+            return;
+        }
+
         $primary = in_array('primary', $this->requestServerSelection($productSettings), true);
         $pinned = (string) $this->config('requests_seerr_instance');
         if ($state !== 'ended' && $this->moveLegacyRequestAccount($service, $productSettings, $properties, $primary, $pinned)) {
@@ -605,7 +625,16 @@ trait Seerr
         foreach ($services as $service) {
             $state = ['active' => 'active', 'suspended' => 'suspended', 'cancelled' => 'ended'][$service->status];
             // Each subscription with its own server's settings: Wizarr's Seerr, or Silo's requests.
-            $this->forServiceServer($service)->syncSeerrQuietly($service, $state);
+            $ext = $this->forServiceServer($service);
+            $ext->syncSeerrQuietly($service, $state);
+            $settings = ExtensionHelper::settingsToArray($service->product?->settings ?? []);
+            if ($state === 'active' && $ext->usesDirectRequests($settings)) {
+                try {
+                    $ext->reconcileDirectRequests($service, $settings, ExtensionHelper::getServiceProperties($service));
+                } catch (Throwable $e) {
+                    Log::warning('Paywarr could not reconcile direct Requests for service ' . $service->id . '.', ['error' => $e->getMessage()]);
+                }
+            }
         }
     }
 
@@ -693,6 +722,13 @@ trait Seerr
      */
     public function checkSeerrServer(array $productSettings, array $properties, string|array|null $seerrTypes = null): void
     {
+        if ($this->usesDirectRequests($productSettings)) {
+            if ($this->directRequestPlan($productSettings, $properties) !== null && !$this->directArr('movie') && !$this->directArr('episode')) {
+                throw new DisplayException(self::t('Requests are being set up. Please contact the shop before ordering this package.'));
+            }
+
+            return;
+        }
         if ($this->additionalRequestConnections($productSettings) !== []) {
             return;
         }

@@ -59,7 +59,7 @@ connection details. Then create a product. See the
 - **Trials, gift cards, refunds**, and codes to invite a friend.
 - **Discord**: members only, roles that follow the subscription, sign in with
   Discord, commands.
-- **Requests** through Seerr or Silo, with separate views for finding titles
+- **Requests** through Seerr, Silo or directly through Sonarr/Radarr, with separate views for finding titles
   and tracking requests. Set up paid packages and quotas in **Config Options**.
 - **Status**: a notice when a server is down, planned maintenance with
   reminders and a "We are back at …" page.
@@ -81,7 +81,7 @@ connection details. Then create a product. See the
 | [Admin](docs/admin.md) | The Paywarr pages in Paymenter's admin |
 | [Discord](docs/discord.md) | Members only, roles, sign in with Discord, commands |
 | [Trials, gift cards and refunds](docs/subscriptions.md) | Trials, gift cards, refunds, deleting a customer |
-| [Requests, reports and statistics](docs/requests.md) | Seerr or Silo, request packages, "Report a problem", Paywarr Stats |
+| [Requests, reports and statistics](docs/requests.md) | Seerr, Silo or Sonarr/Radarr, request packages, "Report a problem", Paywarr Stats |
 | [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |
 | [For theme authors and developers](docs/development.md) | Themes, security, tests, files |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |

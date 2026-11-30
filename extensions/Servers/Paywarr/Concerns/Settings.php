@@ -29,7 +29,7 @@ trait Settings
             'anniversary_months', 'anniversary_reward', 'anniversary_amount', 'friend_pass'],
         'Discord' => ['discord_invite_url', 'discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token', 'discord_public_key', 'announce_channel_id',
             'discord_gate_shop', 'discord_suspend_leavers', 'discord_grace_hours'],
-        'Connections' => ['seerr_url', 'seerr_public_url', 'seerr_api_key', 'seerr2_url', 'seerr2_public_url', 'seerr2_api_key', 'seerr3_url', 'seerr3_public_url', 'seerr3_api_key', 'tracearr_url', 'tracearr_api_key', 'plex_url', 'plex_token', 'sonarr_url', 'sonarr_api_key', 'radarr_url', 'radarr_api_key'],
+        'Connections' => ['seerr_url', 'seerr_public_url', 'seerr_api_key', 'seerr2_url', 'seerr2_public_url', 'seerr2_api_key', 'seerr3_url', 'seerr3_public_url', 'seerr3_api_key', 'tracearr_url', 'tracearr_api_key', 'plex_url', 'plex_token', 'sonarr_url', 'sonarr_api_key', 'radarr_url', 'radarr_api_key', 'radarr_request_root', 'radarr_request_profile'],
         'Alerts and clean-up' => ['alert_webhook', 'heartbeat_url', 'cleanup_disable_days', 'cleanup_delete_days'],
     ];
 

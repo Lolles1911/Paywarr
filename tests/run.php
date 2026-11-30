@@ -19,6 +19,7 @@ require __DIR__ . '/../extensions/Servers/Paywarr/MaintenanceGate.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TracearrClient.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/ArrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlexClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlexServerCredential.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/OwnClient.php';
@@ -1066,6 +1067,8 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
         'GET wizarr/report/poster/{service} extensions.wizarr.report.poster',
         'GET wizarr/requests extensions.wizarr.requests',
         'POST wizarr/requests extensions.wizarr.requests.submit',
+        'GET wizarr/requests/direct extensions.wizarr.requests.direct',
+        'POST wizarr/requests/direct extensions.wizarr.requests.direct.submit',
         'GET wizarr/gift/{service} extensions.wizarr.gift', 'POST wizarr/gift/{service} extensions.wizarr.gift',
         'GET wizarr/pause/{service} extensions.wizarr.pause', 'POST wizarr/pause/{service} extensions.wizarr.pause',
         'GET wizarr/invite extensions.wizarr.invite', 'POST wizarr/invite extensions.wizarr.invite',
@@ -2317,7 +2320,7 @@ test('languages: the client area, the box and the Discord button follow the lang
 test('languages: no Danish translation is left over (new texts may stay English: no new Danish lines)', function () {
     $dir = __DIR__ . '/../extensions/Servers/Paywarr';
     $code = '';
-    $files = ['Paywarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php', 'resources/views/admin/dashboard-setup.blade.php'];
+    $files = ['Paywarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php', 'resources/views/admin/dashboard-setup.blade.php', 'resources/views/client/direct-requests.blade.php'];
     foreach (glob(__DIR__ . '/../extensions/Servers/Paywarr/Concerns/*.php') as $concern) {
         $files[] = 'Concerns/' . basename($concern);
     }
@@ -3476,6 +3479,91 @@ function ageRequestRefunds(Service $service, int $days): void
     }
     $service->unsetRelation('properties');
 }
+
+test('Direct Requests: active subscribers spend one credit per missing episode and one per movie', function () use ($STUB) {
+    $config = [
+        'backend' => 'own', 'media_type' => 'jellyfin', 'request_refund_days' => 2,
+        'sonarr_url' => $STUB . '/sonarr', 'sonarr_api_key' => 'arr-key',
+        'radarr_url' => $STUB . '/radarr', 'radarr_api_key' => 'arr-key', 'radarr_request_root' => '/movies', 'radarr_request_profile' => 4,
+    ];
+    $ext = ext($config);
+    $sub = service();
+    $sub->product = (object) [
+        'name' => 'Jellyfin Plus',
+        'server' => (object) ['id' => 1, 'extension' => 'Wizarr', 'settings' => $config],
+        'settings' => settings(['direct_arr_requests' => true]),
+    ];
+    Service::$all = [$sub];
+    $sub->configs = ['requests' => '2/7'];
+    $call = fn (string $name, ...$arguments) => (new ReflectionMethod(Wizarr::class, $name))->invoke($ext, ...$arguments);
+    $sources = $call('directRequestSources', $sub->user);
+    same([$sub->id], array_keys($sources), 'direct-only subscription appears');
+    same([], $ext->requestsSources($sub->user), 'direct package does not use native sources');
+    same([], $call('directRequestSources', (object) ['id' => 7]), 'another customer cannot use the subscription');
+    $sub->status = 'suspended';
+    same([], $call('directRequestSources', $sub->user), 'suspended subscriptions cannot request');
+    $sub->status = 'active';
+    $sub->configs['requests'] = 'no';
+    same([], $call('directRequestSources', $sub->user), 'no request package means no access');
+    $sub->configs['requests'] = '2/7';
+
+    $plan = $sources[$sub->id]['plan'];
+    $submit = fn (string $type, int $id, int $series = 0) => $call('placeDirectRequest', $sub, props($sub), $plan, $call('directArr', $type), $type, $id, $series);
+    $rows = fn () => $call('directRecords', props($sub), $sub->user_id);
+    $credits = fn ($type) => $call('directCredits', $rows(), $plan, $type, time());
+    same('A Series', $call('directArr', 'episode')['client']->series('Series')[0]['title'], 'Sonarr searches its configured series');
+    same('The Matrix', $call('directArr', 'movie')['client']->movies('matrix')[0]['title'], 'Radarr searches its movie catalog');
+    tellsCustomer(fn () => $submit('episode', 3, 15), 'already been imported', 'imported episode is free');
+    tellsCustomer(fn () => $submit('episode', 1, 99), 'no longer available', 'posted series must match the episode');
+    $submit('episode', 1, 15);
+    tellsCustomer(fn () => $submit('episode', 1, 15), 'already in My requests', 'repeat does not charge');
+    $submit('episode', 2, 15);
+    tellsCustomer(fn () => $submit('episode', 4, 15), 'no credits left', 'quota enforced');
+    $submit('movie', 603);
+    same([0, 1], [$credits('episode'), $credits('movie')], 'movie and episode quotas are independent');
+    same(['/movies', 4], [state()['arr']['movies']['603']['rootFolderPath'], state()['arr']['movies']['603']['qualityProfileId']], 'uses admin Radarr settings');
+    same([true, true, false], array_map(fn ($id) => state()['arr']['episodes'][$id]['monitored'], [1, 2, 4]), 'exactly the requested episodes are monitored');
+
+    foreach ($rows() as $key => $row) {
+        $row['due'] = time() - 1;
+        $call('saveDirectRequest', $sub, $key, $row);
+    }
+    stub('/_test/arr', ['import' => 2, 'unavailable' => true]);
+    $ext->reconcileSeerr([$sub]);
+    same([0, 1], [$credits('episode'), $credits('movie')], 'outage cannot return credits');
+    stub('/_test/arr', ['unavailable' => false]);
+    $ext->reconcileSeerr([$sub]);
+    $ext->reconcileSeerr([$sub]);
+    same([1, 2], [$credits('episode'), $credits('movie')], 'pending requests return credits once and imported episode still costs one');
+    $states = array_column($rows(), 'state');
+    sort($states);
+    same(['imported', 'returned', 'returned'], $states, 'history distinguishes imports from refunds');
+
+    $future = time() + 3 * 86400;
+    stub('/_test/arr', ['episode' => 4, 'air_date' => gmdate(DATE_ATOM, $future)]);
+    $submit('episode', 4, 15);
+    $episode = fn () => array_values(array_filter($rows(), fn ($row) => $row['type'] === 'episode' && $row['id'] === 4))[0];
+    same($future + 2 * 86400, $episode()['due'], 'the wait starts on a future air date');
+    $postponed = $future + 86400;
+    stub('/_test/arr', ['episode' => 4, 'air_date' => gmdate(DATE_ATOM, $postponed)]);
+    $ext->reconcileSeerr([$sub]);
+    same($postponed + 2 * 86400, $episode()['due'], 'a later air date postpones the refund check');
+});
+
+test('Direct Requests: an interrupted Sonarr command retries the same reservation', function () use ($STUB) {
+    $ext = ext(['backend' => 'own', 'media_type' => 'jellyfin', 'sonarr_url' => $STUB . '/sonarr', 'sonarr_api_key' => 'arr-key']);
+    $sub = service();
+    $call = fn (string $name, ...$arguments) => (new ReflectionMethod(Wizarr::class, $name))->invoke($ext, ...$arguments);
+    $plan = ['limit' => 2, 'days' => 7];
+    $arr = $call('directArr', 'episode');
+    stub('/_test/arr', ['fail_command' => true]);
+    same('Request queued. Paywarr will retry automatically.', $call('placeDirectRequest', $sub, props($sub), $plan, $arr, 'episode', 1, 15), 'interrupted write is saved');
+    [$key] = array_keys($rows = $call('directRecords', props($sub), $sub->user_id));
+    same(1, $call('directCredits', $rows, $plan, 'episode', time()), 'reservation counts while queued');
+    stub('/_test/arr', ['fail_command' => false]);
+    $call('refreshDirectRequest', $sub, $key, $rows[$key], $arr, time());
+    same(['requested'], array_column($call('directRecords', props($sub), $sub->user_id), 'state'), 'retry updates the same reservation');
+});
 
 test('Request refunds: expired movie quota is returned once and stays in request history', function () {
     [$service] = seerrTabCustomer('10/30');

@@ -72,9 +72,12 @@ final class ProductServerFields
     private static function requestPreview(Wizarr $extension, array $values, ?Product $product): array
     {
         $destinations = [];
-        foreach ($extension->requestSetupReport($values) as $server => $summary) {
+        $report = $extension->requestSetupReport($values);
+        foreach ($report as $server => $summary) {
             $destinations[] = $server . ' · ' . $summary;
         }
+        $direct = $extension->usesDirectRequests($values);
+        $packageDefault = $direct ? '5 movies and 5 TV episodes per 7 days' : 'Server default';
         $packages = [];
         foreach ($product?->configOptions()->whereIn('env_variable', ['requests', 'seerr'])->with('children')->get() ?? [] as $option) {
             foreach ($option->children as $choice) {
@@ -82,13 +85,13 @@ final class ProductServerFields
                 $plan = Wizarr::requestPackagePlan($value);
                 $limit = match ($plan['limit'] ?? null) {
                     0 => 'Unlimited',
-                    null => $plan === null ? 'Uses the product or shop default below' : 'Server default',
+                    null => $plan === null ? 'Uses the product or shop default below' : $packageDefault,
                     default => $plan['limit'] . ' per ' . $plan['days'] . ' days',
                 };
                 $packages[] = $option->name . ' · ' . $choice->name . ' · ' . $limit;
             }
         }
-        $default = $extension->seerrPlan($values, []) === null ? 'Requests require a package.' : 'Requests included with the server default limits.';
+        $default = $extension->seerrPlan($values, []) === null ? 'Requests require a package.' : $packageDefault;
 
         return [
             TextEntry::make('requestDestinations')->label('Destinations')->state($destinations ?: ['Choose at least one media server.'])->listWithLineBreaks(),
@@ -96,7 +99,9 @@ final class ProductServerFields
             TextEntry::make('requestPackages')->label('Attached request packages')->state($packages ?: [
                 $product === null ? 'Save the product and attach a package under Config Options.' : 'No request packages attached.',
             ])->listWithLineBreaks()
-                ->helperText('Silo counts requests together. Seerr applies the package limit separately to movies and TV seasons.'),
+                ->helperText($direct
+                    ? 'Paywarr applies the package limit separately to movies and TV episodes.'
+                    : 'Silo counts requests together. Seerr applies the package limit separately to movies and TV seasons.'),
         ];
     }
 }

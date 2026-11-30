@@ -37,6 +37,8 @@ Route::middleware(['web', 'auth'])->prefix('wizarr/report')->name('extensions.wi
 Route::middleware(['web', 'auth'])->prefix('wizarr/requests')->name('extensions.wizarr.requests')->group(function () {
     Route::get('/', [Wizarr::class, 'requestsPage']);
     Route::post('/', [Wizarr::class, 'requestsSubmit'])->name('.submit');
+    Route::get('/direct', [Wizarr::class, 'directRequestsPage'])->middleware('throttle:45,1')->name('.direct');
+    Route::post('/direct', [Wizarr::class, 'directRequestsSubmit'])->middleware('throttle:15,1')->name('.direct.submit');
 });
 
 // A gift card: send its code to a friend.

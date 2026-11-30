@@ -3,6 +3,12 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Products can receive requests directly through Sonarr and Radarr. Active
+  subscribers use one credit per missing episode in a monitored series or
+  per film. The optional refund deadline also applies to direct requests.
+
 ## 2.6.0 (2026-11-30)
 
 - Optionally return unused movie and season credits for Paywarr requests sent

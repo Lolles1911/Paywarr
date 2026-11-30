@@ -72,6 +72,7 @@ class Wizarr extends Server
     use Concerns\Trials;
     use Concerns\Seerr;
     use Concerns\Requests;
+    use Concerns\DirectRequests;
     use Concerns\RequestRefunds;
     use Concerns\Reports;
     use Concerns\Health;
@@ -411,7 +412,7 @@ class Wizarr extends Server
                 'type' => 'number',
                 'required' => false,
                 'validation' => 'nullable|integer|min:1|max:365',
-                'description' => 'Optional. For Paywarr requests sent to Seerr with a finite package. The deadline must be shorter than the package period. Empty leaves automatic returns off.',
+                'description' => 'Optional. For finite packages on Seerr or direct Sonarr/Radarr Requests. The deadline must be shorter than the package period. Empty leaves automatic returns off.',
             ],
             [
                 'name' => 'report_department',
@@ -721,7 +722,7 @@ class Wizarr extends Server
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://sonarr:8989',
-                'description' => 'Optional. For "Coming soon": new episodes due in the next 30 days.',
+                'description' => 'Optional. Used by Coming soon and by products with direct Sonarr/Radarr Requests.',
             ],
             [
                 'name' => 'sonarr_api_key',
@@ -729,7 +730,7 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'Sonarr: Settings -> General -> API Key. Only read.',
+                'description' => 'Sonarr: Settings → General → API Key. Direct Requests can monitor episodes and start searches.',
             ],
             [
                 'name' => 'radarr_url',
@@ -737,7 +738,7 @@ class Wizarr extends Server
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://radarr:7878',
-                'description' => 'Optional. For "Coming soon": movies due to be watchable at home in the next 30 days.',
+                'description' => 'Optional. Used by Coming soon and by products with direct Sonarr/Radarr Requests.',
             ],
             [
                 'name' => 'radarr_api_key',
@@ -745,7 +746,21 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'Radarr: Settings -> General -> API Key. Only read.',
+                'description' => 'Radarr: Settings → General → API Key. Direct Requests can add movies and start searches.',
+            ],
+            [
+                'name' => 'radarr_request_root',
+                'label' => 'Radarr Requests: root folder',
+                'type' => 'text',
+                'placeholder' => '/movies',
+                'description' => 'Path as seen by Radarr. Choose a folder watched by the media servers that offer direct Requests.',
+            ],
+            [
+                'name' => 'radarr_request_profile',
+                'label' => 'Radarr Requests: quality profile ID',
+                'type' => 'number',
+                'validation' => 'nullable|integer|min:1',
+                'description' => 'ID of the quality profile to use when a customer requests a new movie.',
             ],
             [
                 'name' => 'app_icon',
@@ -1033,6 +1048,12 @@ class Wizarr extends Server
                 'required' => false,
                 'validation' => 'nullable|integer|min:1|max:1000',
                 'description' => 'Only for a top-up product: how many extra requests one of it gives (times the quantity bought). It adds to the customer\'s request package for the package\'s period (e.g. 30 days), then expires. No invitation is sent. Leave empty for normal products.',
+            ],
+            [
+                'name' => 'direct_arr_requests',
+                'label' => 'Direct Requests with Sonarr/Radarr',
+                'type' => 'checkbox',
+                'description' => 'Use the shared Sonarr/Radarr connections in Paywarr Settings for this product. Grants access through Requests included or a paid request package. One credit per movie or missing episode.',
             ],
             [
                 'name' => 'seerr_included',

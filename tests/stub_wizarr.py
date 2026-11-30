@@ -103,6 +103,9 @@ def fresh_state() -> dict:
     state["seerr3"] = fresh_seerr("seerr3-key", "plex")
     # Silo (served under /silo, see stub_silo.py)
     state["silo"] = stub_silo.fresh()
+    state["arr"] = {"movies": {}, "episodes": {str(i): {"id": i, "seriesId": 15, "title": f"Episode {i}", "seasonNumber": 1,
+                    "episodeNumber": i, "hasFile": i == 3, "monitored": False, "airDateUtc": "2001-01-01T00:00:00Z"} for i in range(1, 5)},
+                    "unavailable": False, "fail_command": False}
     # Jellyfin and Emby directly (served under /jellyfin and /emby, see stub_jellyfin.py)
     state["jellyfin"] = stub_jellyfin.fresh()
     state["emby"] = stub_jellyfin.fresh()
@@ -210,6 +213,11 @@ class Handler(BaseHTTPRequestHandler):
             query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
             status, payload, extra = stub_silo.handle(STATE, method, path[len("/silo"):], query, body, self.headers)
             return self.send_raw(status, payload, extra)
+
+        for provider in ("sonarr", "radarr"):
+            if path.startswith(f"/{provider}/api/v3/"):
+                query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+                return self.handle_arr(provider, method, path.split("/api/v3/")[1], query, body)
 
         for name in ("seerr2", "seerr3", "seerr"):
             if path.startswith(f"/{name}/api/v1/"):
@@ -664,6 +672,46 @@ class Handler(BaseHTTPRequestHandler):
         STATE["invitations"].append(inv)
         self.send_json(201, {"message": "Invitation created successfully", "invitation": public_invitation(inv)})
 
+    def handle_arr(self, provider: str, method: str, path: str, query: dict, body: dict) -> None:
+        arr = STATE["arr"]
+        STATE["requests"].append({"method": method, "path": provider + ":" + path, "body": body})
+        if self.headers.get("X-Api-Key") != "arr-key":
+            return self.send_json(401, {})
+        if arr["unavailable"]:
+            return self.send_json(503, {})
+
+        if method == "POST" and path == "command":
+            if arr["fail_command"]:
+                return self.send_json(503, {})
+            return self.send_json(201, {"id": 101})
+        if provider == "radarr":
+            if method == "GET" and path == "movie":
+                movie = arr["movies"].get(query.get("tmdbId"))
+                return self.send_json(200, [movie] if movie else [])
+            if method == "GET" and path == "movie/lookup":
+                return self.send_json(200, [{"title": "The Matrix", "tmdbId": 603}] if query.get("term") in ("matrix", "tmdb:603") else [])
+            if method == "POST" and path == "movie":
+                movie = body | {"id": 51, "title": "The Matrix", "hasFile": False}
+                arr["movies"][str(body["tmdbId"])] = movie
+                return self.send_json(201, movie)
+        if provider == "sonarr":
+            series = {"id": 15, "title": "A Series", "monitored": True}
+            if method == "GET" and path == "series":
+                return self.send_json(200, [series])
+            if method == "GET" and path == "series/15":
+                return self.send_json(200, series)
+            if method == "GET" and path == "episode":
+                return self.send_json(200, list(arr["episodes"].values()) if query.get("seriesId") == "15" else [])
+            if method == "GET" and path.startswith("episode/"):
+                episode = arr["episodes"].get(path.split("/")[1])
+                return self.send_json(200 if episode else 404, episode or {})
+            if method == "PUT" and path == "episode/monitor":
+                episodes = [arr["episodes"][str(i)] for i in body["episodeIds"]]
+                for episode in episodes:
+                    episode["monitored"] = body["monitored"]
+                return self.send_json(202, episodes)
+        return self.send_json(404, {})
+
     # -- test controls (not Wizarr) -------------------------------------
 
     def handle_test(self, path: str, body: dict) -> None:
@@ -678,6 +726,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/_test/reset":
             STATE = fresh_state()
             return self.send_json(200, {"ok": True})
+
+        if path == "/_test/arr":
+            for flag in ("unavailable", "fail_command"):
+                if flag in body:
+                    STATE["arr"][flag] = body[flag]
+            if "import" in body:
+                STATE["arr"]["episodes"][str(body["import"])]["hasFile"] = True
+            if "air_date" in body:
+                STATE["arr"]["episodes"][str(body["episode"])]["airDateUtc"] = body["air_date"]
+            return self.send_json(200, {})
 
         if path == "/_test/state":
             return self.send_json(200, STATE)

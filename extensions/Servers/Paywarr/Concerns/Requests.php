@@ -47,7 +47,10 @@ trait Requests
     private function requestKinds($user): array
     {
         return Cache::remember('wizarr:request-kinds:' . $user->id, 300,
-            fn () => array_unique(array_column($this->librarySources($user, null, true), 'kind')));
+            fn () => array_values(array_unique([
+                ...array_column($this->librarySources($user, null, true), 'kind'),
+                ...($this->directRequestSources($user) ? ['arr'] : []),
+            ])));
     }
 
     /** The Requests shortcut above the customer dashboard widgets. */
@@ -402,6 +405,10 @@ trait Requests
     public function requestsPage()
     {
         $sources = $this->requestsSources(Auth::user());
+        $direct = $this->directRequestSources(Auth::user()) !== [];
+        if ($sources === [] && $direct) {
+            return redirect()->route('extensions.wizarr.requests.direct');
+        }
         abort_unless($sources !== [], 404);
         // Requests set up for a customer who just got them (no Seerr account yet).
         $refreshed = [];
@@ -441,6 +448,7 @@ trait Requests
             self::wishesAvailable($available);
         }
         $data['me'] = (int) Auth::id();
+        $data['direct_url'] = $direct ? route('extensions.wizarr.requests.direct') : null;
         $data['wishes'] = $view === 'mine' || $data['kind'] === 'silo' ? [] : self::wishes();
         $data['notice'] = session('wizarr_requests_notice');
         $data['error'] = session('wizarr_requests_error');
@@ -535,6 +543,9 @@ trait Requests
 
         $html .= $this->renderRequestQuota($data, $e);
         $html .= '</header>';
+        if (!empty($data['direct_url'])) {
+            $html .= '<nav class="pr-tabs"><a href="' . $e($data['direct_url']) . '">' . $e(self::t('Direct Requests')) . '</a></nav>';
+        }
 
         if (count($data['libraries'] ?? []) > 1) {
             $html .= '<nav class="pr-tabs" aria-label="' . $e(self::t('Libraries')) . '">';
@@ -858,7 +869,10 @@ trait Requests
             if ($ext->isTopUp($productSettings) || $ext->requestTopUpScope($productSettings) === null) {
                 continue;
             }
-            $plan = $ext->seerrPlan($productSettings, ExtensionHelper::getServiceProperties($service));
+            $properties = ExtensionHelper::getServiceProperties($service);
+            $plan = $ext->usesDirectRequests($productSettings)
+                ? $ext->directRequestPlan($productSettings, $properties)
+                : $ext->seerrPlan($productSettings, $properties);
             if ($plan !== null && (int) $plan['limit'] > 0) {
                 return $service;
             }
@@ -891,7 +905,10 @@ trait Requests
         }
         $ext = $this->forServiceServer($target);
         $properties = ExtensionHelper::getServiceProperties($target);
-        $plan = $ext->seerrPlan(ExtensionHelper::settingsToArray($target->product->settings), $properties);
+        $settingsForTarget = ExtensionHelper::settingsToArray($target->product->settings);
+        $plan = $ext->usesDirectRequests($settingsForTarget)
+            ? $ext->directRequestPlan($settingsForTarget, $properties)
+            : $ext->seerrPlan($settingsForTarget, $properties);
         $until = (int) (strtotime((string) ($mine[self::PROP_TOPUP_UNTIL] ?? '')) ?: $now + 86400 * (int) ($plan['days'] ?? 30));
 
         $list = array_values(array_filter($ext->extraRequestList($properties), fn ($e) => (int) $e['from'] !== (int) $topUp->id && (int) $e['until'] > $now));
