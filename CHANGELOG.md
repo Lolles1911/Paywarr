@@ -3,7 +3,7 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.7.1 (2026-11-30)
 
 - The Connections tab groups settings by integration, with Sonarr and Radarr
   first and a summary of which settings are saved.
