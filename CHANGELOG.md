@@ -3,11 +3,12 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.4.0 (2026-11-30)
 
-- Choose which media servers accept Requests on a product. Customers can
-  search across their included libraries and track requests with the destination
-  shown on each entry.
+- Choose which media servers accept Requests on a product, including bundles
+  such as Plex and Silo on the same subscription.
+- Customers can search across their eligible libraries, see the remaining
+  quota for each destination, and filter **My requests** by server.
 
 ## 2.3.1 (2026-11-30)
 
