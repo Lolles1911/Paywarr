@@ -27,7 +27,6 @@ fi
 
 docker exec "$NAME" paywarr-admin Smoke Test smoke@example.com 'Smoke-pass-12345' 1 >/dev/null
 BASE="http://127.0.0.1:$PORT" PAYWARR_FRESH=1 node "$(dirname "$0")/smoke-test.cjs"
-docker exec "$NAME" sh -c 'cd /app && . /usr/local/bin/paywarr-env && su-exec nginx php artisan tinker --execute="\App\Models\Server::create([\"name\"=>\"Smoke\",\"extension\"=>\"Wizarr\",\"type\"=>\"server\",\"enabled\"=>true]);" >/dev/null && su-exec nginx php artisan optimize:clear >/dev/null'
 
 BASE="http://127.0.0.1:$PORT" node "$(dirname "$0")/smoke-test.cjs"
 

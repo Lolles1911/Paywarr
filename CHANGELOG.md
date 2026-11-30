@@ -3,6 +3,15 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.1.1 (2026-11-30)
+
+- **Simpler server setup.** Paywarr is the only extension offered and is
+  preselected when creating a server in the Paywarr image or an installation
+  where the installer can update Paymenter's application files. Choose Plex,
+  Jellyfin, Emby or Silo under **Connection type**.
+- **Setup verification.** The Docker smoke test now creates a Paywarr server
+  through the admin form and verifies that the dashboard setup card disappears.
+
 ## 2.1.0 (2026-11-29)
 
 - **First-server setup on the admin dashboard.** The setup card opens the

@@ -89,9 +89,12 @@ wrong links. `APP_URL` must be the public `https://` address.
 
 ### 6. Connect Paymenter to your media server
 
-In Paymenter, open **Admin → Servers → New server**. Choose the **Paywarr**
-extension and add one connection for each media server. Give each connection
-a name you can recognize on products, such as **Plex Home** or **Silo**.
+In Paymenter, open **Admin → Servers → New server**. The Paywarr image
+and installations with Paymenter's application files available to the
+installer preselect **Paywarr**. If you mounted only the extensions folder
+into a standard Paymenter 1.5.9 image, its list uses **Wizarr** as the label
+for Paywarr. Add one connection for each media server and give it a name
+you can recognize on products, such as **Plex Home** or **Silo**.
 
 | Field | Value |
 |---|---|

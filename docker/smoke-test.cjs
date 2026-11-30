@@ -31,6 +31,24 @@ const { chromium } = require('playwright');
         await prompt.getByRole('link', { name: 'Add a media server' }).click();
         await page.waitForURL('**/admin/servers/create');
         await prompt.waitFor({ state: 'detached' });
+        await page.getByText('Connection type*', { exact: true }).waitFor();
+        const serverField = page.getByRole('combobox', { name: 'Server*', exact: true });
+        await serverField.click();
+        const dropdownId = await serverField.getAttribute('aria-controls');
+        const serverOptions = page.locator(`#${dropdownId}`).getByRole('option');
+        await serverOptions.getByText('Paywarr', { exact: true }).waitFor();
+        if (await serverOptions.count() !== 1) errors.push('Paywarr must be the only option for a new server');
+        await serverField.press('Escape');
+
+        await page.getByPlaceholder('Enter the name of the server').fill('Smoke media server');
+        await page.getByLabel(/Connection type/).selectOption('jellyfin');
+        await page.getByLabel(/Internal URL/).fill('http://127.0.0.1:9');
+        await page.getByLabel(/Customer URL/).fill('https://media.example.com');
+        await page.getByLabel(/API key/).fill('smoke-test-key');
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
+        await page.waitForURL(url => url.pathname !== '/admin/servers/create');
+        await page.goto(base + '/admin/servers', { waitUntil: 'networkidle' });
+        await page.getByText('Smoke media server', { exact: true }).waitFor({ state: 'visible' });
       }
     }
     if (path === '/admin/paywarr-settings' && status === 200) {
