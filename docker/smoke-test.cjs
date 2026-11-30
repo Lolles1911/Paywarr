@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
   await page.click('form button[type=submit]');
   await page.waitForURL(url => url.pathname !== '/login');
   const paths = fresh ? ['/admin'] : ['/', '/admin', '/admin/extensions', '/admin/settings', '/admin/servers', '/admin/products',
-    '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-invitations', '/admin/paywarr-libraries',
+    '/admin/paywarr-overview', '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-invitations', '/admin/paywarr-libraries',
     '/admin/paywarr-plex', '/admin/paywarr-updates', '/admin/paywarr-checks', '/admin/paywarr-notices'];
   for (const path of paths) {
     const r = await page.goto(base + path, { waitUntil: 'networkidle' });
@@ -66,6 +66,12 @@ const { chromium } = require('playwright');
       await page.getByRole('button', { name: 'Setup guide' }).click();
       await page.getByText('Send a test invitation.', { exact: true }).waitFor();
       await page.getByRole('link', { name: 'Open Invitations' }).waitFor();
+    }
+    if (path === '/admin/paywarr-overview' && status === 200) {
+      const task = page.getByRole('heading', { name: 'Customers and subscriptions', exact: true });
+      const section = page.locator('section.fi-section').filter({ has: task });
+      await task.click();
+      await section.getByRole('link', { name: 'Invitations', exact: true }).waitFor({ state: 'visible' });
     }
     if (path === '/admin/paywarr-settings' && status === 200) {
       for (const [tab, help] of [

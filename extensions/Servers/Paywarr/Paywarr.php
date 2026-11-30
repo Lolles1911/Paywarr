@@ -1059,7 +1059,7 @@ class Wizarr extends Server
                 'name' => 'seerr_included',
                 'label' => 'Requests included',
                 'type' => 'checkbox',
-                'description' => 'Give active subscriptions access to Requests. Plex, Jellyfin and Emby use Seerr. Silo handles requests itself. For a paid add-on, use the configurable option "requests".',
+                'description' => 'Give active subscribers access to Requests. To charge for Requests separately, attach a paid package under Config Options.',
             ],
             $this->discordRoleField(),
             [
@@ -1185,32 +1185,7 @@ class Wizarr extends Server
             app()->bind('wizarr.shopLocked', fn () => $this->shopAccessForCurrentUser() !== 'allow');
         }
 
-        // "Requests", for customers with requests.
-        Event::listen('navigation.dashboard', fn () => [
-            'name' => self::t('Requests'),
-            'route' => 'extensions.wizarr.requests',
-            'icon' => 'ri-movie-2',
-            'priority' => 29,
-            'condition' => Auth::check() && $this->requestKinds(Auth::user()) !== [],
-        ]);
-
-        // "My <site name>": everything Paywarr offers the customer, as cards (Hub).
-        Event::listen('navigation.dashboard', fn () => [
-            'name' => self::t('My :name', ['name' => $this->siteName()]),
-            'route' => 'extensions.wizarr.hub',
-            'icon' => 'ri-apps-2',
-            'priority' => 15, // right under Dashboard
-            'condition' => Auth::check() && $this->hasSubscription(Auth::user()),
-        ]);
-
-        // "Help": guides per device and questions; and "Getting started" on the dashboard.
-        Event::listen('navigation.dashboard', fn () => [
-            'name' => self::t('Help'),
-            'route' => 'extensions.wizarr.help',
-            'icon' => 'ri-question',
-            'priority' => 32,
-            'condition' => Auth::check() && $this->hasSubscription(Auth::user()),
-        ]);
+        // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.
         Event::listen('pages.dashboard.requests', fn () => $this->renderRequestsShortcut());
         Event::listen('pages.dashboard', fn () => $this->renderChecklist());
 
@@ -1223,7 +1198,7 @@ class Wizarr extends Server
             'condition' => Auth::check() && Cache::remember('wizarr:can-report:' . Auth::id(), 300, fn () => $this->reportSources(Auth::user()) !== []),
         ]);
 
-        // The same in the top bar, plus a link to where the customer watches.
+        // Site links and watch actions, shown in the top bar and the mobile drawer.
         Event::listen('navigation', function () {
             if (!Auth::check() || !$this->hasSubscription($user = Auth::user())) {
                 return [];
@@ -1234,9 +1209,9 @@ class Wizarr extends Server
             $links = $this->navWatchLinks($user);
             if ($links) {
                 $dot = $this->navStatusDot($user);
-                foreach ($links as $i => $watch) {
-                    $items[] = ['name' => $nb($dot . ' ' . $watch['label']), 'url' => $watch['url'], 'spa' => false, 'icon' => 'ri-play-circle', 'priority' => 5 + $i];
-                }
+                $watchItems = array_map(fn ($watch) => ['name' => $nb($dot . ' ' . $watch['label']), 'url' => $watch['url'], 'spa' => false], $links);
+                $items[] = (count($watchItems) === 1 ? $watchItems[0] : ['name' => self::t('Watch'), 'children' => $watchItems])
+                    + ['icon' => 'ri-play-circle', 'priority' => 5];
             } elseif ($invites = $this->navInviteLinks($user)) {
                 // One item; with several waiting users a menu, one per subscription or server.
                 $items[] = count($invites) === 1

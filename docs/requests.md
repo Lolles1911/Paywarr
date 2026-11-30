@@ -12,7 +12,7 @@ folder path as Radarr sees it and the ID of the quality profile for new movies.
 You can find the profile ID at the end of the URL when editing the profile
 in Radarr.
 
-In the product's **Server → Advanced settings**, enable **Direct Requests with
+In the product's **Server → Requests**, enable **Direct Requests with
 Sonarr/Radarr** and either tick **Requests included** or attach a `requests`
 package as a paid option. The product uses Paywarr's direct requests. Products
 that use Seerr or Silo can keep using them separately. All direct products
@@ -188,7 +188,7 @@ bar (`/wizarr/requests`), a request page inside Paymenter:
    Jellyfin or Emby connection. Select the Seerr instance that serves that exact
    media server. Silo uses its own requests and needs no Seerr setting.
 2. Edit the product. Under **Server**, choose the additional media servers.
-   Open **Advanced settings** and select the eligible destinations under
+   Open **Requests** and select the eligible destinations under
    **Media servers for Requests**. Select **Main media server** to include the
    primary connection. Existing products use the main server by default.
 3. Enable **Requests included** on the product or attach a paid request package.

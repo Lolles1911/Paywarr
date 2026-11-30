@@ -16,6 +16,14 @@ final class ProductServerFields
 {
     private const BASIC_FIELDS = ['settings.library_ids', 'settings.additional_server_ids', 'error'];
 
+    private const PRODUCT_GROUPS = [
+        'Requests' => ['settings.seerr_included', 'settings.direct_arr_requests', 'settings.request_server_ids', 'settings.extra_requests'],
+        'Invitations and customer access' => ['settings.login_url', 'settings.link_lifetime', 'settings.max_streams',
+            'settings.extra_users_max', 'settings.extra_users_share_streams'],
+        'Trials, gifts and free access' => ['settings.trial_days', 'settings.gift_months', 'settings.free_access'],
+        'Discord' => ['settings.require_discord', 'settings.discord_role_id'],
+    ];
+
     public static function layout(Server $server, array $fields, array $values): array
     {
         $extension = new Wizarr(Wizarr::serverSettings($server));
@@ -33,11 +41,12 @@ final class ProductServerFields
                     ->dehydrateStateUsing(static fn (): array => [(string) OwnClient::SERVER_ID]);
             } elseif ($name === 'settings.additional_library_ids') {
                 $basic[] = $field->hidden(!$extension->hasSelectedAdditionalServers($values))->columnSpanFull();
-            } elseif ($name === 'settings.link_lifetime') {
-                $basic[] = $field->hidden(!$extension->usesProductInvitationExpiry($values))->columnSpanFull();
             } elseif (in_array($name, self::BASIC_FIELDS, true)) {
                 $basic[] = $field->columnSpanFull();
             } else {
+                if ($name === 'settings.link_lifetime' && !$extension->usesProductInvitationExpiry($values)) {
+                    $field->hidden();
+                }
                 if ($name === 'settings.seerr_included' && ConfigOptionResource::canCreate()) {
                     $field->hintAction(Action::make('requestPackages')
                         ->label('Set up paid packages')
@@ -52,16 +61,23 @@ final class ProductServerFields
                         ->modalCancelActionLabel('Close')
                         ->schema(fn (?Product $record) => self::requestPreview($extension, $values, $record)));
                 }
-                $advanced[] = $field;
+                $advanced[$name] = $field;
             }
         }
 
+        foreach (self::PRODUCT_GROUPS as $title => $names) {
+            $group = array_intersect_key($advanced, array_flip($names));
+            if ($group) {
+                $basic[] = Section::make($title)->compact()->collapsed()->columns(['md' => 2])
+                    ->columnSpanFull()->schema(array_values($group));
+                $advanced = array_diff_key($advanced, $group);
+            }
+        }
         if ($advanced) {
             $basic[] = Section::make('Advanced settings')
-                ->description('Trials, access limits, add-ons and Discord.')
-                ->schema($advanced)
-                ->columns(2)
-                ->collapsible()
+                ->schema(array_values($advanced))
+                ->columns(['md' => 2])
+                ->compact()
                 ->collapsed()
                 ->columnSpanFull();
         }

@@ -47,9 +47,17 @@ trait Hub
     {
         $user = Auth::user();
         $e = fn ($v) => e((string) $v);
-        $cards = '';
+        $access = '';
 
-        // Where to watch.
+        // Put pending setup beside the watch links, including when another subscription is already ready.
+        $invites = $this->navInviteLinks($user);
+        if ($invites) {
+            $inviteLinks = '<ul style="display:grid;gap:.45rem">' . implode('', array_map(fn ($invite) =>
+                '<li><a href="' . $e($invite['url']) . '" class="inline-flex items-center gap-2 border border-neutral rounded-lg px-3 py-2 font-semibold">'
+                . $e($invite['label']) . (!empty($invite['product']) ? ' · ' . $e($invite['product']) : '') . '</a></li>', $invites)) . '</ul>';
+            $access .= $this->hubCard('🔑', self::t('Set up media access'), $inviteLinks, span: 2);
+        }
+
         $links = [];
         try {
             $links = $this->navWatchLinks($user);
@@ -58,8 +66,10 @@ trait Hub
         }
         $watch = $links ? '<div style="display:flex;gap:.6rem;flex-wrap:wrap">' . implode('', array_map(fn ($l) => '<a href="' . $e($l['url']) . '" target="_blank" class="bg-primary text-white font-semibold rounded-lg px-4 py-3" style="flex:1 1 10rem;text-align:center">▶ ' . $e($l['label']) . '</a>', $links)) . '</div>'
             : '<p>' . $e(self::t('Your access is being prepared, or your user isn\'t created yet. Open your subscription to see how far it is.')) . '</p>';
-        $cards .= $this->hubCard('🎬', self::t('Watch'), $watch, $links ? null : [self::t('Your subscriptions'), $this->routeOr('services', '/services')], 2);
-        $cards .= $this->hubPosterRows($user, $links);
+        if ($links || !$invites) {
+            $access .= $this->hubCard('🎬', self::t('Watch'), $watch, $links ? null : [self::t('Your subscriptions'), $this->routeOr('services', '/services')], 2);
+        }
+        $cards = '';
 
         // Subscriptions.
         $rows = '';
@@ -153,19 +163,21 @@ trait Hub
             // Paywarr Stats isn't installed.
         }
         $shortcuts[] = ['❓', self::t('Help'), $this->routeOr('extensions.wizarr.help', '/wizarr/help')];
+        $shortcuts[] = ['📱', self::t('My devices'), $this->routeOr('extensions.wizarr.devices', '/wizarr/devices')];
         if (Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
             $shortcuts[] = ['🛠️', self::t('Report a problem'), $this->routeOr('extensions.wizarr.report', '/wizarr/report')];
         }
         if ($this->discordConfigured()) {
             $shortcuts[] = ['💬', 'Discord', $this->routeOr('extensions.wizarr.discord', '/wizarr/discord')];
         }
-        $cards .= '<nav style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.7rem">'
+        $quickLinks = '<nav aria-label="' . $e(self::t('Quick links')) . '" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.7rem">'
             . implode('', array_map(fn ($s) => '<a href="' . $e($s[2]) . '" class="bg-background-secondary" style="border-radius:1rem;padding:.9rem 1rem;display:flex;gap:.6rem;align-items:center;font-weight:600"><span aria-hidden="true" style="font-size:1.3rem">' . $s[0] . '</span>' . $e($s[1]) . '</a>', $shortcuts))
             . '</nav>';
 
         $html = '<div class="container mt-14" style="max-width:64rem"><h1 style="font-size:1.8rem;font-weight:800;margin-bottom:.3rem">' . $e(self::t('My :name', ['name' => $this->siteName()])) . '</h1>'
             . '<p style="opacity:.75;margin-bottom:1.2rem">' . $e(self::t('Hi :name! Everything for your subscription in one place.', ['name' => trim((string) $user->first_name) ?: $user->email])) . '</p>'
-            . '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin-bottom:2rem">' . $cards . '</div></div>';
+            . '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin-bottom:2rem">'
+            . $access . $quickLinks . $cards . $this->hubPosterRows($user, $links) . '</div></div>';
 
         return view('layouts.app', ['slot' => new HtmlString($html), 'title' => self::t('My :name', ['name' => $this->siteName()])]);
     }

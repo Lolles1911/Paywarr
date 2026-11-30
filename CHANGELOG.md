@@ -3,6 +3,15 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Paywarr overview brings the admin pages together by task. Shop settings and
+  product settings are grouped into collapsible sections, with Requests in
+  its own product section.
+- The customer overview puts pending access setup, Requests and help first.
+  The default mobile menu shows one link each for the customer overview,
+  Requests and Help, and groups multiple media servers under Watch.
+
 ## 2.7.2 (2026-11-30)
 
 - The Connections tab groups settings by integration, with Sonarr and Radarr

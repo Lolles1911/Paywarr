@@ -5,7 +5,7 @@
     </li>
     @if ($productsUrl)
         <li>
-            <p><strong>Check the product.</strong> Select the included servers and libraries. In Advanced settings, use <em>Preview Requests</em> to check destinations and package limits.</p>
+            <p><strong>Check the product.</strong> Select the included servers and libraries. In the Requests section, use <em>Preview Requests</em> to check destinations and package limits.</p>
             <x-filament::link :href="$productsUrl">Open Products</x-filament::link>
         </li>
     @endif
