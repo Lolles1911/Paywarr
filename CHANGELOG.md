@@ -3,6 +3,12 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Choose which media servers accept Requests on a product. Customers can
+  search across their included libraries and track requests with the destination
+  shown on each entry.
+
 ## 2.3.1 (2026-11-30)
 
 - Customers with Requests get a dashboard shortcut and, on Silo, a short

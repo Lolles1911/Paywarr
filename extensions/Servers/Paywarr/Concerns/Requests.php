@@ -213,15 +213,42 @@ trait Requests
     public function requestsSources($user, ?iterable $services = null): array
     {
         $sources = [];
+        $seen = [];
         foreach ($this->librarySources($user, $services, true) as $source) {
             $properties = ExtensionHelper::getServiceProperties($source['service']);
+            $ext = $source['ext'];
+            $scope = $source['scope'] ?? '';
+            $owner = $source['owner'] ?? $ext;
+            $settings = ExtensionHelper::settingsToArray($source['service']->product->settings);
+            $source['top_up'] = $scope === $owner->requestTopUpScope($settings);
             if ($source['kind'] === 'silo') {
-                $silo = array_values(array_filter($source['ext']->allUsers($properties, resolve: false, primaryOnly: true), fn ($u) => $u['type'] === 'silo'));
+                $users = $scope === '' ? $ext->allUsers($properties, resolve: false, primaryOnly: true)
+                    : $source['owner']->additionalRequestUsers($properties, $scope, false);
+                $silo = array_values(array_filter($users, fn ($u) => $u['type'] === 'silo'));
                 $account = $silo[0]['id'] ?? null;
+                $endpoint = $ext->connectionIdentity();
             } else {
+                if ($scope !== '') {
+                    $properties = $ext->requestAccountProperties($properties, $scope);
+                }
                 $account = ((int) ($properties[self::PROP_SEERR_USER] ?? 0)) ?: null;
+                $instance = $scope === '' ? $ext->seerrInstanceOf($source['service']) : (string) ($properties[self::PROP_SEERR_INSTANCE] ?? '1');
+                if ($scope !== '' && ((string) $ext->config('requests_seerr_instance') !== $instance
+                    || !$owner->additionalRequestUsers($properties, $scope, false))) {
+                    $account = null;
+                }
+                $source['instance'] = $instance;
+                $endpoint = 'seerr|' . strtolower(rtrim(trim((string) $ext->config($ext->seerrPrefix($instance) . 'url')), '/'));
             }
-            $sources[] = $source + ['user' => $account, 'label' => $source['kind'] === 'silo' ? 'Silo' : (string) ($source['service']->product->name ?? 'Seerr')];
+            $identity = $endpoint . '|' . $account;
+            if ($account !== null && isset($seen[$identity])) {
+                continue;
+            }
+            if ($account !== null) {
+                $seen[$identity] = true;
+            }
+            $sources[] = $source + ['user' => $account, 'key' => (string) $source['service']->id . ($scope === '' ? '' : '-' . $scope),
+                'label' => (string) ($source['service']->product->server->name ?? ($source['kind'] === 'silo' ? 'Silo' : ($source['service']->product->name ?? 'Seerr')))];
         }
 
         return $sources;
@@ -241,7 +268,14 @@ trait Requests
             return $source['ext']->client()->requestQuota((int) $source['user']);
         }
 
-        return $source['ext']->seerr($source['ext']->seerrInstanceOf($source['service']))->requestQuota((int) $source['user']);
+        return $this->requestSeerr($source)->requestQuota((int) $source['user']);
+    }
+
+    private function requestSeerr(array $source): SeerrClient
+    {
+        $ext = $source['ext'];
+
+        return $ext->seerr($source['instance'] ?? $ext->seerrInstanceOf($source['service']));
     }
 
     /**
@@ -251,10 +285,11 @@ trait Requests
      */
     public function requestsData(array $source, string $query = '', ?int $show = null, string $view = 'all'): array
     {
-        $data = ['label' => $source['label'], 'service' => (int) $source['service']->id, 'kind' => $source['kind'], 'ready' => $source['user'] !== null,
+        $data = ['label' => $source['label'], 'service' => (int) $source['service']->id, 'library' => $source['key'] ?? (string) $source['service']->id,
+            'kind' => $source['kind'], 'ready' => $source['user'] !== null,
             'quota' => null, 'results' => [], 'rows' => [], 'mine' => [], 'show' => null, 'seasons' => [], 'query' => $query, 'errors' => 0,
             'view' => $view === 'mine' ? 'mine' : 'browse', 'catalogUnavailable' => false,
-            'more' => trim((string) $source['ext']->config('more_requests_url')),
+            'more' => ($source['top_up'] ?? true) ? trim((string) $source['ext']->config('more_requests_url')) : '',
             // Silo only lets an account request for itself (an API key can't act as one), so on Silo the
             // Request button opens the title in Silo, where the customer is signed in.
             'silo_url' => $source['kind'] === 'silo' ? $source['ext']->webAddress((string) $source['ext']->config('public_url')) : ''];
@@ -280,10 +315,10 @@ trait Requests
         if ($source['kind'] === 'silo') {
             $client = $source['ext']->client();
             $data['quota'] = $read(fn () => $client->requestQuota($user), null);
-            if ($view !== 'browse') {
+            if (in_array($view, ['all', 'mine'], true)) {
                 $data['mine'] = $read(fn () => $client->myRequests($user), null);
             }
-            if ($view === 'mine') {
+            if (in_array($view, ['mine', 'quota'], true)) {
                 return $data;
             }
             $show = null; // seasons are chosen in Silo
@@ -293,12 +328,12 @@ trait Requests
                 $loadCatalog('rows', fn () => $client->requestDiscover());
             }
         } else {
-            $seerr = $source['ext']->seerr($source['ext']->seerrInstanceOf($source['service']));
+            $seerr = $this->requestSeerr($source);
             $data['quota'] = $read(fn () => $seerr->requestQuota($user), null);
-            if ($view !== 'browse') {
+            if (in_array($view, ['all', 'mine'], true)) {
                 $data['mine'] = $read(fn () => $seerr->myRequests($user), null);
             }
-            if ($view === 'mine') {
+            if (in_array($view, ['mine', 'quota'], true)) {
                 return $data;
             }
             if ($show !== null) {
@@ -323,11 +358,11 @@ trait Requests
      * Silo's own rules decide (limit, permission, approval); a refusal comes
      * back in the customer's words.
      */
-    public function placeRequest(array $sources, int $serviceId, string $type, int $tmdb, array|string $seasons = 'all'): void
+    public function placeRequest(array $sources, int|string $serviceId, string $type, int $tmdb, array|string $seasons = 'all'): void
     {
         $source = null;
         foreach ($sources as $candidate) {
-            if ((int) $candidate['service']->id === $serviceId) {
+            if (($candidate['key'] ?? (string) $candidate['service']->id) === (string) $serviceId) {
                 $source = $candidate;
             }
         }
@@ -345,7 +380,7 @@ trait Requests
             throw new DisplayException(self::t('That can\'t be requested right now.'));
         }
         try {
-            $source['ext']->seerr($source['ext']->seerrInstanceOf($source['service']))->createRequest((int) $source['user'], $type, $tmdb, $seasons);
+            $this->requestSeerr($source)->createRequest((int) $source['user'], $type, $tmdb, $seasons);
         } catch (SeerrException|WizarrException $e) {
             $status = $e instanceof SeerrException ? $e->status : $e->status;
             Log::info('Wizarr: request by service ' . $serviceId . ' refused: ' . $e->getMessage());
@@ -363,27 +398,32 @@ trait Requests
         $sources = $this->requestsSources(Auth::user());
         abort_unless($sources !== [], 404);
         // Requests set up for a customer who just got them (no Seerr account yet).
-        $refresh = false;
+        $refreshed = [];
         foreach ($sources as $source) {
-            if ($source['user'] === null) {
-                $source['ext']->syncSeerrQuietly($source['service'], 'active');
-                $refresh = true;
+            $service = $source['service'];
+            if ($source['user'] === null && !isset($refreshed[$service->id])) {
+                ($source['owner'] ?? $source['ext'])->syncSeerrQuietly($service, 'active');
+                $refreshed[$service->id] = true;
             }
         }
-        if ($refresh) {
+        if ($refreshed) {
             $sources = $this->requestsSources(Auth::user());
             abort_unless($sources !== [], 404);
         }
-        $chosen = $sources[0];
-        foreach ($sources as $source) {
-            if ((int) $source['service']->id === (int) request()->query('library', 0)) {
-                $chosen = $source;
-            }
-        }
+        $libraries = array_column($sources, null, 'key');
+        $libraryInput = request()->query('library', 'all');
+        $library = is_scalar($libraryInput) ? (string) $libraryInput : 'all';
         $show = request()->query('show');
         $view = request()->query('view') === 'mine' ? 'mine' : 'browse';
-        $data = $this->requestsData($chosen, (string) request()->query('q', ''), ctype_digit((string) $show) ? (int) $show : null, $view);
-        $data['libraries'] = array_map(fn ($s) => ['service' => (int) $s['service']->id, 'label' => $s['label']], $sources);
+        $search = request()->query('q', '');
+        $query = is_scalar($search) ? trim(mb_substr((string) $search, 0, 100)) : '';
+        if ($library === 'all' && count($sources) > 1) {
+            $data = $this->combinedRequestsData($sources, $query, $view);
+        } else {
+            $chosen = $libraries[$library] ?? $sources[0];
+            $data = $this->requestsData($chosen, $query, is_scalar($show) && ctype_digit((string) $show) ? (int) $show : null, $view);
+        }
+        $data['libraries'] = array_map(fn ($s) => ['service' => $s['key'], 'label' => $s['label']], $sources);
         // Most wanted: titles requested and not on the server yet (Seerr only).
         $available = [];
         foreach ([...$data['results'], ...array_merge(...array_map(fn ($r) => $r['items'] ?? [], $data['rows'] ?: [[]]))] as $item) {
@@ -391,11 +431,11 @@ trait Requests
                 $available[] = self::wishKey((string) $item['type'], (int) $item['tmdb']);
             }
         }
-        if ($available) {
+        if ($available && $data['kind'] !== 'combined') {
             self::wishesAvailable($available);
         }
         $data['me'] = (int) Auth::id();
-        $data['wishes'] = $view === 'mine' || $chosen['kind'] === 'silo' ? [] : self::wishes();
+        $data['wishes'] = $view === 'mine' || $data['kind'] === 'silo' ? [] : self::wishes();
         $data['notice'] = session('wizarr_requests_notice');
         $data['error'] = session('wizarr_requests_error');
 
@@ -407,7 +447,9 @@ trait Requests
     {
         $sources = $this->requestsSources(Auth::user());
         abort_unless($sources !== [], 404);
-        $library = (int) request()->input('library', 0);
+        $value = request()->input('library');
+        $library = is_scalar($value) ? (string) $value : '';
+        abort_unless(in_array($library, array_column($sources, 'key'), true), 404);
         $type = (string) request()->input('type', '');
         $tmdb = (int) request()->input('tmdb', 0);
         $back = fn (array $params = []) => redirect()->route('extensions.wizarr.requests', $params + array_filter([
@@ -450,42 +492,47 @@ trait Requests
             ->with('wizarr_requests_notice', self::t('Request sent.'));
     }
 
+    /** Combine titles by their TMDB ID and keep each backend's state and quota. */
+    public function combinedRequestsData(array $sources, string $query, string $view): array
+    {
+        $data = ['kind' => 'combined', 'library' => 'all', 'service' => 0, 'ready' => true, 'view' => $view, 'query' => $query,
+            'results' => [], 'rows' => [], 'mine' => [], 'show' => null, 'quota' => null, 'catalogUnavailable' => false, 'accounts' => [], 'more' => ''];
+        foreach ($sources as $source) {
+            $key = $source['key'];
+            // Empty combined browse pages only need quotas; discovery stays on the individual library.
+            $account = $this->requestsData($source, $query, view: $view === 'browse' && mb_strlen($query) < 2 ? 'quota' : $view);
+            $data['accounts'][$key] = array_intersect_key($account, array_flip(['label', 'kind', 'ready', 'quota', 'silo_url', 'more', 'errors']));
+            foreach ($account['results'] as $item) {
+                $title = $item['type'] . ':' . $item['tmdb'];
+                $data['results'][$title] ??= $item + ['destinations' => []];
+                $data['results'][$title]['destinations'][$key] = $item['state'];
+            }
+            foreach ($account['mine'] ?? [] as $item) {
+                $data['mine'][] = $item + ['library_label' => $source['label']];
+            }
+        }
+        usort($data['mine'], fn ($a, $b) => (strtotime($b['date']) ?: 0) <=> (strtotime($a['date']) ?: 0));
+
+        return $data;
+    }
+
     /** The tab's page body. Styled with the theme's colour variables. */
     public function requestsHtml(array $data, string $base = '/wizarr/requests', string $csrf = ''): string
     {
         $e = fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
         $url = fn (array $query = []) => $base . ($query ? '?' . http_build_query(array_filter($query, fn ($v) => $v !== null && $v !== '')) : '');
-        $library = $data['service'];
+        $library = $data['library'] ?? $data['service'];
         $view = $data['view'] ?? 'browse';
+        $combined = $data['kind'] === 'combined';
         $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . '</style>'
             . '<header class="pr-head"><div><h1>' . $e(self::t('Requests')) . '</h1><p class="pr-muted">' . $e(self::t('Find a movie or show and ask for it to be added.')) . '</p></div>';
 
-        // Quota
-        $quota = $data['quota'];
-        if ($quota !== null) {
-            $html .= '<div class="pr-quota">';
-            if (!empty($quota['unlimited'])) {
-                $html .= '<span class="pr-pill">' . $e(self::t('Unlimited requests')) . '</span>';
-            } else {
-                $out = false;
-                foreach ($quota['parts'] as $part) {
-                    $label = ['movies' => self::t('Movies'), 'tv' => self::t('TV seasons'), 'requests' => self::t('Requests')][$part['label']] ?? $part['label'];
-                    $html .= '<div class="pr-meter"><div class="pr-small"><b>' . $e($part['remaining']) . '</b> ' . $e(self::t('of :limit :what left', ['limit' => $part['limit'], 'what' => mb_strtolower($label)]))
-                        . ($part['days'] ? ' · ' . $e(self::t(':days days', ['days' => $part['days']])) : '') . '</div>'
-                        . '<span class="pr-bar"><span style="width:' . ($part['limit'] > 0 ? (int) round(100 * min(1, $part['used'] / $part['limit'])) : 0) . '%"></span></span></div>';
-                    $out = $out || $part['remaining'] === 0;
-                }
-                if ($out && $data['more'] !== '') {
-                    $html .= '<a class="pr-button" href="' . $e($data['more']) . '">' . $e(self::t('Buy more requests')) . '</a>';
-                }
-            }
-            $html .= '</div>';
-        }
+        $html .= $this->renderRequestQuota($data, $e);
         $html .= '</header>';
 
         if (count($data['libraries'] ?? []) > 1) {
             $html .= '<nav class="pr-tabs" aria-label="' . $e(self::t('Libraries')) . '">';
-            foreach ($data['libraries'] as $lib) {
+            foreach ([['service' => 'all', 'label' => self::t('All libraries')], ...$data['libraries']] as $lib) {
                 $html .= '<a href="' . $e($url(['library' => $lib['service'], 'view' => $view === 'mine' ? 'mine' : null,
                     'q' => $view === 'browse' ? $data['query'] : null])) . '"' . ($lib['service'] === $library ? ' class="pr-active" aria-current="page"' : '') . '>' . $e($lib['label']) . '</a>';
             }
@@ -505,6 +552,19 @@ trait Requests
                 . ($view === $key ? ' aria-current="page"' : '') . '>' . $e($label) . '</a>';
         }
         $html .= '</nav>';
+        if ($combined) {
+            $html .= '<div class="pr-grid pr-account-grid">';
+            foreach ($data['accounts'] as $key => $account) {
+                $html .= '<section class="pr-card"><h2><a href="' . $e($url(['library' => $key, 'view' => $view === 'mine' ? 'mine' : null, 'q' => $data['query']])) . '">' . $e($account['label']) . '</a></h2>';
+                if (!$account['ready']) {
+                    $html .= '<p class="pr-muted">' . $e(self::t('Requests are being set up.')) . '</p>';
+                } elseif ($account['errors']) {
+                    $html .= '<p class="pr-muted">' . $e(self::t('Some request details could not be loaded.')) . '</p>';
+                }
+                $html .= $this->renderRequestQuota($account, $e) . '</section>';
+            }
+            $html .= '</div>';
+        }
         $badge = fn (string $state) => match ($state) {
             'available' => '<span class="pr-badge pr-b-ok">' . $e(self::t('Available')) . '</span>',
             'partial' => '<span class="pr-badge pr-b-ok">' . $e(self::t('Partly available')) . '</span>',
@@ -533,7 +593,7 @@ trait Requests
                     $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
                         . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'
                         . '<div class="pr-grow"><div class="pr-title">' . $e($request['title']) . ($request['year'] ? ' <span class="pr-muted">(' . $e($request['year']) . ')</span>' : '') . '</div>'
-                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$what, $when]))) . '</div></div>' . $badge($request['status']) . '</div>';
+                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$request['library_label'] ?? null, $what, $when]))) . '</div></div>' . $badge($request['status']) . '</div>';
                 }
                 $html .= '</div>';
             }
@@ -545,11 +605,56 @@ trait Requests
         $html .= '<form class="pr-search" role="search" method="GET" action="' . $e($base) . '"><input type="hidden" name="library" value="' . $e($library) . '">'
             . '<input type="search" name="q" value="' . $e($data['query']) . '" minlength="2" maxlength="100" aria-label="' . $searchLabel . '" placeholder="' . $searchLabel . '">'
             . '<button type="submit">' . $e(self::t('Search')) . '</button></form>'
-            . ($data['kind'] === 'silo' ? '<p class="pr-muted pr-tiny">' . $e(self::t('"Request in Silo" opens the title in Silo, where you request it with your own account.')) . '</p>' : '');
+            . ($data['kind'] === 'silo' ? '<p class="pr-muted pr-tiny">' . $e(self::t('"Request in Silo" opens the title in Silo, where you request it with your own account.')) . '</p>' : '')
+            . ($combined && in_array('silo', array_column($data['accounts'], 'kind'), true)
+                ? '<p class="pr-muted pr-tiny">' . $e(self::t('Silo requests are confirmed in Silo with your own account.')) . '</p>' : '');
 
         $hidden = '<input type="hidden" name="_token" value="' . $e($csrf) . '"><input type="hidden" name="library" value="' . $e($library) . '"><input type="hidden" name="q" value="' . $e($data['query']) . '">';
         $about = fn (array $item) => '<input type="hidden" name="title" value="' . $e($item['title']) . '"><input type="hidden" name="year" value="' . $e($item['year'] ?? '') . '">'
             . '<input type="hidden" name="poster" value="' . $e($item['poster'] ?? '') . '">';
+        if ($combined) {
+            if (mb_strlen($data['query']) < 2) {
+                return $html . '<p class="pr-muted">' . $e(self::t('Search all libraries or select one to browse its catalogue.')) . '</p></div>';
+            }
+            $html .= '<h2 class="pr-h">' . $e(self::t('Results for ":q"', ['q' => $data['query']])) . '</h2>';
+            if (!$data['results']) {
+                return $html . '<p class="pr-muted">' . $e(self::t('Nothing found. Try another spelling, or the original title.')) . '</p></div>';
+            }
+            $html .= '<div class="pr-card pr-list">';
+            foreach ($data['results'] as $item) {
+                $html .= '<article class="pr-line">';
+                if ($item['poster']) {
+                    $html .= '<span class="pr-thumb"><img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($item['poster']) . '" onerror="this.remove()"></span>';
+                }
+                $html .= '<div class="pr-grow"><h3 class="pr-title">' . $e($item['title']) . '</h3>'
+                    . '<p class="pr-muted pr-small">' . $e(implode(' · ', array_filter([$item['year'], self::t($item['type'] === 'tv' ? 'Show' : 'Movie')]))) . '</p>';
+                foreach ($item['destinations'] as $key => $state) {
+                    $account = $data['accounts'][$key];
+                    $html .= '<div class="pr-row pr-destination"><span>' . $e($account['label']) . '</span>' . $badge($state);
+                    if ($state === 'none' || ($item['type'] === 'tv' && $state === 'partial')) {
+                        $label = self::t('Request on :server', ['server' => $account['label']]);
+                        $remaining = $this->requestRemainingText($account['quota'], $item['type']);
+                        if ($remaining !== '') {
+                            $html .= '<span class="pr-muted pr-small">' . $e($remaining) . '</span>';
+                        }
+                        if ($account['kind'] === 'silo' && $account['silo_url'] !== '') {
+                            $href = rtrim($account['silo_url'], '/') . '/title/' . ($item['type'] === 'tv' ? 'series' : 'movie') . '/' . (int) $item['tmdb'];
+                            $html .= '<a class="pr-button pr-small-button" target="_blank" rel="noopener" href="' . $e($href) . '">' . $e($label) . '</a>';
+                        } elseif ($account['kind'] === 'seerr' && $item['type'] === 'tv') {
+                            $html .= '<a class="pr-button pr-small-button" href="' . $e($url(['library' => $key, 'show' => $item['tmdb'], 'q' => $data['query']])) . '">' . $e($label) . '</a>';
+                        } elseif ($account['kind'] === 'seerr') {
+                            $html .= '<form method="POST" action="' . $e($base) . '">' . $about($item)
+                                . '<input type="hidden" name="_token" value="' . $e($csrf) . '"><input type="hidden" name="library" value="' . $e($key) . '"><input type="hidden" name="q" value="' . $e($data['query']) . '">'
+                                . '<input type="hidden" name="type" value="movie"><input type="hidden" name="tmdb" value="' . $e($item['tmdb']) . '"><button class="pr-button pr-small-button" type="submit">' . $e($label) . '</button></form>';
+                        }
+                    }
+                    $html .= '</div>';
+                }
+                $html .= '</div></article>';
+            }
+
+            return $html . '</div></div>';
+        }
         $voteButton = function (array $item) use ($e, $hidden, $base, $data, $about): string {
             $wish = ($data['wishes'] ?? [])[self::wishKey((string) $item['type'], (int) $item['tmdb'])] ?? null;
             $votes = $wish ? count($wish['voters']) : 0;
@@ -637,6 +742,47 @@ trait Requests
         return $html . '</div>';
     }
 
+    private function renderRequestQuota(array $account, callable $e): string
+    {
+        $quota = $account['quota'];
+        $html = '';
+        if ($quota !== null) {
+            $html .= '<div class="pr-quota">';
+            if (!empty($quota['unlimited'])) {
+                $html .= '<span class="pr-pill">' . $e(self::t('Unlimited requests')) . '</span>';
+            } else {
+                $out = false;
+                foreach ($quota['parts'] as $part) {
+                    $label = ['movies' => self::t('Movies'), 'tv' => self::t('TV seasons'), 'requests' => self::t('Requests')][$part['label']] ?? $part['label'];
+                    $html .= '<div class="pr-meter"><div class="pr-small"><b>' . $e($part['remaining']) . '</b> ' . $e(self::t('of :limit :what left', ['limit' => $part['limit'], 'what' => mb_strtolower($label)]))
+                        . ($part['days'] ? ' · ' . $e(self::t(':days days', ['days' => $part['days']])) : '') . '</div>'
+                        . '<span class="pr-bar"><span style="width:' . ($part['limit'] > 0 ? (int) round(100 * min(1, $part['used'] / $part['limit'])) : 0) . '%"></span></span></div>';
+                    $out = $out || $part['remaining'] === 0;
+                }
+                if ($out && $account['more'] !== '') {
+                    $html .= '<a class="pr-button" href="' . $e($account['more']) . '">' . $e(self::t('Buy more requests')) . '</a>';
+                }
+            }
+            $html .= '</div>';
+        }
+
+        return $html;
+    }
+
+    private function requestRemainingText(?array $quota, string $type): string
+    {
+        if (!empty($quota['unlimited'])) {
+            return self::t('Unlimited requests');
+        }
+        foreach ($quota['parts'] ?? [] as $part) {
+            if ($part['label'] === 'requests' || $part['label'] === ($type === 'tv' ? 'tv' : 'movies')) {
+                return self::t(':n remaining', ['n' => $part['remaining']]);
+            }
+        }
+
+        return '';
+    }
+
     /** The Requests tab's look, also used by "Report a problem" (under another ID). */
     public function requestsCss(string $c = '#paywarr-requests'): string
     {
@@ -658,6 +804,7 @@ trait Requests
             . "$c .pr-search button,$c .pr-button{display:inline-block;padding:.65rem 1.1rem;border-radius:.75rem;border:0;background:hsl(var(--color-primary));color:hsl(var(--color-background));font-weight:700;cursor:pointer;text-align:center}"
             . "$c .pr-small-button{width:100%;margin-top:.45rem;padding:.45rem .6rem;font-size:.85rem}"
             . "$c .pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:1.1rem}"
+            . "$c .pr-grid.pr-account-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));margin:1rem 0}$c .pr-row.pr-destination{flex-wrap:wrap;gap:.5rem;margin-top:.55rem}"
             . "$c .pr-row-scroll{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(8.5rem,9.5rem);gap:1rem;overflow-x:auto;padding-bottom:.6rem;scroll-snap-type:x mandatory}"
             . "$c .pr-tile{min-width:0;scroll-snap-align:start}$c .pr-title{font-weight:600}$c .pr-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
             . "$c .pr-cover,$c .pr-thumb{position:relative;display:block;overflow:hidden;border-radius:.6rem;background:linear-gradient(160deg,hsl(var(--color-primary) / .35),hsl(var(--color-neutral)))}"
@@ -696,7 +843,7 @@ trait Requests
             }
             $ext = $this->forServiceServer($service);
             $productSettings = ExtensionHelper::settingsToArray($service->product->settings);
-            if ($ext->isTopUp($productSettings)) {
+            if ($ext->isTopUp($productSettings) || $ext->requestTopUpScope($productSettings) === null) {
                 continue;
             }
             $plan = $ext->seerrPlan($productSettings, ExtensionHelper::getServiceProperties($service));

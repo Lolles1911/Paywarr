@@ -59,6 +59,11 @@ trait ClientArea
         // "Overview": the steps, a card per media server and shortcuts, under the buttons (Hub).
         if (!$this->isTopUp($settings) && !$this->isGift($settings)) {
             array_unshift($actions, ['type' => 'view', 'name' => 'overview', 'label' => self::t('Overview'), 'function' => 'overviewView']);
+            $requests = self::t('Open Requests');
+            if ($this->seerrPlan($settings, $properties) !== null && $this->additionalRequestConnections($settings) !== []
+                && !in_array($requests, array_column($actions, 'label'), true)) {
+                $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
+            }
         }
         // "Change media server", when there is a choice (SwitchServer).
         try {

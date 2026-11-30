@@ -66,7 +66,7 @@ requests to the same Radarr and Sonarr) and fill in **Seerr 2** and **Seerr 3**
 under Paywarr → Settings: URL (internal), URL (public) and API key, like the first.
 Paywarr asks each Seerr which media server it uses.
 
-- A customer gets **one** Seerr account: on the Seerr of their first server
+- With automatic selection, a customer gets **one** Seerr account: on the Seerr of their first server
   that has one, in the order Jellyfin, Emby, Plex. With "Both" (Jellyfin and
   Emby) that is the Jellyfin Seerr.
 - The **Request movies and shows** button goes to that Seerr.
@@ -139,7 +139,23 @@ bar (`/wizarr/requests`), a request page inside Paymenter:
 - **Discover:** rows of trending, popular and upcoming movies and shows.
 - **My requests:** a separate view for tracking the customer's own requests.
   Paywarr opens it after sending a request so the customer can see its status.
-- With subscriptions on more than one server, a tab per library.
+- With Requests on multiple servers, **All libraries** searches them together.
+  Each result shows its status and available actions on each server. **My requests**
+  shows the destination on each entry, and the library tabs filter the list.
+
+### Requests on a product with multiple servers
+
+1. In **Admin → Servers**, set **Seerr for requests** on each additional Plex,
+   Jellyfin or Emby connection. Select the Seerr instance that serves that exact
+   media server. Silo uses its own requests and needs no Seerr setting.
+2. Edit the product. Under **Server**, choose the additional media servers.
+   Open **Advanced settings** and select the eligible destinations under
+   **Media servers for Requests**. Select **Main media server** to include the
+   primary connection. Existing products use the main server by default.
+3. Enable **Requests included** on the product or attach a paid request package.
+   The package sets the quota on each selected account. Extra requests bought
+   as a top-up apply once, on the primary Requests account, or on the first
+   eligible additional connection if the primary server has no Requests.
 
 **With Seerr** everything happens as the customer (Seerr's `X-API-User`), so
 their own limit, name and Seerr's approval rules apply.

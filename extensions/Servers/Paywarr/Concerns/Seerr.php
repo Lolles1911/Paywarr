@@ -148,6 +148,169 @@ trait Seerr
         return $plan['limit'] === null ? 'default' : $plan['limit'] . '/' . ($plan['days'] ?? '');
     }
 
+    private function requestServerSelection(array $settings): array
+    {
+        return (array) ($settings['request_server_ids'] ?? ['primary']);
+    }
+
+    private function supportsAdditionalRequests(): bool
+    {
+        return $this->isSilo() || in_array((string) $this->config('requests_seerr_instance'), $this->seerrInstances(), true);
+    }
+
+    private function requestTopUpScope(array $settings): ?string
+    {
+        if (in_array('primary', $this->requestServerSelection($settings), true) && ($this->isSilo() || $this->seerrConfigured())) {
+            return '';
+        }
+        $first = array_key_first($this->additionalRequestConnections($settings));
+
+        return $first === null ? null : (string) $first;
+    }
+
+    /** The secondary connections enabled for Requests on this product. */
+    private function additionalRequestConnections(array $settings): array
+    {
+        $ids = array_intersect($this->idList($this->requestServerSelection($settings)), $this->idList($settings['additional_server_ids'] ?? []));
+
+        return $ids === [] ? [] : array_filter(array_intersect_key($this->additionalConnections(), array_flip($ids)),
+            fn ($connection) => $connection['ext']->supportsAdditionalRequests());
+    }
+
+    private const REQUEST_ACCOUNT_PROPS = [self::PROP_SILO_REQUESTS, self::PROP_SEERR_USER, self::PROP_SEERR_INSTANCE,
+        self::PROP_SEERR_SAVED_PERMISSIONS, self::PROP_SEERR_QUOTA];
+
+    private function requestAccountProperties(array $properties, string $scope): array
+    {
+        foreach (self::REQUEST_ACCOUNT_PROPS as $prop) {
+            $properties[$prop] = $properties[$prop . ':' . $scope] ?? null;
+        }
+
+        return $properties;
+    }
+
+    private function setRequestAccountProperty(Service $service, string $scope, string $prop, string $name, ?string $value): void
+    {
+        $this->setProperty($service, $scope === '' ? $prop : $prop . ':' . $scope, $name, $value);
+    }
+
+    /** The subscription owner's media account on exactly one additional connection. */
+    private function additionalRequestUsers(array $properties, string $scope, bool $resolve, ?Service $remember = null): array
+    {
+        $grant = (string) (self::ADDITIONAL_SERVER_OFFSET + (int) $scope);
+        if (!in_array($grant, $this->grantKeys($properties), true)) {
+            return [];
+        }
+
+        return $this->withGrant($grant, function () use ($properties, $resolve, $remember) {
+            $view = $this->grantView($properties);
+            if (!$resolve) {
+                return $this->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
+            }
+            $users = $this->resolveUsers($view, $this->findInvitation($view));
+            if ($remember !== null && $users !== [] && empty($view[self::PROP_USERS])) {
+                $this->rememberUsers($remember, $users);
+            }
+
+            return $users;
+        });
+    }
+
+    public function syncSeerr(Service $service, array $productSettings, array $properties, string $state): void
+    {
+        $primary = in_array('primary', $this->requestServerSelection($productSettings), true);
+        $pinned = (string) $this->config('requests_seerr_instance');
+        if ($state !== 'ended' && $this->moveLegacyRequestAccount($service, $productSettings, $properties, $primary, $pinned)) {
+            $properties = ExtensionHelper::getServiceProperties($service);
+        }
+        $primaryState = $primary || $state === 'ended' ? $state : ($this->isSilo() ? 'suspended' : 'ended');
+        $topUpScope = $this->requestTopUpScope($productSettings);
+        $main = $topUpScope === '' ? $properties : array_diff_key($properties, [self::PROP_EXTRA_REQUESTS => true]);
+        try {
+            $this->syncRequestAccount($service, $productSettings, $main, $primaryState,
+                pinned: $pinned, primaryOnly: array_key_exists('request_server_ids', $productSettings));
+        } finally {
+            $this->syncAdditionalRequestAccounts($service, $productSettings, $properties, $state, $topUpScope);
+        }
+    }
+
+    /** Keep an existing Seerr account when its connection now has its own destination. */
+    private function moveLegacyRequestAccount(Service $service, array $settings, array $properties, bool $primary, string $pinned): bool
+    {
+        $user = (string) ($properties[self::PROP_SEERR_USER] ?? '');
+        if ($user === '') {
+            return false;
+        }
+        $instance = (string) ($properties[self::PROP_SEERR_INSTANCE] ?? '1');
+        foreach ($this->additionalRequestConnections($settings) as $id => $connection) {
+            $ext = $connection['ext'];
+            $scope = (string) $id;
+            if ($ext->isSilo() || (string) $ext->config('requests_seerr_instance') !== $instance
+                || ($primary && ($pinned === $instance || ($pinned === '' && $this->config('media_type') === $ext->config('media_type'))))
+                || !$this->additionalRequestUsers($properties, $scope, false)) {
+                continue;
+            }
+            $scoped = $this->requestAccountProperties($properties, $scope);
+            if (!empty($scoped[self::PROP_SEERR_USER]) && (string) $scoped[self::PROP_SEERR_USER] !== $user) {
+                continue;
+            }
+            foreach ([self::PROP_SEERR_INSTANCE, self::PROP_SEERR_SAVED_PERMISSIONS, self::PROP_SEERR_QUOTA, self::PROP_SEERR_USER] as $prop) {
+                $this->setRequestAccountProperty($service, $scope, $prop, 'Requests account', isset($properties[$prop]) ? (string) $properties[$prop] : null);
+            }
+            $this->forgetSeerrAccount($service, '');
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function syncAdditionalRequestAccounts(Service $service, array $settings, array $properties, string $state, ?string $topUpScope): void
+    {
+        $connections = $this->additionalRequestConnections($settings);
+        $ids = array_unique([...array_keys($connections), ...$this->idList($settings['additional_server_ids'] ?? [])]);
+        foreach (array_keys($properties) as $prop) {
+            if (preg_match('/^(?:' . self::PROP_SEERR_USER . '|' . self::PROP_SILO_REQUESTS . '):(\d+)$/', $prop, $match)) {
+                $ids[] = (int) $match[1];
+            }
+        }
+        $primaryInstance = null;
+        $current = ExtensionHelper::getServiceProperties($service);
+        if (!empty($current[self::PROP_SEERR_USER])) {
+            $primaryInstance = (string) ($current[self::PROP_SEERR_INSTANCE] ?? '1');
+        }
+        $usedInstances = $primaryInstance === null ? [] : [$primaryInstance];
+        $grants = $this->grantKeys($properties);
+        foreach (array_unique($ids) as $id) {
+            $connection = $this->additionalConnections()[$id] ?? null;
+            if ($connection === null) {
+                continue;
+            }
+            $scope = (string) $id;
+            $ext = $connection['ext'];
+            if (!$ext->isSilo() && !isset($connections[$id]) && empty($properties[self::PROP_SEERR_USER . ':' . $scope])) {
+                continue;
+            }
+            $pinned = (string) $ext->config('requests_seerr_instance');
+            $hasGrant = in_array((string) (self::ADDITIONAL_SERVER_OFFSET + $id), $grants, true);
+            $enabled = isset($connections[$id]) && $hasGrant && ($ext->isSilo() || !in_array($pinned, $usedInstances, true));
+            if ($enabled && !$ext->isSilo()) {
+                $usedInstances[] = $pinned;
+            }
+            $sourceState = $enabled ? $state : ($ext->isSilo() && $hasGrant && $state !== 'ended' ? 'suspended' : 'ended');
+            $view = $this->requestAccountProperties($properties, $scope);
+            if ($scope !== $topUpScope) {
+                unset($view[self::PROP_EXTRA_REQUESTS]);
+            }
+            try {
+                $ext->syncRequestAccount($service, $settings, $view, $sourceState, $scope, $pinned,
+                    fn (bool $resolve) => $this->additionalRequestUsers($properties, $scope, $resolve, $service));
+            } catch (Throwable $e) {
+                Log::warning('Wizarr: Requests for service ' . $service->id . ' on server ' . $scope . ' not updated, will retry: ' . $e->getMessage());
+            }
+        }
+    }
+
     /**
      * Brings the customer's Seerr account in line with their subscription.
      *
@@ -162,10 +325,11 @@ trait Seerr
      *
      * @param  string  $state  'active', 'suspended' or 'ended'
      */
-    public function syncSeerr(Service $service, array $productSettings, array $properties, string $state): void
+    private function syncRequestAccount(Service $service, array $productSettings, array $properties, string $state,
+        string $scope = '', string $pinned = '', ?callable $usersFor = null, bool $primaryOnly = false): void
     {
         if ($this->isSilo()) {
-            $this->syncSiloRequests($service, $productSettings, $properties, $state);
+            $this->syncSiloRequests($service, $productSettings, $properties, $state, $scope, $usersFor);
 
             return;
         }
@@ -180,7 +344,7 @@ trait Seerr
                 $this->seerr($instance)->deleteUser($managed);
             }
             if ($managed) {
-                $this->forgetSeerrAccount($service);
+                $this->forgetSeerrAccount($service, $scope);
             }
 
             return;
@@ -191,8 +355,12 @@ trait Seerr
             $managed = 0;
         }
         // The customer's media servers changed, and another Seerr serves them now.
+        if ($managed && $pinned !== '' && $pinned !== $instance) {
+            $this->seerr($instance)->deleteUser($managed);
+            $managed = 0;
+        }
         if ($managed && $state === 'active') {
-            $target = $this->seerrForUsers($this->allUsers($properties));
+            $target = $this->seerrForUsers($usersFor ? $usersFor(true) : $this->allUsers($properties, primaryOnly: $primaryOnly), $pinned);
             if ($target !== null && $target[0] !== $instance) {
                 $this->seerr($instance)->deleteUser($managed);
                 $managed = 0;
@@ -200,7 +368,7 @@ trait Seerr
             }
         }
         if (!$managed && (int) ($properties[self::PROP_SEERR_USER] ?? 0)) {
-            $this->forgetSeerrAccount($service);
+            $this->forgetSeerrAccount($service, $scope);
             $properties[self::PROP_SEERR_SAVED_PERMISSIONS] = null;
             $properties[self::PROP_SEERR_QUOTA] = null;
         }
@@ -211,8 +379,8 @@ trait Seerr
             }
             // Each Seerr is connected to one media server: the customer's user
             // on the first server that has a Seerr gets the account.
-            $users = $this->allUsers($properties);
-            $target = $this->seerrForUsers($users);
+            $users = $usersFor ? $usersFor(true) : $this->allUsers($properties, primaryOnly: $primaryOnly);
+            $target = $this->seerrForUsers($users, $pinned);
             if ($target === null) {
                 return; // no user yet, or none on a server any Seerr is connected to
             }
@@ -224,8 +392,8 @@ trait Seerr
             if ($managed === null) {
                 return;
             }
-            $this->setProperty($service, self::PROP_SEERR_USER, 'Seerr user ID', (string) $managed);
-            $this->setProperty($service, self::PROP_SEERR_INSTANCE, 'Seerr instance', $instance === '1' ? null : $instance);
+            $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_USER, 'Seerr user ID', (string) $managed);
+            $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_INSTANCE, 'Seerr instance', $instance === '1' ? null : $instance);
         }
         $seerr = $this->seerr($instance);
 
@@ -233,12 +401,12 @@ trait Seerr
         if ($state === 'suspended' && ($saved === null || $saved === '')) {
             $current = $seerr->permissions($managed);
             if ($current !== 0) {
-                $this->setProperty($service, self::PROP_SEERR_SAVED_PERMISSIONS, 'Seerr permissions before suspension', (string) $current);
+                $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_SAVED_PERMISSIONS, 'Seerr permissions before suspension', (string) $current);
                 $seerr->setPermissions($managed, 0);
             }
         } elseif ($state === 'active' && $saved !== null && $saved !== '') {
             $seerr->setPermissions($managed, (int) $saved);
-            $this->setProperty($service, self::PROP_SEERR_SAVED_PERMISSIONS, '', null);
+            $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_SAVED_PERMISSIONS, '', null);
         }
 
         // The request limit the customer bought, sent only when it changes.
@@ -249,7 +417,7 @@ trait Seerr
             $stored = (string) ($properties[self::PROP_SEERR_QUOTA] ?? '');
             if (($stored === '' ? 'default' : $stored) !== $key) {
                 $seerr->setQuota($managed, $plan['limit'], $plan['days']);
-                $this->setProperty($service, self::PROP_SEERR_QUOTA, 'Seerr request limit', $key);
+                $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_QUOTA, 'Seerr request limit', $key);
             }
         }
     }
@@ -302,10 +470,10 @@ trait Seerr
         return null;
     }
 
-    private function forgetSeerrAccount(Service $service): void
+    private function forgetSeerrAccount(Service $service, string $scope): void
     {
         foreach ([self::PROP_SEERR_USER, self::PROP_SEERR_SAVED_PERMISSIONS, self::PROP_SEERR_QUOTA, self::PROP_SEERR_INSTANCE] as $prop) {
-            $this->setProperty($service, $prop, '', null);
+            $this->setRequestAccountProperty($service, $scope, $prop, '', null);
         }
     }
 
@@ -313,7 +481,7 @@ trait Seerr
      * Which Seerr serves these users: [instance, media server type], for the
      * first of Jellyfin, Emby and Plex they have that a Seerr is connected to.
      */
-    private function seerrForUsers(array $users): ?array
+    private function seerrForUsers(array $users, string $pinned = ''): ?array
     {
         $types = array_unique(array_column($users, 'type'));
         foreach (['jellyfin', 'emby', 'plex'] as $type) {
@@ -321,6 +489,9 @@ trait Seerr
                 continue;
             }
             foreach ($this->seerrInstances() as $n) {
+                if ($pinned !== '' && $n !== $pinned) {
+                    continue;
+                }
                 if ($this->seerrType($n) === $type) {
                     return [$n, $type];
                 }
@@ -353,16 +524,16 @@ trait Seerr
     /** Seerr must never break a payment: log it and let the hourly run try again. */
     private function syncSeerrQuietly(Service $service, string $state): void
     {
-        if ((!$this->seerrConfigured() && !$this->isSilo()) || !$service->product) {
+        if (!$service->product) {
             return;
         }
         try {
-            $this->syncSeerr(
+            $this->withGrant('', fn () => $this->syncSeerr(
                 $service,
                 ExtensionHelper::settingsToArray($service->product->settings),
                 ExtensionHelper::getServiceProperties($service),
                 $state,
-            );
+            ));
         } catch (Throwable $e) {
             Log::warning('Wizarr: Seerr for service ' . $service->id . ' not updated, will retry: ' . $e->getMessage());
         }
@@ -422,22 +593,25 @@ trait Seerr
      * package's limit while active, not allowed otherwise. Sent only when
      * that changes. The account itself goes when the subscription ends.
      */
-    private function syncSiloRequests(Service $service, array $productSettings, array $properties, string $state): void
+    private function syncSiloRequests(Service $service, array $productSettings, array $properties, string $state, string $scope, ?callable $usersFor): void
     {
         if ($state === 'ended') {
-            $this->setProperty($service, self::PROP_SILO_REQUESTS, '', null);
+            $this->setRequestAccountProperty($service, $scope, self::PROP_SILO_REQUESTS, '', null);
 
             return;
         }
-        $users = array_values(array_filter($this->allUsers($properties, resolve: false, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
+        $users = array_values(array_filter($usersFor ? $usersFor(false) : $this->allUsers($properties, resolve: false, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
         if (!$users) {
-            $users = array_values(array_filter($this->allUsers($properties, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
+            $users = array_values(array_filter($usersFor ? $usersFor(true) : $this->allUsers($properties, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
         }
         if (!$users) {
             return; // no account yet
         }
         $plan = $state === 'active' ? $this->withExtraRequests($this->seerrPlan($productSettings, $properties), $properties) : null;
         $key = $plan === null ? 'off' : $this->quotaKey($plan);
+        if ($scope !== '') {
+            $key = implode(',', array_column($users, 'id')) . ':' . $key;
+        }
         if ((string) ($properties[self::PROP_SILO_REQUESTS] ?? '') === $key) {
             return;
         }
@@ -447,7 +621,7 @@ trait Seerr
                 $this->client()->setRequestLimit($user['id'], $plan['limit'], $plan['days']);
             }
         }
-        $this->setProperty($service, self::PROP_SILO_REQUESTS, 'Silo requests', $key);
+        $this->setRequestAccountProperty($service, $scope, self::PROP_SILO_REQUESTS, 'Silo requests', $key);
     }
 
     private static bool $seerrGuardListener = false;
@@ -462,6 +636,9 @@ trait Seerr
      */
     public function checkSeerrServer(array $productSettings, array $properties, string|array|null $seerrTypes = null): void
     {
+        if ($this->additionalRequestConnections($productSettings) !== []) {
+            return;
+        }
         // Silo has its own requests: they always fit.
         if ($this->isSilo() || !$this->seerrConfigured() || !$this->wantsSeerr($productSettings, $properties)) {
             return;

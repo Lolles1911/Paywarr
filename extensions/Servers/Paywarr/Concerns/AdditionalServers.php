@@ -127,6 +127,24 @@ trait AdditionalServers
         ];
     }
 
+    private function requestServerFields(array $values): array
+    {
+        $options = [['value' => 'primary', 'label' => 'Main media server']];
+        $connections = $this->additionalConnections();
+        foreach ($this->idList($values['additional_server_ids'] ?? null) as $id) {
+            $connection = $connections[$id] ?? null;
+            if ($connection && $connection['ext']->supportsAdditionalRequests()) {
+                $options[] = ['value' => (string) $id, 'label' => $connection['name']];
+            }
+        }
+
+        return [[
+            'name' => 'request_server_ids', 'label' => 'Media servers for Requests',
+            'type' => 'select', 'multiple' => true, 'database_type' => 'array', 'default' => ['primary'], 'options' => $options,
+            'description' => 'Requests included and paid packages apply to the selected servers. Additional Plex, Jellyfin and Emby servers need a Seerr selected under Servers.',
+        ]];
+    }
+
     public function usesProductInvitationExpiry(array $values): bool
     {
         if (!$this->isSilo()) {

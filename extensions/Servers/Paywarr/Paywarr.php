@@ -302,6 +302,9 @@ class Wizarr extends Server
             if (!in_array($name, self::CONNECTION_KEYS, true)) {
                 continue;
             }
+            if ($name === 'requests_seerr_instance' && !isset(OwnClient::TYPES[$connection])) {
+                continue;
+            }
             $fields[] = match ($name) {
                 'connection_type' => array_replace($field, ['default' => $connection]),
                 'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp],
@@ -354,6 +357,14 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => true,
                 'encrypted' => true,
+            ],
+            [
+                'name' => 'requests_seerr_instance',
+                'label' => 'Seerr for requests',
+                'type' => 'select',
+                'required' => false,
+                'options' => array_map(fn ($n) => ['value' => $n, 'label' => 'Seerr ' . $n], ['1', '2', '3']),
+                'description' => 'Select the Seerr connected to this media server to enable requests when it is an additional server on a product.',
             ],
             [
                 'name' => 'refund_action',
@@ -938,6 +949,7 @@ class Wizarr extends Server
                 'description' => 'Leave empty to use the server’s default libraries.',
             ] + $libraryField,
             ...$this->additionalServerFields((array) $values),
+            ...($this->isOwn() || $this->isSilo() ? $this->requestServerFields((array) $values) : []),
             [
                 'name' => 'link_lifetime',
                 'label' => 'Invitation expiry',

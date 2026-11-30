@@ -2895,6 +2895,105 @@ test('direct servers: one Silo subscription grants a separate Plex invitation an
     same([501, 502, 503], array_column(state()['plex']['shares'], 'id'), 'Plex access ends');
 });
 
+test('Requests: Silo and Plex on one subscription have separate quotas and one search', function () {
+    $base = $GLOBALS['STUB'];
+    $siloConfig = ['connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com'];
+    $plexConfig = threeSeerr(['connection_type' => 'plex', 'host' => $base . '/', 'api_key' => 'plex-token',
+        'public_url' => 'https://app.plex.tv', 'requests_seerr_instance' => '3']);
+    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Wizarr'];
+    $plex = (object) ['id' => 21, 'name' => 'Family Plex', 'settings' => $plexConfig, 'extension' => 'Wizarr'];
+    TestWizarr::$additionalServers = [$silo, $plex];
+    $ext = ext($siloConfig);
+    $settings = siloSettings(['additional_server_ids' => ['21'], 'request_server_ids' => ['primary', '21']]);
+    $service = wizarrService(1, $siloConfig);
+    $service->product->server = $silo;
+    $service->product->settings = $settings;
+    $service->configs = ['requests' => '10/30'];
+    $fields = array_column($ext->getProductConfig($settings), null, 'name');
+    same(['primary', '21'], array_column($fields['request_server_ids']['options'], 'value'), 'both can be selected');
+
+    $issued = $ext->createServer($service, $settings, []);
+    $siloId = siloAccept($issued['invites'][0]['url'], 'silo-subscriber');
+    $email = 'plex-subscriber@example.com';
+    $code = (string) $issued['invites'][1]['code'];
+    $grant = $ext->joinTarget($service->user_id, $code, [$service]);
+    $ext->joinSubmit($grant + ['code' => $code], $email, '', '');
+    stub('/_test/plex-accept', ['id' => 100]);
+    // Seerr independently lists this accepted Plex email for import.
+    stub('/_test/add-user', ['server_id' => 2, 'username' => $email, 'email' => $email]);
+    $ext->getActions($service, $settings, props($service));
+    $ext->syncSeerr($service, $settings, props($service), 'active');
+
+    $sources = $ext->requestsSources($service->user, [$service]);
+    same(['1', '1-21'], array_column($sources, 'key'), 'both request accounts belong to one subscription');
+    same(['1', '1-21'], array_column($ext->requestsSources($service->user, [$service, $service]), 'key'), 'each remote account is counted once');
+    same([true, 'custom', 10, 30], siloLimit($siloId), 'Silo quota');
+    same([0, 0, 1], array_values(seerrCustomers()), 'only Plex Seerr imported the secondary account');
+    same([10, 10], array_column($ext->requestQuotaOf($sources[1])['parts'], 'limit'), 'Plex quota');
+    $data = $ext->combinedRequestsData($sources, 'Matrix', 'browse');
+    same(['movie:603'], array_keys($data['results']), 'the same movie appears once');
+    same(['1', '1-21'], array_map('strval', array_keys($data['results']['movie:603']['destinations'])), 'two destinations');
+    $html = $ext->requestsHtml($data + ['libraries' => array_map(fn ($s) => ['service' => $s['key'], 'label' => $s['label']], $sources)]);
+    ok(str_contains($html, 'Request on Silo') && str_contains($html, 'Request on Family Plex'), 'the customer chooses the destination');
+    tellsCustomer(fn () => $ext->placeRequest($sources, '1-999', 'movie', 603), 'can\'t be requested', 'an unauthorized destination');
+    $ext->placeRequest($sources, '1-21', 'movie', 603);
+    $history = $ext->combinedRequestsData($sources, '', 'mine');
+    same(['Family Plex'], array_column($history['mine'], 'library_label'), 'combined history identifies the destination');
+
+    // Older request accounts were stored directly on the subscription.
+    foreach (['seerr_user_id', 'seerr_instance', 'seerr_quota'] as $prop) {
+        $service->properties()->updateOrCreate(['key' => $prop], ['name' => $prop, 'value' => props($service)[$prop . ':21']]);
+        $service->properties()->where('key', $prop . ':21')->delete();
+    }
+    $service->unsetRelation('properties');
+
+    $settings['request_server_ids'] = ['21'];
+    $service->product->settings = $settings;
+    $ext->upgradeServer($service, $settings, props($service));
+    same(false, siloLimit($siloId)[0], 'removing primary Requests disables Silo requests only');
+    $remaining = $ext->requestsSources($service->user, [$service]);
+    same(['1-21'], array_column($remaining, 'key'), 'only the allowed server is in Requests');
+    same($sources[1]['user'], $remaining[0]['user'], 'the existing Seerr account is kept');
+    same(['Family Plex'], array_column($ext->combinedRequestsData($remaining, '', 'mine')['mine'], 'library_label'), 'the existing history is kept');
+
+    $settings['request_server_ids'] = ['primary'];
+    $service->product->settings = $settings;
+    $ext->upgradeServer($service, $settings, props($service));
+    same([true, 'custom', 10, 30], siloLimit($siloId), 'restores Silo requests');
+    same([0, 0, 0], array_values(seerrCustomers()), 'removing secondary Requests withdraws its managed account');
+    same(['1'], array_column($ext->requestsSources($service->user, [$service]), 'key'), 'the removed destination is inaccessible');
+});
+
+test('Requests: a bundled Silo server can be the only destination', function () {
+    $base = $GLOBALS['STUB'];
+    $main = (object) ['id' => 20, 'name' => 'Jellyfin', 'extension' => 'Wizarr', 'settings' => [
+        'connection_type' => 'jellyfin', 'host' => $base . '/jellyfin', 'api_key' => 'jf-key', 'public_url' => 'https://jellyfin.example.com']];
+    $secondary = (object) ['id' => 21, 'name' => 'Cinema Silo', 'extension' => 'Wizarr', 'settings' => [
+        'connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com']];
+    TestWizarr::$additionalServers = [$main, $secondary];
+    $ext = ext($main->settings);
+    $settings = ownSettings(['additional_server_ids' => ['21'], 'request_server_ids' => ['21']]);
+    $service = wizarrService(5, $main->settings);
+    $service->product->server = $main;
+    $service->product->settings = $settings;
+    $service->configs = ['requests' => '7/30'];
+    $issued = $ext->createServer($service, $settings, []);
+    $siloId = siloAccept($issued['invites'][1]['url'], 'extra-silo');
+    $ext->getActions($service, $settings, props($service));
+    $source = $ext->requestsSources($service->user, [$service])[0];
+    same(['5-21', 'Cinema Silo', (int) $siloId], [$source['key'], $source['label'], $source['user']], 'the bundled Silo account');
+    same([true, 'custom', 7, 30], siloLimit($siloId), 'provisioned on Silo');
+
+    $ext->suspendServer($service, $settings, props($service));
+    $service->status = 'suspended';
+    same(false, siloLimit($siloId)[0], 'requests paused on the additional server');
+    same([], $ext->requestsSources($service->user, [$service]), 'suspended subscriber has no destination');
+
+    $ext->unsuspendServer($service, $settings, props($service));
+    $service->status = 'active';
+    same([true, 'custom', 7, 30], siloLimit($siloId), 'Silo gets the original package back');
+});
+
 test('own Plex: Paywarr invites, revokes and reopens only the subscription share', function () {
     \App\Models\Property::$rows = [];
     $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
@@ -4205,7 +4304,11 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     same(['Plex token', 'http://192.168.1.10:32400', 'https://app.plex.tv/'], [$plexFields['api_key']['label'], $plexFields['host']['placeholder'], $plexFields['public_url']['placeholder']], 'direct Plex sees Plex-specific examples');
     same('plex', $plexFields['connection_type']['default'], 'existing direct Plex settings select Plex');
     foreach (['plex', 'jellyfin', 'emby', 'silo'] as $backend) {
-        same(['connection_type', 'host', 'public_url', 'api_key'], array_column(ext()->getConfig(['connection_type' => $backend]), 'name'), $backend . ' has no direct media-server selector');
+        $fields = ['connection_type', 'host', 'public_url', 'api_key'];
+        if ($backend !== 'silo') {
+            $fields[] = 'requests_seerr_instance';
+        }
+        same($fields, array_column(ext()->getConfig(['connection_type' => $backend]), 'name'), $backend . ' connection fields');
     }
     $direct = ext(['connection_type' => 'plex', 'backend' => 'own', 'media_type' => 'emby']);
     same(['own', 'plex'], [$direct->config('backend'), $direct->config('media_type')], 'the current connection wins over old settings');

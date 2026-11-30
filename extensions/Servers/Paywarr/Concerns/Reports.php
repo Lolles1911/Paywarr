@@ -106,14 +106,27 @@ trait Reports
                 continue;
             }
             $ext = $this->forServiceServer($service);
-            if ($withRequests && $ext->seerrPlan(ExtensionHelper::settingsToArray($service->product->settings), ExtensionHelper::getServiceProperties($service)) === null) {
-                continue;
+            $additional = [];
+            if ($withRequests) {
+                $settings = ExtensionHelper::settingsToArray($service->product->settings);
+                if ($ext->seerrPlan($settings, ExtensionHelper::getServiceProperties($service)) === null) {
+                    continue;
+                }
+                foreach ($ext->additionalRequestConnections($settings) as $id => $connection) {
+                    $additional[] = ['service' => $service, 'ext' => $connection['ext'], 'kind' => $connection['ext']->isSilo() ? 'silo' : 'seerr',
+                        'scope' => (string) $id, 'owner' => $ext, 'label' => $connection['name']];
+                }
+                if (!in_array('primary', $ext->requestServerSelection($settings), true)) {
+                    array_push($sources, ...$additional);
+                    continue;
+                }
             }
             if ($ext->isSilo()) {
                 $sources[] = ['service' => $service, 'ext' => $ext, 'kind' => 'silo'];
             } elseif ($ext->seerrConfigured()) {
                 $sources[] = ['service' => $service, 'ext' => $ext, 'kind' => 'seerr'];
             }
+            array_push($sources, ...$additional);
         }
 
         return $sources;
