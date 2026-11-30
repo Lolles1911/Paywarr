@@ -1211,7 +1211,7 @@ class Wizarr extends Server
                 $dot = $this->navStatusDot($user);
                 $watchItems = array_map(fn ($watch) => ['name' => $nb($dot . ' ' . $watch['label']), 'url' => $watch['url'], 'spa' => false], $links);
                 $items[] = (count($watchItems) === 1 ? $watchItems[0] : ['name' => self::t('Watch'), 'children' => $watchItems])
-                    + ['icon' => 'ri-play-circle', 'priority' => 5];
+                    + ['spa' => false, 'icon' => 'ri-play-circle', 'priority' => 5];
             } elseif ($invites = $this->navInviteLinks($user)) {
                 // One item; with several waiting users a menu, one per subscription or server.
                 $items[] = count($invites) === 1

@@ -1108,6 +1108,34 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     same(true, $schedule->events[0]->withoutOverlapping, 'never two at once');
 });
 
+test('customer menu: the Watch dropdown disables SPA navigation for external media servers', function () {
+    freshBoot(scheduleAlreadyResolved: false);
+    ext()->boot();
+    $user = service()->user;
+    $cache = \Illuminate\Support\Facades\Cache::class;
+    $cache::put('wizarr:has-subscription:' . $user->id, true);
+    $cache::put('wizarr:nav-watch:' . $user->id, [
+        ['label' => 'Open Silo', 'url' => 'https://silo.example.com'],
+        ['label' => 'Open Plex', 'url' => 'https://app.plex.tv'],
+    ]);
+
+    \Illuminate\Support\Facades\Auth::$user = $user;
+    try {
+        foreach (\Illuminate\Support\Facades\Event::$listeners as [$event, $listener]) {
+            if ($event === 'navigation') {
+                $watch = $listener()[0];
+                same('Watch', $watch['name'], 'multiple servers share a menu');
+                same(false, $watch['spa'] ?? null, 'Paymenter reads SPA on the parent when rendering the watch links');
+                same([false, false], array_column($watch['children'], 'spa'), 'each external server opens directly');
+                return;
+            }
+        }
+        throw new RuntimeException('Navigation listener was not registered');
+    } finally {
+        \Illuminate\Support\Facades\Auth::$user = null;
+    }
+});
+
 test('boot also works when the scheduler already exists', function () {
     $app = freshBoot(scheduleAlreadyResolved: true);
     ext(discordSettings())->boot();
