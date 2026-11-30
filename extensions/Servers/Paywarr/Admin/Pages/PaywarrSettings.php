@@ -7,6 +7,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
@@ -42,8 +43,18 @@ class PaywarrSettings extends Page
         'Reminders' => 'Choose when Paywarr sends reminders, surveys and updates about new titles.',
         'Loyalty' => 'Manage subscription pauses, referrals, friend passes and returning-customer offers.',
         'Discord' => 'Connect Discord for sign-in, membership checks and announcements.',
-        'Connections' => 'Set up Seerr, Tracearr, the Plex share audit, Sonarr and Radarr. Add Plex, Jellyfin, Emby and Silo for subscription access under Servers.',
+        'Connections' => 'Open an integration to edit it, then use Save at the top of the page. Manage subscription access to Plex, Jellyfin, Emby and Silo under Servers.',
         'Alerts and clean-up' => 'Set up service alerts and decide when Paywarr may disable or delete unassigned accounts.',
+    ];
+
+    private const INTEGRATIONS = [
+        'sonarr_' => ['Sonarr', 'TV episode requests and the Coming soon calendar'],
+        'radarr_' => ['Radarr', 'Movie requests and the Coming soon calendar'],
+        'seerr_' => ['Seerr', 'Requests through your main Seerr instance'],
+        'seerr2_' => ['Seerr 2', 'Optional Seerr instance for another media server'],
+        'seerr3_' => ['Seerr 3', 'Optional Seerr instance for another media server'],
+        'tracearr_' => ['Tracearr', 'Playback statistics and stream limits'],
+        'plex_' => ['Plex share audit', 'Review shared access to a Plex server'],
     ];
 
     public static function canAccess(): bool
@@ -104,19 +115,66 @@ class PaywarrSettings extends Page
         $tabs = [];
         foreach (Wizarr::SETTING_TABS as $label => $names) {
             $components = [Text::make(self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
-            foreach ($names as $name) {
-                if (isset($fields[$name])) {
-                    try {
-                        $components[] = FilamentInput::convert($fields[$name]);
-                    } catch (Throwable $e) {
-                        report($e);
-                    }
-                }
-            }
+            array_push($components, ...($label === 'Connections'
+                ? $this->connectionSections($fields, $names)
+                : $this->inputs($fields, $names)));
             $tabs[] = Tab::make($label)->icon(self::ICONS[$label] ?? null)->schema($components);
         }
 
         return $schema->statePath('data')->components([Tabs::make('settings')->tabs($tabs)->persistTabInQueryString()]);
+    }
+
+    private function connectionSections(array $fields, array $names): array
+    {
+        $sections = [];
+        $connectionFields = array_intersect_key($fields, array_flip($names));
+        $secrets = Wizarr::secretKeys();
+        foreach (self::INTEGRATIONS as $prefix => [$title, $help]) {
+            $integration = array_values(array_filter($names, fn ($name) => str_starts_with($name, $prefix)));
+            foreach (array_intersect($integration, $secrets) as $name) {
+                $field = $connectionFields[$name];
+                $connectionFields[$name]['description'] = trim(($field['description'] ?? '') . ' Leave blank to keep a saved credential.');
+            }
+            $description = function () use ($help, $integration, $prefix): string {
+                $values = Wizarr::globalSettings() ?? [];
+                $saved = array_filter($integration, fn ($name) => trim((string) ($values[$name] ?? '')) !== '');
+                $status = match (true) {
+                    $saved === [] => 'Not set up',
+                    count($saved) === count($integration) => 'Settings saved',
+                    $prefix === 'radarr_' && in_array('radarr_url', $saved, true) && in_array('radarr_api_key', $saved, true)
+                        => 'Add a root folder and quality profile ID for movie requests',
+                    default => 'Partially set up',
+                };
+
+                return $help . ' · ' . $status;
+            };
+            $sections[] = Section::make($title)
+                ->description($description)
+                ->compact()
+                ->collapsed()
+                ->columns(['md' => 2])
+                ->columnSpanFull()
+                ->schema($this->inputs($connectionFields, $integration));
+            $connectionFields = array_diff_key($connectionFields, array_flip($integration));
+        }
+
+        return [...$sections, ...$this->inputs($connectionFields, array_keys($connectionFields))];
+    }
+
+    private function inputs(array $fields, array $names): array
+    {
+        $inputs = [];
+        foreach ($names as $name) {
+            if (isset($fields[$name])) {
+                try {
+                    $inputs[] = FilamentInput::convert($fields[$name]);
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            }
+        }
+
+        return $inputs;
     }
 
     protected function getHeaderActions(): array

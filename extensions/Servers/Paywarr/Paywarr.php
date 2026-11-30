@@ -722,7 +722,7 @@ class Wizarr extends Server
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://sonarr:8989',
-                'description' => 'Optional. Used by Coming soon and by products with direct Sonarr/Radarr Requests.',
+                'description' => 'Address Paywarr uses to reach Sonarr.',
             ],
             [
                 'name' => 'sonarr_api_key',
@@ -730,7 +730,7 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'Sonarr: Settings → General → API Key. Direct Requests can monitor episodes and start searches.',
+                'description' => 'Find it in Sonarr under Settings → General.',
             ],
             [
                 'name' => 'radarr_url',
@@ -738,7 +738,7 @@ class Wizarr extends Server
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://radarr:7878',
-                'description' => 'Optional. Used by Coming soon and by products with direct Sonarr/Radarr Requests.',
+                'description' => 'Address Paywarr uses to reach Radarr.',
             ],
             [
                 'name' => 'radarr_api_key',
@@ -746,21 +746,21 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'Radarr: Settings → General → API Key. Direct Requests can add movies and start searches.',
+                'description' => 'Find it in Radarr under Settings → General.',
             ],
             [
                 'name' => 'radarr_request_root',
-                'label' => 'Radarr Requests: root folder',
+                'label' => 'Root folder for movie requests',
                 'type' => 'text',
                 'placeholder' => '/movies',
                 'description' => 'Path as seen by Radarr. Choose a folder watched by the media servers that offer direct Requests.',
             ],
             [
                 'name' => 'radarr_request_profile',
-                'label' => 'Radarr Requests: quality profile ID',
+                'label' => 'Quality profile ID for movie requests',
                 'type' => 'number',
                 'validation' => 'nullable|integer|min:1',
-                'description' => 'ID of the quality profile to use when a customer requests a new movie.',
+                'description' => 'In Radarr, open Settings → Profiles and edit the profile. Use the number at the end of its URL.',
             ],
             [
                 'name' => 'app_icon',
