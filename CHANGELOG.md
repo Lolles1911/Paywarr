@@ -3,7 +3,7 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.10.1 (2026-12-01)
 
 - Invitations recognizes Paymenter's **View Services** role permission. Invitation codes and links require **Update Services**.
 
