@@ -5,23 +5,26 @@
 @endphp
 <div id="paywarr-requests" class="container mt-14">
     <style>{!! $css !!}</style>
-    <header class="pr-head">
+    <header class="pr-head pr-hero">
         <div>
             <h1>{{ $t('Requests') }}</h1>
             <p class="pr-muted">{{ $t('Each movie or missing episode uses one credit.') }}</p>
         </div>
-        <div class="pr-pill">
-            {{ $quota === null ? $t('Unlimited') : $t(':left remaining · :days-day period', ['left' => $quota, 'days' => $days]) }}
-            · {{ $label($type) }}
+        <div class="pr-balance">
+            <span class="pr-muted pr-small">{{ $label($type) }}</span>
+            <strong>{{ $quota === null ? $t('Unlimited') : $quota }}</strong>
+            @if($quota !== null)
+                <span class="pr-muted pr-small">{{ $t('Credits left · :days days', ['days' => $days]) }}</span>
+            @endif
+            @if($topUpUrl)
+                <div><a class="pr-button pr-empty-action" href="{{ $topUpUrl }}">{{ $t('Buy more requests') }}</a></div>
+            @endif
         </div>
-        @if($topUpUrl)
-            <a class="pr-button" href="{{ $topUpUrl }}">{{ $t('Buy more requests') }}</a>
-        @endif
     </header>
     @if(count($sources) > 1 || $otherRequests)
         <nav class="pr-tabs" aria-label="{{ $t('Libraries') }}">
             @foreach($sources as $id => $source)
-                <a href="{{ $direct(['service' => $id]) }}" @if($id === $serviceId) class="pr-active" aria-current="page" @endif>
+                <a href="{{ $direct(['service' => $id, 'view' => $view === 'mine' ? 'mine' : null, 'status' => $view === 'mine' ? $history['selected'] : null]) }}" @if($id === $serviceId) class="pr-active" aria-current="page" @endif>
                     {{ $source['service']->product->name }} · #{{ $id }}
                 </a>
             @endforeach
@@ -43,39 +46,53 @@
         <p class="pr-flash pr-ok" role="status">{{ $notice }}</p>
     @endif
     @if($view === 'mine')
-        @if(!$records)
-            <p class="pr-muted">{{ $t('You haven’t made any requests on this subscription yet.') }}</p>
+        @if(!$history['filters']['all']['count'])
+            <div class="pr-card">
+                <p>{{ $t('You haven’t made any requests on this subscription yet.') }}</p>
+                <a class="pr-button pr-empty-action" href="{{ $direct() }}">{{ $t('Find titles') }}</a>
+            </div>
         @else
+            <nav class="pr-tabs pr-filters" aria-label="{{ $t('Filter request history') }}">
+                @foreach($history['filters'] as $key => $filter)
+                    <a href="{{ $direct(['view' => 'mine', 'status' => $key === 'all' ? null : $key]) }}"
+                        @if($history['selected'] === $key) class="pr-active" aria-current="page" @endif>
+                        {{ $filter['label'] }} <span>{{ $filter['count'] }}</span>
+                    </a>
+                @endforeach
+            </nav>
             <ul class="pr-card pr-list">
-                @foreach($records as $record)
+                @forelse($history['items'] as $record)
                     <li class="pr-line">
                         <div class="pr-grow">
                             <strong>{{ $record['title'] }}</strong>
                             @if($record['type'] === 'episode')
                                 <div class="pr-muted pr-small">{{ $t('Season :season · Episode :episode', ['season' => $record['season'], 'episode' => $record['episode']]) }}</div>
                             @endif
+                            <div class="pr-muted pr-small"><time datetime="{{ date(DATE_ATOM, $record['created']) }}">{{ date($t('M j, Y'), $record['created']) }}</time></div>
                             @if($record['due'] && in_array($record['state'], ['queued', 'requested'], true))
                                 <div class="pr-muted pr-small">{{ $t('Refund check: :date', ['date' => date($t('M j, Y'), $record['due'])]) }}</div>
                             @endif
                         </div>
-                        <span class="pr-badge">{{ match($record['state']) {
+                        <span class="pr-badge {{ in_array($record['state'], ['imported', 'returned'], true) ? 'pr-b-ok' : 'pr-b-info' }}">{{ match($record['state']) {
                             'queued' => $t('Queued'),
                             'requested' => $t('Requested'),
                             'imported' => $t('Imported'),
                             'returned' => $t('Credit returned'),
                         } }}</span>
                     </li>
-                @endforeach
+                @empty
+                    <li class="pr-line pr-muted">{{ $t('No requests match this status.') }}</li>
+                @endforelse
             </ul>
         @endif
     @else
         @if($series)
             <a class="pr-small" href="{{ $direct(['q' => $query]) }}">{{ $t('Back to series search') }}</a>
         @else
-            <form class="pr-search" method="get" action="{{ route('extensions.wizarr.requests.direct') }}">
+            <form class="pr-search" role="search" method="get" action="{{ route('extensions.wizarr.requests.direct') }}">
                 <input type="hidden" name="service" value="{{ $serviceId }}">
                 <input type="hidden" name="type" value="{{ $type }}">
-                <input name="q" aria-label="{{ $type === 'movie' ? $t('Movie title') : $t('Series title') }}" placeholder="{{ $type === 'movie' ? $t('Movie title') : $t('Series title') }}" value="{{ $query }}" minlength="2" maxlength="100" required>
+                <input type="search" name="q" aria-label="{{ $type === 'movie' ? $t('Movie title') : $t('Series title') }}" placeholder="{{ $type === 'movie' ? $t('Movie title') : $t('Series title') }}" value="{{ $query }}" minlength="2" maxlength="100" required>
                 <button>{{ $t('Search') }}</button>
             </form>
             @if($type === 'episode')
@@ -86,7 +103,7 @@
             <p class="pr-muted">{{ $series ? $t('No missing episodes found.') : $t('No results found.') }}</p>
         @endif
         @if($results)
-            <ul class="pr-card pr-list mt-4">
+            <ul class="pr-card pr-list pr-results">
                 @foreach($results as $item)
                     @php
                         $id = (int) ($type === 'movie' ? ($item['tmdbId'] ?? 0) : ($item['id'] ?? 0));

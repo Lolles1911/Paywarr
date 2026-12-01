@@ -223,14 +223,16 @@ trait DirectRequests
             $topUpUrl = '';
         }
 
+        $history = $this->requestHistory(array_slice($records, 0, 100), request()->query('status'));
+
         return view('layouts.app', [
             'title' => self::t('Requests'),
             'slot' => new HtmlString(view('wizarr::client.direct-requests', [
                 'sources' => $sources, 'serviceId' => $serviceId, 'types' => array_keys($providers),
                 'type' => $type, 'query' => $query, 'series' => $series, 'results' => $results,
                 'quota' => $quota, 'days' => $source['plan']['days'], 'view' => $view, 'pending' => $pending,
-                'records' => array_slice($records, 0, 100), 'error' => $error, 'notice' => session('direct_notice'),
-                'otherRequests' => $this->librarySources($user, null, true) !== [], 'css' => $this->requestsCss(),
+                'history' => $history, 'error' => $error, 'notice' => session('direct_notice'),
+                'otherRequests' => $this->librarySources($user, null, true) !== [], 'css' => $this->requestsCss() . $this->requestWorkspaceCss(),
                 'topUpUrl' => $topUpUrl,
             ])->render()),
         ]);

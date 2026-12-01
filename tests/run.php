@@ -3750,6 +3750,12 @@ test('Requests tab: finding titles and tracking requests load only what their vi
         fn (string $path) => !str_starts_with($path, 'seerr:/movie/'))), 'tracking fetches quota and history without discovery, search or seasons');
     $html = ext()->requestsHtml($mine);
     ok(str_contains($html, 'id="mine"') && !str_contains($html, 'role="search"'), 'history has a dedicated view');
+    $returned = array_replace($mine['mine'][0], ['title' => 'Returned movie', 'returned' => 1]);
+    $mine['mine'][] = $returned;
+    $mine['history_filter'] = 'returned';
+    $html = ext()->requestsHtml($mine);
+    ok(str_contains($html, 'status=returned') && str_contains($html, 'Returned movie'), 'refund filter shows returned requests');
+    ok(!str_contains($html, 'The Matrix'), 'other statuses stay out of the selected history');
 });
 
 /* ---------- extra requests: a top-up product ---------- */

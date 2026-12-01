@@ -646,7 +646,6 @@
     "any moment now": "når som helst nu",
     "Direct Requests": "Direkte anmodninger",
     "Each movie or missing episode uses one credit.": "Hver film eller manglende episode bruger én kredit.",
-    ":left remaining · :days-day period": ":left kreditter tilbage pr. :days dage",
     "TV episodes": "TV-episoder",
     "Other libraries": "Andre biblioteker",
     "You haven’t made any requests on this subscription yet.": "Du har endnu ingen anmodninger på dette abonnement.",
@@ -674,5 +673,13 @@
     "Request saved. Follow its status under My requests.": "Anmodningen er gemt. Følg dens status under Mine anmodninger.",
     "Requests are being set up. Please contact the shop before ordering this package.": "Anmodninger er ved at blive sat op. Kontakt butikken, før du bestiller denne pakke.",
     "Set up media access": "Opsæt medieadgang",
-    "Quick links": "Genveje"
+    "Quick links": "Genveje",
+    "All requests": "Alle anmodninger",
+    "In progress": "I gang",
+    "Ready or imported": "Klar eller importeret",
+    "Credits returned": "Kreditter tilbageført",
+    "Closed": "Afsluttet",
+    "Filter request history": "Filtrér anmodningshistorik",
+    "No requests match this status.": "Ingen anmodninger har denne status.",
+    "Credits left · :days days": "Kreditter tilbage · :days dage"
 }

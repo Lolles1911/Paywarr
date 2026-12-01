@@ -3,6 +3,11 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- The customer Requests page has a more prominent search, an updated quota
+  summary, and filters for active, ready, closed and refunded requests.
+
 ## 2.8.1 (2026-11-30)
 
 - Fix a 500 error when rendering the Watch menu for customers with access to

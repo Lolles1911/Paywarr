@@ -447,6 +447,7 @@ trait Requests
         if ($available && $data['kind'] !== 'combined') {
             self::wishesAvailable($available);
         }
+        $data['history_filter'] = request()->query('status');
         $data['me'] = (int) Auth::id();
         $data['direct_url'] = $direct ? route('extensions.wizarr.requests.direct') : null;
         $data['wishes'] = $view === 'mine' || $data['kind'] === 'silo' ? [] : self::wishes();
@@ -530,6 +531,33 @@ trait Requests
         return $data;
     }
 
+    /** Group only the history the customer already has access to. */
+    private function requestHistory(array $records, mixed $selected): array
+    {
+        $groups = ['all' => $records, 'open' => [], 'available' => [], 'returned' => [], 'closed' => []];
+        foreach ($records as $record) {
+            $state = $record['status'] ?? $record['state'] ?? '';
+            $group = match (true) {
+                !empty($record['returned']) || $state === 'returned' => 'returned',
+                in_array($state, ['available', 'imported'], true) => 'available',
+                in_array($state, ['declined', 'failed', 'cancelled'], true) => 'closed',
+                default => 'open',
+            };
+            $groups[$group][] = $record;
+        }
+        $selected = is_string($selected) && isset($groups[$selected]) ? $selected : 'all';
+        $labels = [
+            'all' => self::t('All requests'), 'open' => self::t('In progress'), 'available' => self::t('Ready or imported'),
+            'returned' => self::t('Credits returned'), 'closed' => self::t('Closed'),
+        ];
+        $filters = [];
+        foreach ($labels as $key => $label) {
+            $filters[$key] = ['label' => $label, 'count' => count($groups[$key])];
+        }
+
+        return ['selected' => $selected, 'filters' => $filters, 'items' => $groups[$selected]];
+    }
+
     /** The tab's page body. Styled with the theme's colour variables. */
     public function requestsHtml(array $data, string $base = '/wizarr/requests', string $csrf = ''): string
     {
@@ -538,11 +566,13 @@ trait Requests
         $library = $data['library'] ?? $data['service'];
         $view = $data['view'] ?? 'browse';
         $combined = $data['kind'] === 'combined';
-        $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . '</style>'
-            . '<header class="pr-head"><div><h1>' . $e(self::t('Requests')) . '</h1><p class="pr-muted">' . $e(self::t('Find a movie or show and ask for it to be added.')) . '</p></div>';
-
-        $html .= $this->renderRequestQuota($data, $e);
-        $html .= '</header>';
+        $history = $this->requestHistory($data['mine'] ?? [], $data['history_filter'] ?? null);
+        $cover = $data['results'][array_key_first($data['results'])]['poster'] ?? $data['rows'][0]['items'][0]['poster'] ?? null;
+        $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . '</style>'
+            . '<header class="pr-head pr-hero">'
+            . ($cover ? '<img class="pr-hero-art" alt="" referrerpolicy="no-referrer" src="' . $e($cover) . '">' : '')
+            . '<div><h1>' . $e(self::t('Requests')) . '</h1><p class="pr-muted">' . $e(self::t('Find a movie or show and ask for it to be added.')) . '</p></div>'
+            . $this->renderRequestQuota($data, $e) . '</header>';
         if (!empty($data['direct_url'])) {
             $html .= '<nav class="pr-tabs"><a href="' . $e($data['direct_url']) . '">' . $e(self::t('Direct Requests')) . '</a></nav>';
         }
@@ -551,7 +581,7 @@ trait Requests
             $html .= '<nav class="pr-tabs" aria-label="' . $e(self::t('Libraries')) . '">';
             foreach ([['service' => 'all', 'label' => self::t('All libraries')], ...$data['libraries']] as $lib) {
                 $html .= '<a href="' . $e($url(['library' => $lib['service'], 'view' => $view === 'mine' ? 'mine' : null,
-                    'q' => $view === 'browse' ? $data['query'] : null])) . '"' . ($lib['service'] === $library ? ' class="pr-active" aria-current="page"' : '') . '>' . $e($lib['label']) . '</a>';
+                    'q' => $view === 'browse' ? $data['query'] : null, 'status' => $view === 'mine' ? $history['selected'] : null])) . '"' . ($lib['service'] === $library ? ' class="pr-active" aria-current="page"' : '') . '>' . $e($lib['label']) . '</a>';
             }
             $html .= '</nav>';
         }
@@ -569,18 +599,19 @@ trait Requests
                 . ($view === $key ? ' aria-current="page"' : '') . '>' . $e($label) . '</a>';
         }
         $html .= '</nav>';
+        $accountCards = '';
         if ($combined) {
-            $html .= '<div class="pr-grid pr-account-grid">';
+            $accountCards .= '<div class="pr-grid pr-account-grid">';
             foreach ($data['accounts'] as $key => $account) {
-                $html .= '<section class="pr-card"><h2><a href="' . $e($url(['library' => $key, 'view' => $view === 'mine' ? 'mine' : null, 'q' => $data['query']])) . '">' . $e($account['label']) . '</a></h2>';
+                $accountCards .= '<section class="pr-card"><h2><a href="' . $e($url(['library' => $key, 'view' => $view === 'mine' ? 'mine' : null, 'q' => $data['query']])) . '">' . $e($account['label']) . '</a></h2>';
                 if (!$account['ready']) {
-                    $html .= '<p class="pr-muted">' . $e(self::t('Requests are being set up.')) . '</p>';
+                    $accountCards .= '<p class="pr-muted">' . $e(self::t('Requests are being set up.')) . '</p>';
                 } elseif ($account['errors']) {
-                    $html .= '<p class="pr-muted">' . $e(self::t('Some request details could not be loaded.')) . '</p>';
+                    $accountCards .= '<p class="pr-muted">' . $e(self::t('Some request details could not be loaded.')) . '</p>';
                 }
-                $html .= $this->renderRequestQuota($account, $e) . '</section>';
+                $accountCards .= $this->renderRequestQuota($account, $e) . '</section>';
             }
-            $html .= '</div>';
+            $accountCards .= '</div>';
         }
         $badge = fn (string $state) => match ($state) {
             'available' => '<span class="pr-badge pr-b-ok">' . $e(self::t('Available')) . '</span>',
@@ -593,14 +624,23 @@ trait Requests
             default => '',
         };
         if ($view === 'mine') {
-            $html .= '<h2 class="pr-h" id="mine">' . $e(self::t('My requests')) . '</h2>';
+            $html .= $accountCards . '<h2 class="pr-h" id="mine">' . $e(self::t('My requests')) . '</h2>';
             if ($data['mine'] === null) {
                 $html .= '<p class="pr-card">' . $e(self::t('Your request history could not be loaded. Try again shortly.')) . '</p>';
             } elseif (!$data['mine']) {
-                $html .= '<p class="pr-muted">' . $e(self::t('You haven\'t requested anything yet.')) . '</p>';
+                $html .= '<div class="pr-card"><p>' . $e(self::t('You haven\'t requested anything yet.')) . '</p><a class="pr-button pr-empty-action" href="' . $e($url(['library' => $library])) . '">' . $e(self::t('Find titles')) . '</a></div>';
             } else {
-                $html .= '<div class="pr-card pr-list">';
-                foreach ($data['mine'] as $request) {
+                $html .= '<nav class="pr-tabs pr-filters" aria-label="' . $e(self::t('Filter request history')) . '">';
+                foreach ($history['filters'] as $key => $filter) {
+                    $html .= '<a href="' . $e($url(['library' => $library, 'view' => 'mine', 'status' => $key === 'all' ? null : $key])) . '"'
+                        . ($history['selected'] === $key ? ' class="pr-active" aria-current="page"' : '') . '>'
+                        . $e($filter['label']) . ' <span>' . $filter['count'] . '</span></a>';
+                }
+                $html .= '</nav><div class="pr-card pr-list">';
+                if ($history['items'] === []) {
+                    $html .= '<p class="pr-line pr-muted">' . $e(self::t('No requests match this status.')) . '</p>';
+                }
+                foreach ($history['items'] as $request) {
                     $when = ($ts = strtotime($request['date'])) ? date(self::t('M j, Y'), $ts) : '';
                     $what = $request['type'] === 'tv' ? match (count($request['seasons'])) {
                         0 => self::t('All seasons'),
@@ -632,6 +672,7 @@ trait Requests
             . ($combined && in_array('silo', array_column($data['accounts'], 'kind'), true)
                 ? '<p class="pr-muted pr-tiny">' . $e(self::t('Silo requests are confirmed in Silo with your own account.')) . '</p>' : '');
 
+        $html .= $accountCards;
         $hidden = '<input type="hidden" name="_token" value="' . $e($csrf) . '"><input type="hidden" name="library" value="' . $e($library) . '"><input type="hidden" name="q" value="' . $e($data['query']) . '">';
         $about = fn (array $item) => '<input type="hidden" name="title" value="' . $e($item['title']) . '"><input type="hidden" name="year" value="' . $e($item['year'] ?? '') . '">'
             . '<input type="hidden" name="poster" value="' . $e($item['poster'] ?? '') . '">';
@@ -841,6 +882,11 @@ trait Requests
             . "$c .pr-season-list{display:grid;gap:.5rem;margin-bottom:1rem}$c .pr-season{display:flex;gap:.7rem;align-items:center;padding:.6rem .8rem;border:1px solid hsl(var(--color-neutral));border-radius:.6rem}$c .pr-season span:first-of-type{flex:1}$c .pr-done{opacity:.6}"
             . "$c .pr-row{display:flex;gap:1rem;align-items:center}$c .pr-show{display:flex;gap:1rem;align-items:center;margin-bottom:1rem}$c .pr-show h2{margin:.5rem 0 0}$c .pr-thumb-big{width:4.5rem}$c .pr-big{font-size:1.3rem}"
             . '@media (max-width:640px){' . "$c .pr-grid{grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.8rem}$c .pr-meter{min-width:0;flex:1}" . '}';
+    }
+
+    public function requestWorkspaceCss(): string
+    {
+        return file_get_contents(__DIR__ . '/../resources/views/client/requests.css');
     }
 
     /* ------------------------------------------------------------------
