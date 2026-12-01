@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\MustVerfiyEmail;
 use Illuminate\Support\Facades\Route;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 
@@ -156,6 +157,12 @@ $registerPaywarrRoutes = static function (string $prefix, bool $legacy = false):
 
 $registerPaywarrRoutes('paywarr');
 $registerPaywarrRoutes('wizarr', true);
+
+// A shared link grants access only after a signed-in user confirms it.
+Route::get('paywarr/invitations/{code}', [Wizarr::class, 'publicInvitePage'])
+    ->middleware(['web', 'auth', MustVerfiyEmail::class, 'throttle:45,1'])->where('code', '[a-zA-Z0-9]{8,32}')->name('extensions.wizarr.public-invite');
+Route::post('paywarr/invitations/{code}', [Wizarr::class, 'publicInviteSubmit'])
+    ->middleware(['web', 'auth', MustVerfiyEmail::class, 'throttle:12,1'])->where('code', '[a-zA-Z0-9]{8,32}')->name('extensions.wizarr.public-invite.submit');
 
 // Service status: every media server, up or down, and notices. For everyone.
 Route::get('/status', [Wizarr::class, 'statusPage'])

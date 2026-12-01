@@ -4,14 +4,20 @@ namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
+use App\Models\Server;
 use App\Models\Service;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -70,17 +76,66 @@ class PaywarrInvitations extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Follow each link from the subscription owner to the media account. Resend an existing link or replace it with a new invitation for an active subscription.';
+        return 'Create shared links for new members, or manage invitations for existing subscriptions.';
     }
 
     public function content(Schema $schema): Schema
     {
-        return $schema->components([EmbeddedTable::make()]);
+        return $schema->components([
+            Section::make('Shared invitation links')->compact()->collapsible()
+                ->visible(fn () => self::canChange())
+                ->schema(fn () => $this->sharedLinkEntries()),
+            EmbeddedTable::make(),
+        ]);
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('newPublicInvite')->label('Create shared link')->icon('ri-link')
+                ->visible(fn () => self::canChange())
+                ->modalDescription('Anyone with the link can sign in or register and claim access for their own account.')
+                ->schema([
+                    Select::make('server')->label('Media server')->options(fn () => $this->sharedLinkServers())
+                        ->searchable()->required()->live()
+                        ->afterStateUpdated(fn (Set $set) => $set('product', null)),
+                    Select::make('product')->label('Access product')->required()->searchable()
+                        ->disabled(fn (Get $get) => !$get('server'))
+                        ->options(fn (Get $get) => (new Wizarr([]))->publicInviteProducts((int) $get('server')))
+                        ->helperText('Choose a product with a free plan for this server. The product sets library access and any trial duration.'),
+                    TextInput::make('code')->label('Invitation code')->maxLength(32)
+                        ->placeholder('Generate automatically')
+                        ->helperText('Optional. Use 8–32 letters or digits.'),
+                    TextInput::make('days')->label('Link expires after (days)')->integer()
+                        ->minValue(1)->maxValue(365)->default(7)->required(),
+                    Toggle::make('unlimited')->label('Unlimited uses')->live(),
+                    TextInput::make('limit')->label('Maximum uses')->integer()
+                        ->minValue(1)->maxValue(10000)->default(10)
+                        ->visible(fn (Get $get) => !$get('unlimited'))
+                        ->required(fn (Get $get) => !$get('unlimited')),
+                ])
+                ->action(function (array $data): void {
+                    abort_unless(self::canChange(), 403);
+                    try {
+                        (new Wizarr([]))->createPublicInvite((int) $data['server'], (int) $data['product'], $data['code'] ?? null,
+                            (int) $data['days'], empty($data['unlimited']) ? (int) $data['limit'] : null);
+                        Notification::make()->title('Shared link created')->body('Copy it from Shared invitation links.')->success()->send();
+                    } catch (DisplayException $e) {
+                        Notification::make()->title('Link could not be created')->body($e->getMessage())->danger()->send();
+                    }
+                }),
+            Action::make('revokePublicInvite')->label('Revoke shared link')->icon('ri-link-unlink')->color('gray')
+                ->visible(fn () => self::canChange())
+                ->modalDescription('Stops new claims. Members who already claimed access keep their subscriptions.')
+                ->schema([
+                    Select::make('code')->label('Shared link')->required()->searchable()->options(fn () => collect((new Wizarr([]))->publicInvites())
+                        ->filter(fn (array $invite) => $invite['state'] === 'active')->keys()->mapWithKeys(fn ($code) => [$code => $code])->all()),
+                ])
+                ->action(function (array $data): void {
+                    abort_unless(self::canChange(), 403);
+                    (new Wizarr([]))->revokePublicInvite((string) $data['code']);
+                    Notification::make()->title('Shared link revoked')->success()->send();
+                }),
             Action::make('newInvitation')->label('New invitation')->icon('ri-mail-send-line')
                 ->visible(fn () => self::canChange())
                 ->modalDescription('Creates links for the selected subscriptions where the customer still needs an account. It replaces their unused links.')
@@ -125,6 +180,37 @@ class PaywarrInvitations extends Page implements HasTable
                     Notification::make()->title($done . ' deleted')->body($failed ? implode("\n", $failed) : null)->{$failed ? 'warning' : 'success'}()->send();
                 }),
         ];
+    }
+
+    private function sharedLinkServers(): array
+    {
+        return Server::where('extension', 'Wizarr')->with('settings')->orderBy('name')->get()
+            ->filter(fn (Server $server) => (new Wizarr(Wizarr::serverSettings($server)))->backendKind() !== 'unconfigured')
+            ->pluck('name', 'id')->all();
+    }
+
+    private function sharedLinkEntries(): array
+    {
+        if (!self::canChange()) {
+            return [];
+        }
+        $invites = (new Wizarr([]))->publicInvites();
+        if (!$invites) {
+            return [TextEntry::make('sharedLinkEmpty')->hiddenLabel()->state('No shared links yet.')];
+        }
+
+        $servers = $this->sharedLinkServers();
+        $entries = [];
+        foreach ($invites as $code => $invite) {
+            $server = $servers[$invite['server']] ?? 'Unavailable server';
+            $uses = $invite['used'] . ($invite['limit'] === null ? ' used · unlimited' : ' / ' . $invite['limit'] . ' used');
+            $entries[] = TextEntry::make('sharedLink' . $code)
+                ->label($server . ' · ' . $code)
+                ->state(route('extensions.wizarr.public-invite', $code))->copyable()
+                ->helperText(ucfirst($invite['state']) . ' · ' . $uses . ' · Expires ' . now()->setTimestamp($invite['expires'])->format('Y-m-d H:i T'));
+        }
+
+        return $entries;
     }
 
     private function invitationTargets(): Builder

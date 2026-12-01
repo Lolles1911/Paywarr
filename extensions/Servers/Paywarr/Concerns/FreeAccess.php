@@ -351,12 +351,16 @@ trait FreeAccess
     /** Gives $user a free subscription on $product (a product with a 0 price, or with "Free access"). */
     public function giveFreeAccess($user, $product): Service
     {
-        $plan = $product->plans()->orderBy('id')->first();
-        $service = Service::create(['user_id' => $user->id, 'product_id' => $product->id, 'plan_id' => $plan?->id, 'price' => 0, 'quantity' => 1,
-            'currency_code' => (string) ($plan?->prices()->value('currency_code') ?: config('settings.default_currency', 'USD')), 'status' => 'active',
-            'expires_at' => $plan && ($plan->type ?? '') !== 'free' && ($plan->type ?? '') !== 'one-time' ? now()->addYears(10) : null]);
+        $service = $this->createFreeSubscription($user, $product, $product->plans()->orderBy('id')->first());
         ExtensionHelper::createServer($service->fresh());
 
         return $service;
+    }
+
+    private function createFreeSubscription($user, $product, $plan): Service
+    {
+        return Service::create(['user_id' => $user->id, 'product_id' => $product->id, 'plan_id' => $plan?->id, 'price' => 0, 'quantity' => 1,
+            'currency_code' => (string) ($plan?->prices()->value('currency_code') ?: config('settings.default_currency', 'USD')), 'status' => 'active',
+            'expires_at' => $plan && ($plan->type ?? '') !== 'free' && ($plan->type ?? '') !== 'one-time' ? now()->addYears(10) : null]);
     }
 }

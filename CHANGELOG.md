@@ -3,6 +3,10 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Shared Paywarr invitation links for a selected media server and free product, with expiration, limited or unlimited claims, and admin revocation.
+
 ## 2.9.1 (2026-12-01)
 
 - Customer links use the Paywarr address. Existing links remain valid.

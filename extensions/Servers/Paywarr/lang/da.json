@@ -681,5 +681,13 @@
     "Closed": "Afsluttet",
     "Filter request history": "Filtrér anmodningshistorik",
     "No requests match this status.": "Ingen anmodninger har denne status.",
-    "Credits left · :days days": "Kreditter tilbage · :days dage"
+    "Credits left · :days days": "Kreditter tilbage · :days dage",
+    "Shared invitation": "Delbar invitation",
+    "Claim access": "Få adgang",
+    "Claim access for the account you are signed in with.": "Få adgang med den konto, du er logget ind med.",
+    "This invitation is no longer available.": "Invitationen er ikke længere tilgængelig.",
+    "The invitation could not be claimed. Try again shortly.": "Invitationen kunne ikke indløses. Prøv igen om lidt.",
+    "Check the invitation code, expiration and usage limit.": "Tjek invitationskoden, udløbsdatoen og grænsen for antal anvendelser.",
+    "Choose a product with a free plan for this media server only.": "Vælg et produkt med et gratis abonnement, der kun giver adgang til denne medieserver.",
+    "That invitation code is already in use.": "Invitationskoden er allerede i brug."
 }

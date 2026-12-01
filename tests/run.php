@@ -1050,6 +1050,15 @@ function freshBoot(bool $scheduleAlreadyResolved): \Illuminate\Foundation\FakeAp
     return $app;
 }
 
+test('a shared invitation can be used until its expiry or claim limit', function () {
+    $invite = ['expires' => 100, 'limit' => 2, 'used' => 1, 'revoked' => false];
+    same('active', Wizarr::publicInviteState($invite, 99), 'one use remains');
+    same('expired', Wizarr::publicInviteState($invite, 100), 'expiry is inclusive');
+    same('full', Wizarr::publicInviteState(array_replace($invite, ['used' => 2]), 99), 'usage limit is reached');
+    same('revoked', Wizarr::publicInviteState(array_replace($invite, ['revoked' => true]), 100), 'revocation takes effect');
+    same('active', Wizarr::publicInviteState(array_replace($invite, ['limit' => null, 'used' => 10001]), 99), 'unlimited links remain usable');
+});
+
 test('boot registers the Discord pages, the checkout guard and the hourly retry', function () {
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(discordSettings())->boot();
@@ -1058,6 +1067,8 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $canonical = array_values(array_filter($registered, fn ($route) => !str_starts_with($route->name, 'legacy.')));
     $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $canonical);
     $expected = [
+        'GET paywarr/invitations/{code} extensions.wizarr.public-invite',
+        'POST paywarr/invitations/{code} extensions.wizarr.public-invite.submit',
         'GET paywarr/discord extensions.wizarr.discord',
         'GET paywarr/discord/connect extensions.wizarr.discord.connect',
         'POST paywarr/discord/disconnect extensions.wizarr.discord.disconnect',
@@ -1086,13 +1097,15 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     sort($routes);
     same($expected, $routes, 'canonical routes');
     $legacy = array_values(array_filter($registered, fn ($route) => str_starts_with($route->name, 'legacy.')));
-    $aliases = array_values(array_filter($canonical, fn ($route) => str_starts_with($route->uri, 'paywarr/')));
+    $aliases = array_values(array_filter($canonical, fn ($route) => str_starts_with($route->uri, 'paywarr/') && !str_starts_with($route->uri, 'paywarr/invitations/')));
     same(
         array_map(fn ($r) => [$r->method, 'wizarr/' . substr($r->uri, strlen('paywarr/')), 'legacy.' . $r->name, $r->middleware, $r->wheres], $aliases),
         array_map(fn ($r) => [$r->method, $r->uri, $r->name, $r->middleware, $r->wheres], $legacy),
         'old links keep their methods, restrictions and middleware',
     );
     $byName = array_column(array_map(fn ($r) => ['n' => $r->name, 'm' => $r->middleware], \Illuminate\Support\Facades\Route::$routes), 'm', 'n');
+    same(['web', 'auth', \App\Http\Middleware\MustVerfiyEmail::class, 'throttle:45,1'], $byName['extensions.wizarr.public-invite'], 'only signed-in users can open shared links');
+    same(['web', 'auth', \App\Http\Middleware\MustVerfiyEmail::class, 'throttle:12,1'], $byName['extensions.wizarr.public-invite.submit'], 'only signed-in users can claim shared links');
     same(['web', 'guest'], $byName['extensions.wizarr.discord.login'], 'login only for guests');
     same(['web'], $byName['extensions.wizarr.discord.callback'], 'callback serves guests and logged-in customers');
     same(['web', 'auth', 'throttle:40,1'], $byName['extensions.wizarr.status'], 'status check is throttled');
@@ -2360,7 +2373,7 @@ test('languages: the client area, the box and the Discord button follow the lang
 test('languages: no Danish translation is left over (new texts may stay English: no new Danish lines)', function () {
     $dir = __DIR__ . '/../extensions/Servers/Paywarr';
     $code = '';
-    $files = ['Paywarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php', 'resources/views/admin/dashboard-setup.blade.php', 'resources/views/client/direct-requests.blade.php'];
+    $files = ['Paywarr.php', 'ShopGate.php', 'resources/views/discord.blade.php', 'resources/views/report.blade.php', 'resources/views/admin/dashboard-setup.blade.php', 'resources/views/client/direct-requests.blade.php', 'resources/views/client/public-invite.blade.php'];
     foreach (glob(__DIR__ . '/../extensions/Servers/Paywarr/Concerns/*.php') as $concern) {
         $files[] = 'Concerns/' . basename($concern);
     }

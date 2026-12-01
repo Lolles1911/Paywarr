@@ -96,6 +96,7 @@ class Wizarr extends Server
     use Concerns\MonthlyReport;
     use Concerns\Cleanup;
     use Concerns\FreeAccess;
+    use Concerns\PublicInvites;
     use Concerns\MoveToPaid;
     use Concerns\Campaigns;
     use Concerns\WatchParty;

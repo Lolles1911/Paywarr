@@ -118,6 +118,19 @@ nobody can use their own.
 the products you choose (e.g. not yearly plans); empty means every
 subscription. Changes apply to codes made before too.
 
+## Shared invitation links
+
+In **Admin → Paywarr: Customers → Invitations**, choose **Create shared link**.
+Select the media server and a product with a free plan for that server. The
+product determines the libraries and any trial duration. Set when the link
+expires and how many accounts can claim it, or enable unlimited uses. Leave
+the code blank to generate one.
+
+Copy the URL from **Shared invitation links**. Anyone with the URL can sign in
+or create a Paymenter account and claim it once. Each claim creates a
+subscription and uses that server’s usual media setup flow. Expiring or revoking
+the link stops new claims. Existing subscriptions continue under their own terms.
+
 ## Extra users
 
 A subscription can have extra users, e.g. for family. Make a configurable
