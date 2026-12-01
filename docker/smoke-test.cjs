@@ -8,11 +8,14 @@ const { chromium } = require('playwright');
   const errors = [];
   page.on('response', (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
   page.on('pageerror', (e) => errors.push('script: ' + e.message));
-  await page.goto(base + '/login', { waitUntil: 'networkidle' });
-  await page.fill('input[type=email]', 'smoke@example.com');
-  await page.fill('input[type=password]', 'Smoke-pass-12345');
-  await page.click('form button[type=submit]');
-  await page.waitForURL(url => url.pathname !== '/login');
+  async function signIn(target, email) {
+    await target.goto(base + '/login', { waitUntil: 'networkidle' });
+    await target.fill('input[type=email]', email);
+    await target.fill('input[type=password]', 'Smoke-pass-12345');
+    await target.click('form button[type=submit]');
+    await target.waitForURL(url => url.pathname !== '/login');
+  }
+  await signIn(page, 'smoke@example.com');
   const paths = fresh ? ['/admin'] : ['/', '/admin', '/admin/extensions', '/admin/settings', '/admin/servers', '/admin/products',
     '/admin/paywarr-overview', '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-invitations', '/admin/paywarr-libraries',
     '/admin/paywarr-plex', '/admin/paywarr-updates', '/admin/paywarr-checks', '/admin/paywarr-notices'];
@@ -62,6 +65,9 @@ const { chromium } = require('playwright');
         await page.getByText('Smoke media server', { exact: true }).waitFor({ state: 'visible' });
       }
     }
+    if (path === '/admin/paywarr-invitations' && status === 200) {
+      await page.getByRole('button', { name: 'Create shared link' }).waitFor({ timeout: 10000 });
+    }
     if (path === '/admin/paywarr-checks' && status === 200) {
       await page.getByRole('button', { name: 'Setup guide' }).click();
       await page.getByText('Send a test invitation.', { exact: true }).waitFor();
@@ -95,6 +101,21 @@ const { chromium } = require('playwright');
         await section.getByLabel(label, { exact: true }).waitFor({ state: 'visible' });
       }
     }
+  }
+  if (!fresh) {
+    const reader = await browser.newPage();
+    await signIn(reader, 'reader@example.com');
+    const invitations = await reader.goto(base + '/admin/paywarr-invitations', { waitUntil: 'networkidle' });
+    if (invitations?.status() !== 200 || new URL(reader.url()).pathname !== '/admin/paywarr-invitations') {
+      errors.push('View Services must allow staff to open Invitations');
+    } else if (await reader.getByRole('button', { name: 'Create shared link' }).count() ||
+      await reader.getByText('Shared invitation links', { exact: true }).count()) {
+      errors.push('View Services must not expose shared links or invite management');
+    }
+    const customer = await browser.newPage();
+    await signIn(customer, 'customer@example.com');
+    const forbidden = await customer.goto(base + '/admin/paywarr-invitations');
+    if (forbidden?.status() !== 403) errors.push('Customer accounts must be denied access to admin invitations');
   }
   await browser.close();
   if (errors.length) {

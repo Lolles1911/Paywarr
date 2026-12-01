@@ -66,7 +66,9 @@ class PaywarrInvitations extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return (bool) Auth::user()?->hasPermission('admin.services.view');
+        $user = Auth::user();
+
+        return (bool) ($user?->hasPermission('admin.services.viewAny') || $user?->hasPermission('admin.services.view'));
     }
 
     private static function canChange(): bool
@@ -261,7 +263,8 @@ class PaywarrInvitations extends Page implements HasTable
             ->paginated(false)
             ->searchable()
             ->columns([
-                TextColumn::make('code')->label('Code')->fontFamily('mono')->description(fn (array $record) => $record['backend']),
+                TextColumn::make('code')->label('Code')->fontFamily('mono')
+                    ->visible(fn () => self::canChange())->description(fn (array $record) => $record['backend']),
                 TextColumn::make('progress')->label('Progress')->badge()
                     ->formatStateUsing(fn (string $state) => self::PROGRESS[$state] ?? ucfirst($state))
                     ->description(fn (array $record) => !empty($record['opened_at']) ? 'First opened ' . date('M j, Y H:i', (int) $record['opened_at']) : null)
@@ -335,6 +338,7 @@ class PaywarrInvitations extends Page implements HasTable
         $progress = $filters['progress']['value'] ?? null;
         $integration = $filters['backend']['value'] ?? null;
         $owned = $filters['owned']['value'] ?? null;
+        $canChange = self::canChange();
         $rows = [];
         foreach (PaywarrInventory::get() as $backend) {
             if ($integration && $backend['kind'] !== $integration) {
@@ -347,6 +351,12 @@ class PaywarrInvitations extends Page implements HasTable
                 }
                 if ($owned !== null && $owned !== '' && (bool) $owned !== ($invitation['owner'] !== null)) {
                     continue;
+                }
+                if (!$canChange) {
+                    $invitation['code'] = $invitation['url'] = '';
+                    if ($invitation['owner']) {
+                        $invitation['owner'] = array_intersect_key($invitation['owner'], array_flip(['customer', 'email', 'product', 'service']));
+                    }
                 }
                 $owner = $invitation['owner'];
                 $accounts = $invitation['media_accounts'] ?? [];
