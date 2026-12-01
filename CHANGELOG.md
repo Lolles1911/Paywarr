@@ -3,7 +3,7 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.9.1 (2026-12-01)
 
 - Customer links use the Paywarr address. Existing links remain valid.
 - Product pages and My page count the same media libraries for a matching
