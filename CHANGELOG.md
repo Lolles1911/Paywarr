@@ -3,7 +3,7 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
-## Unreleased
+## 2.9.0 (2026-12-01)
 
 - The customer Requests page has a more prominent search, an updated quota
   summary, and filters for active, ready, closed and refunded requests.

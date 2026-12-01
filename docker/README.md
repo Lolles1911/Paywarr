@@ -5,7 +5,7 @@ server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
 The public image is `ghcr.io/lolles1911/paywarr:latest`. To stay on a specific
-release, use its version tag, such as `ghcr.io/lolles1911/paywarr:v2.8.1`.
+release, use its version tag, such as `ghcr.io/lolles1911/paywarr:v2.9.0`.
 
 ## Unraid
 
