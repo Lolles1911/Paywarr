@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
 
+use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -9,7 +10,7 @@ use Illuminate\Support\HtmlString;
 use Throwable;
 
 /**
- * "My <site name>" (/wizarr/me): everything Paywarr offers the customer on one
+ * "My <site name>" (/paywarr/me): everything Paywarr offers the customer on one
  * page, as cards: where to watch, their subscriptions, the service status,
  * the movie night, the challenge, the friend pass, "Invite a friend" and the
  * links to Requests, stats, help and Report a problem. Keeps the menu short.
@@ -27,7 +28,7 @@ trait Hub
         try {
             return route('extensions.wizarr.hub');
         } catch (Throwable $e) {
-            return url('/wizarr/me');
+            return url('/paywarr/me');
         }
     }
 
@@ -42,7 +43,7 @@ trait Hub
             . '</section>';
     }
 
-    /** GET /wizarr/me */
+    /** GET /paywarr/me */
     public function hubPage()
     {
         $user = Auth::user();
@@ -73,7 +74,18 @@ trait Hub
 
         // Subscriptions.
         $rows = '';
-        foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with('product')->orderBy('id')->get() as $service) {
+        $targets = [];
+        $services = Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])
+            ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+            ->with(['product.server.settings', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])->orderBy('id')->get();
+        foreach ($services as $service) {
+            if ($service->status === 'active' && $service->product) {
+                try {
+                    array_push($targets, ...$this->catalogTargets($service->product, ExtensionHelper::getServiceProperties($service)));
+                } catch (Throwable) {
+                    // Keep the subscription and its links visible even if catalog data is unavailable.
+                }
+            }
             $expires = $this->timestampOf($service->expires_at ?? null);
             $rows .= '<a href="' . $e(route('services.show', $service)) . '" style="display:flex;justify-content:space-between;gap:1rem;padding:.55rem 0;border-top:1px solid rgba(127,127,127,.2)">'
                 . '<span style="font-weight:600">' . $e($service->product->name ?? '') . '</span><span style="opacity:.75;text-align:right">'
@@ -81,10 +93,11 @@ trait Hub
         }
         $cards .= $this->hubCard('📦', self::t('Your subscriptions'), $rows !== '' ? $rows : '<p>' . $e(self::t('No subscription yet.')) . '</p>', [self::t('See all'), $this->routeOr('services', '/services')]);
         try {
-            $libraryLine = ($libs = $this->trLibraries()) ? self::libraryLine(self::libraryTotals($libs)) : '';
+            $catalog = $this->catalogLibrariesForTargets($targets);
         } catch (Throwable $e) {
-            $libraryLine = '';
+            $catalog = [];
         }
+        $libraryLine = self::libraryLine(self::libraryTotals($catalog));
         if ($libraryLine !== '') {
             $cards .= $this->hubCard('📚', self::t('On the server'), '<p>' . $e($libraryLine) . '</p>', $this->comingSoonConfigured() ? [self::t('Coming soon'), $this->comingUrl()] : null);
         }
@@ -94,7 +107,7 @@ trait Hub
         }
         if ($best > 0) {
             $cards .= $this->hubCard('💰', self::t('Save :percent% with yearly', ['percent' => $best]), '<p>' . $e(self::t('Pay for a year at a time from your next renewal, and pay less.')) . '</p>',
-                [self::t('See the price'), $this->routeOr('extensions.wizarr.yearly', '/wizarr/yearly')]);
+                [self::t('See the price'), $this->routeOr('extensions.wizarr.yearly', '/paywarr/yearly')]);
         }
 
         // Service status.
@@ -146,7 +159,7 @@ trait Hub
                 $cards .= $this->hubCard('🎁', self::t('Invite a friend'), '<p>' . $e(self::t('Give a friend :percent% off their first month. When they have paid, you get :months for free.', ['percent' => (int) $ext->config('referral_percent'),
                     'months' => max(1, (int) ($ext->config('referral_reward_months') ?: 1)) === 1 ? self::t('1 month') : self::t(':count months', ['count' => (int) $ext->config('referral_reward_months')])])) . '</p>'
                     . '<p style="font-size:1.3rem;font-weight:800;letter-spacing:.06em;margin-top:.3rem">' . $e($ext->referralCode($user)) . '</p>',
-                    [self::t('Send it by email'), $this->routeOr('extensions.wizarr.invite', '/wizarr/invite')]);
+                    [self::t('Send it by email'), $this->routeOr('extensions.wizarr.invite', '/paywarr/invite')]);
             }
         } catch (Throwable $ex) {
             // Without the card.
@@ -155,20 +168,20 @@ trait Hub
         // Shortcuts.
         $shortcuts = [];
         if ($this->requestKinds($user) !== []) {
-            $shortcuts[] = ['🔎', self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
+            $shortcuts[] = ['🔎', self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
         }
         try {
             $shortcuts[] = ['📊', self::t('My stats'), route('extensions.paywarr-stats')];
         } catch (Throwable $ex) {
             // Paywarr Stats isn't installed.
         }
-        $shortcuts[] = ['❓', self::t('Help'), $this->routeOr('extensions.wizarr.help', '/wizarr/help')];
-        $shortcuts[] = ['📱', self::t('My devices'), $this->routeOr('extensions.wizarr.devices', '/wizarr/devices')];
+        $shortcuts[] = ['❓', self::t('Help'), $this->routeOr('extensions.wizarr.help', '/paywarr/help')];
+        $shortcuts[] = ['📱', self::t('My devices'), $this->routeOr('extensions.wizarr.devices', '/paywarr/devices')];
         if (Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
-            $shortcuts[] = ['🛠️', self::t('Report a problem'), $this->routeOr('extensions.wizarr.report', '/wizarr/report')];
+            $shortcuts[] = ['🛠️', self::t('Report a problem'), $this->routeOr('extensions.wizarr.report', '/paywarr/report')];
         }
         if ($this->discordConfigured()) {
-            $shortcuts[] = ['💬', 'Discord', $this->routeOr('extensions.wizarr.discord', '/wizarr/discord')];
+            $shortcuts[] = ['💬', 'Discord', $this->routeOr('extensions.wizarr.discord', '/paywarr/discord')];
         }
         $quickLinks = '<nav aria-label="' . $e(self::t('Quick links')) . '" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.7rem">'
             . implode('', array_map(fn ($s) => '<a href="' . $e($s[2]) . '" class="bg-background-secondary" style="border-radius:1rem;padding:.9rem 1rem;display:flex;gap:.6rem;align-items:center;font-weight:600"><span aria-hidden="true" style="font-size:1.3rem">' . $s[0] . '</span>' . $e($s[1]) . '</a>', $shortcuts))
@@ -177,7 +190,7 @@ trait Hub
         $html = '<div class="container mt-14" style="max-width:64rem"><h1 style="font-size:1.8rem;font-weight:800;margin-bottom:.3rem">' . $e(self::t('My :name', ['name' => $this->siteName()])) . '</h1>'
             . '<p style="opacity:.75;margin-bottom:1.2rem">' . $e(self::t('Hi :name! Everything for your subscription in one place.', ['name' => trim((string) $user->first_name) ?: $user->email])) . '</p>'
             . '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin-bottom:2rem">'
-            . $access . $quickLinks . $cards . $this->hubPosterRows($user, $links) . '</div></div>';
+            . $access . $quickLinks . $cards . $this->hubPosterRows($user, $links, $catalog, array_column($targets, 'type', 'connection')) . '</div></div>';
 
         return view('layouts.app', ['slot' => new HtmlString($html), 'title' => self::t('My :name', ['name' => $this->siteName()])]);
     }
@@ -232,12 +245,12 @@ trait Hub
                 . ($done ? 'background:#22c55e;color:#fff">✓' : 'border:2px solid rgba(127,127,127,.6)">' . ($i + 1)) . '</span><span style="font-weight:600">' . $e($label) . '</span></li>';
         }
         $stepper .= '</ol>';
-        $shortcuts = [['📱', self::t('Apps and guides'), $this->routeOr('extensions.wizarr.help', '/wizarr/help')], ['🧭', self::t('My :name', ['name' => $this->siteName()]), $this->hubUrl()]];
+        $shortcuts = [['📱', self::t('Apps and guides'), $this->routeOr('extensions.wizarr.help', '/paywarr/help')], ['🧭', self::t('My :name', ['name' => $this->siteName()]), $this->hubUrl()]];
         if ($user && $this->requestKinds($user) !== []) {
-            $shortcuts[] = ['🔎', self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
+            $shortcuts[] = ['🔎', self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
         }
         if ($user && Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
-            $shortcuts[] = ['🛠️', self::t('Report a problem'), $this->routeOr('extensions.wizarr.report', '/wizarr/report')];
+            $shortcuts[] = ['🛠️', self::t('Report a problem'), $this->routeOr('extensions.wizarr.report', '/paywarr/report')];
         }
 
         return '<div style="padding:1rem">' . $stepper

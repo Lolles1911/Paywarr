@@ -856,12 +856,17 @@ namespace Illuminate\Support\Facades {
 
         public static function get($uri, $action): RegisteredRoute
         {
-            return RouteRegistrar::$current->add('GET', $uri, $action);
+            return (RouteRegistrar::$current ?? new RouteRegistrar)->add('GET', $uri, $action);
         }
 
         public static function post($uri, $action): RegisteredRoute
         {
-            return RouteRegistrar::$current->add('POST', $uri, $action);
+            return (RouteRegistrar::$current ?? new RouteRegistrar)->add('POST', $uri, $action);
+        }
+
+        public static function match(array $methods, $uri, $action): RegisteredRoute
+        {
+            return (RouteRegistrar::$current ?? new RouteRegistrar)->match($methods, $uri, $action);
         }
     }
 
@@ -1084,9 +1089,9 @@ namespace Illuminate\Support\Facades {
             public static function signedRoute($name, array $parameters = []): string
             {
                 $path = match ($name) {
-                    'extensions.wizarr.nps' => 'wizarr/nps/' . $parameters['user'] . '/' . $parameters['score'],
-                    'extensions.wizarr.why' => 'wizarr/why/' . $parameters['cancellation'] . '/' . $parameters['reason'],
-                    'extensions.wizarr.news.off' => 'wizarr/news/off/' . $parameters['user'],
+                    'extensions.wizarr.nps' => 'paywarr/nps/' . $parameters['user'] . '/' . $parameters['score'],
+                    'extensions.wizarr.why' => 'paywarr/why/' . $parameters['cancellation'] . '/' . $parameters['reason'],
+                    'extensions.wizarr.news.off' => 'paywarr/news/off/' . $parameters['user'],
                     default => $name,
                 };
 

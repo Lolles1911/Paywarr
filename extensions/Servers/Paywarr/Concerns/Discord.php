@@ -113,7 +113,7 @@ trait Discord
         }
     }
 
-    /** GET /wizarr/discord - the customer's Discord status page. */
+    /** GET /paywarr/discord - the customer's Discord status page. */
     public function discordPage()
     {
         abort_unless($this->discordConfigured(), 404);
@@ -150,7 +150,7 @@ trait Discord
         return view('layouts.app', ['slot' => new HtmlString($content), 'title' => 'Discord']);
     }
 
-    /** GET /wizarr/discord/connect - off to Discord to log in. */
+    /** GET /paywarr/discord/connect - off to Discord to log in. */
     public function discordConnect()
     {
         abort_unless($this->discordConfigured(), 404);
@@ -210,7 +210,7 @@ trait Discord
         return $this->backToDiscordPage(self::t('Discord connected as :name.', ['name' => $name]), 'success');
     }
 
-    /** POST /wizarr/discord/disconnect */
+    /** POST /paywarr/discord/disconnect */
     public function discordDisconnect()
     {
         $user = Auth::user();
@@ -574,7 +574,7 @@ trait Discord
 
     /* ---------------- Log ind med Discord ---------------- */
 
-    /** GET /wizarr/discord/login (guests): off to Discord, asking for the e-mail too. */
+    /** GET /paywarr/discord/login (guests): off to Discord, asking for the e-mail too. */
     public function discordLogin()
     {
         abort_unless($this->discordConfigured(), 404);

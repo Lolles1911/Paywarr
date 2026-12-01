@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * Challenges (Paywarr → Challenges), e.g. "Watch 10 movies in December":
- * progress from Tracearr and Silo, shown to the customer (/wizarr/challenge
+ * progress from Tracearr and Silo, shown to the customer (/paywarr/challenge
  * and the dashboard) and as a leaderboard in Discord. At the end everyone who
  * made it gets the prize: a free month, a Discord role and/or credit. Part of
  * Wizarr (Paywarr).
@@ -293,7 +293,7 @@ trait Challenges
         try {
             return route('extensions.wizarr.challenge');
         } catch (Throwable $e) {
-            return url('/wizarr/challenge');
+            return url('/paywarr/challenge');
         }
     }
 
@@ -305,7 +305,7 @@ trait Challenges
         return array_filter(self::challenges(), fn ($c) => $c['starts'] <= $now && $c['ends'] > $now - 14 * 86400);
     }
 
-    /** GET /wizarr/challenge */
+    /** GET /paywarr/challenge */
     public function challengePage()
     {
         $user = Auth::user();

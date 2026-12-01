@@ -14,7 +14,7 @@ use Throwable;
 
 /**
  * Paywarr's own invitations (OwnClient): the customer makes their user on
- * Jellyfin or Emby in the client area, at /wizarr/account/<code>, and chooses a
+ * Jellyfin or Emby in the client area, at /paywarr/account/<code>, and chooses a
  * new password there with a reset link. Only the customer whose subscription
  * the code belongs to can open it. Part of Wizarr (Paywarr).
  */
@@ -114,7 +114,7 @@ trait Join
         return $username;
     }
 
-    /** GET and POST /wizarr/account/{code}: the customer's own page. */
+    /** GET and POST /paywarr/account/{code}: the customer's own page. */
     public function ownJoinPage($code)
     {
         $code = (string) $code;

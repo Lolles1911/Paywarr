@@ -57,16 +57,16 @@ trait Checklist
             'watch' => [self::t('Watch something'), $watched, $this->navWatchLink($user)['url'] ?? $this->routeOr('services', '/services')],
         ];
         if ($this->discordConfigured()) {
-            $steps['discord'] = [self::t('Connect Discord'), $this->propertyValue($user, self::PROP_DISCORD_ID) !== null, $this->routeOr('extensions.wizarr.discord', '/wizarr/discord')];
+            $steps['discord'] = [self::t('Connect Discord'), $this->propertyValue($user, self::PROP_DISCORD_ID) !== null, $this->routeOr('extensions.wizarr.discord', '/paywarr/discord')];
         }
         try {
             if ($this->librarySources($user, null, true) !== []) {
-                $steps['request'] = [self::t('Ask for a movie or show'), $this->propertyValue($user, 'paywarr_first_request') !== null, $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
+                $steps['request'] = [self::t('Ask for a movie or show'), $this->propertyValue($user, 'paywarr_first_request') !== null, $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
             }
         } catch (Throwable $e) {
             // Without that step then.
         }
-        $steps['help'] = [self::t('Get the app for your TV or phone'), $this->propertyValue($user, 'paywarr_help_seen') !== null, $this->routeOr('extensions.wizarr.help', '/wizarr/help')];
+        $steps['help'] = [self::t('Get the app for your TV or phone'), $this->propertyValue($user, 'paywarr_help_seen') !== null, $this->routeOr('extensions.wizarr.help', '/paywarr/help')];
 
         return count(array_filter(array_column($steps, 1))) === count($steps) ? null : $steps;
     }
@@ -122,7 +122,7 @@ trait Checklist
                 . '<span style="width:1.4rem;height:1.4rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;'
                 . ($ok ? 'background:hsl(var(--color-primary));color:#fff">✓' : 'border:2px solid hsl(var(--color-neutral))">') . '</span><span>' . $e($label) . '</span></a>';
         }
-        $close = $this->routeOr('extensions.wizarr.checklist.close', '/wizarr/checklist/close');
+        $close = $this->routeOr('extensions.wizarr.checklist.close', '/paywarr/checklist/close');
 
         return ['view' => new HtmlString('<div class="bg-background-secondary border border-neutral" style="border-radius:1rem;padding:1.1rem 1.3rem;margin-top:1.5rem">'
             . '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem"><div><div style="font-weight:700;font-size:1.1rem">' . $e(self::t('Getting started')) . '</div>'
@@ -132,7 +132,7 @@ trait Checklist
             . $rows . '</div>')];
     }
 
-    /** POST /wizarr/checklist/close */
+    /** POST /paywarr/checklist/close */
     public function closeChecklist()
     {
         Auth::user()?->properties()->updateOrCreate(['key' => 'paywarr_checklist_closed'], ['name' => 'Getting started hidden', 'value' => (string) time()]);

@@ -14,7 +14,7 @@ use Throwable;
 /**
  * The bot's slash commands for customers: /status, /newlink, /stats and
  * /password (in Danish /nytlink and /kodeord). Discord sends them to
- * /wizarr/discord/interactions, signed with the application's public key;
+ * /paywarr/discord/interactions, signed with the application's public key;
  * the answer is only shown to the customer who asked. Part of Wizarr
  * (Paywarr).
  */
@@ -48,7 +48,7 @@ trait Commands
         }
     }
 
-    /** POST /wizarr/discord/interactions. */
+    /** POST /paywarr/discord/interactions. */
     public function discordInteraction()
     {
         $body = (string) request()->getContent();
@@ -262,7 +262,7 @@ trait Commands
         try {
             return route('extensions.wizarr.discord');
         } catch (Throwable $e) {
-            return url('/wizarr/discord');
+            return url('/paywarr/discord');
         }
     }
 

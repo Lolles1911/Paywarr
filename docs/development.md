@@ -120,7 +120,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `tools/discord-check.php` | Checks the Discord setup step by step |
 | `tools/seerr-check.php` | Checks the Seerr add-on for one customer |
 | `tools/backup-paymenter.sh` | Backs up Paymenter's database, `.env` and uploads |
-| `extensions/Servers/Paywarr/routes.php` | The pages under `/wizarr/discord` and the status lookup `/wizarr/status` |
+| `extensions/Servers/Paywarr/routes.php` | The pages under `/paywarr/discord` and the status lookup `/paywarr/status` |
 | `extensions/Servers/Paywarr/resources/views/discord.blade.php` | The customer's Discord page |
 | `extensions/Servers/Paywarr/resources/views/report.blade.php` | The customer's "Report a problem" page |
 | `extensions/Servers/Paywarr/lang/da.json` | Danish translation of everything customers see |

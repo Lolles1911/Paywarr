@@ -106,7 +106,7 @@ trials get their own reminder instead.
 With **Invite a friend: % off the friend's first month** set, customers with a
 paid subscription get **Invite a friend** (in the My <site name> menu and on
 its page): their own code (e.g. `PETER-DTH9`, a Paymenter coupon), a link to
-share (`/wizarr/join/<code>`), and a form to email it. A friend who opens the
+share (`/paywarr/join/<code>`), and a form to email it. A friend who opens the
 link lands on the product the customer has (or the shop) with a note about the
 discount, and in the cart the
 code is applied by itself; they can also type it under "Coupon". A friend who pays
@@ -156,7 +156,7 @@ they can still sign in and out, and see `/status`.
 
 ## Help and getting started
 
-**Help** in the menu of customers with a subscription (`/wizarr/help`): guides per device (TV, Apple TV, Android,
+**Help** in the menu of customers with a subscription (`/paywarr/help`): guides per device (TV, Apple TV, Android,
 computer, Plex, Silo), only for the media servers the customer has, frequently
 asked questions, a search, and "Didn't help?" with Report a problem and a
 ticket. Paywarr's own texts, in the customer's language, until you edit them
@@ -182,7 +182,7 @@ with **remind again after (hours)**). Orders older than a week are left alone.
 
 ## My <site name>
 
-**My <site name>** ("My" and the site name from Paymenter's settings, `/wizarr/me`, under Dashboard in the
+**My <site name>** ("My" and the site name from Paymenter's settings, `/paywarr/me`, under Dashboard in the
 menu) gathers it all as cards: the Open buttons, their subscriptions, the
 service status, the movie night ("I'm coming"), the challenge's progress, the
 friend pass, Invite a friend with their code, and shortcuts to Requests, My
@@ -246,7 +246,7 @@ theme.
 
 ## My devices
 
-**My → My devices** (`/wizarr/devices`): what plays on the customer's users
+**My → My devices** (`/paywarr/devices`): what plays on the customer's users
 right now, with **Stop**; the devices used in the last 30 days (device, app,
 last play, plays), from Tracearr; and **Choose a new password**, which opens
 a Paywarr page to set a new password for Jellyfin and Emby users (Plex

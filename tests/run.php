@@ -1023,11 +1023,11 @@ test('banner HTML escapes everything it prints', function () {
         'key' => 'service-1',
         'inviteUrl' => 'https://join.example.com/j/X"><script>alert(1)</script>',
         'serviceUrl' => 'https://pay.example.com/services/1',
-        'statusUrl' => 'https://pay.example.com/wizarr/status',
+        'statusUrl' => 'https://pay.example.com/paywarr/status',
     ]);
     ok(!str_contains($html, '"><script>alert(1)'), 'no injection');
     ok(str_contains($html, 'href="https://join.example.com/j/X&quot;&gt;&lt;script&gt;'), 'escaped');
-    ok(str_contains($html, 'data-status-url="https://pay.example.com/wizarr/status"'), 'status url');
+    ok(str_contains($html, 'data-status-url="https://pay.example.com/paywarr/status"'), 'status url');
     same(1, substr_count($html, '<script>'), 'exactly one script: ours');
 });
 
@@ -1054,32 +1054,44 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(discordSettings())->boot();
 
-    $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, \Illuminate\Support\Facades\Route::$routes);
-    same([
-        'GET wizarr/discord extensions.wizarr.discord',
-        'GET wizarr/discord/connect extensions.wizarr.discord.connect',
-        'POST wizarr/discord/disconnect extensions.wizarr.discord.disconnect',
-        'GET wizarr/discord/login extensions.wizarr.discord.login',
-        'GET wizarr/discord/callback extensions.wizarr.discord.callback',
-        'GET wizarr/status extensions.wizarr.status',
-        'GET wizarr/report extensions.wizarr.report',
-        'POST wizarr/report extensions.wizarr.report.submit',
-        'GET wizarr/report/poster/{service} extensions.wizarr.report.poster',
-        'GET wizarr/requests extensions.wizarr.requests',
-        'POST wizarr/requests extensions.wizarr.requests.submit',
-        'GET wizarr/requests/direct extensions.wizarr.requests.direct',
-        'POST wizarr/requests/direct extensions.wizarr.requests.direct.submit',
-        'GET wizarr/gift/{service} extensions.wizarr.gift', 'POST wizarr/gift/{service} extensions.wizarr.gift',
-        'GET wizarr/pause/{service} extensions.wizarr.pause', 'POST wizarr/pause/{service} extensions.wizarr.pause',
-        'GET wizarr/invite extensions.wizarr.invite', 'POST wizarr/invite extensions.wizarr.invite',
-        'POST wizarr/discord/interactions extensions.wizarr.discord.interactions', 'GET wizarr/news/off/{user} extensions.wizarr.news.off', 'GET|POST wizarr/account/{code} extensions.wizarr.account',
+    $registered = \Illuminate\Support\Facades\Route::$routes;
+    $canonical = array_values(array_filter($registered, fn ($route) => !str_starts_with($route->name, 'legacy.')));
+    $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $canonical);
+    $expected = [
+        'GET paywarr/discord extensions.wizarr.discord',
+        'GET paywarr/discord/connect extensions.wizarr.discord.connect',
+        'POST paywarr/discord/disconnect extensions.wizarr.discord.disconnect',
+        'GET paywarr/discord/login extensions.wizarr.discord.login',
+        'GET paywarr/discord/callback extensions.wizarr.discord.callback',
+        'GET paywarr/status extensions.wizarr.status',
+        'GET paywarr/report extensions.wizarr.report',
+        'POST paywarr/report extensions.wizarr.report.submit',
+        'GET paywarr/report/poster/{service} extensions.wizarr.report.poster',
+        'GET paywarr/requests extensions.wizarr.requests',
+        'POST paywarr/requests extensions.wizarr.requests.submit',
+        'GET paywarr/requests/direct extensions.wizarr.requests.direct',
+        'POST paywarr/requests/direct extensions.wizarr.requests.direct.submit',
+        'GET paywarr/gift/{service} extensions.wizarr.gift', 'POST paywarr/gift/{service} extensions.wizarr.gift',
+        'GET paywarr/pause/{service} extensions.wizarr.pause', 'POST paywarr/pause/{service} extensions.wizarr.pause',
+        'GET paywarr/invite extensions.wizarr.invite', 'POST paywarr/invite extensions.wizarr.invite',
+        'POST paywarr/discord/interactions extensions.wizarr.discord.interactions', 'GET paywarr/news/off/{user} extensions.wizarr.news.off', 'GET|POST paywarr/account/{code} extensions.wizarr.account',
         'GET status extensions.wizarr.status-page',
-        'GET wizarr/help extensions.wizarr.help', 'POST wizarr/checklist/close extensions.wizarr.checklist.close',
-        'GET wizarr/switch/{service} extensions.wizarr.switch', 'POST wizarr/switch/{service} extensions.wizarr.switch',
-        'GET wizarr/nps/{user}/{score} extensions.wizarr.nps', 'POST wizarr/nps/{user}/{score} extensions.wizarr.nps', 'GET wizarr/why/{cancellation}/{reason} extensions.wizarr.why',
-        'GET wizarr/movie-night extensions.wizarr.party', 'POST wizarr/movie-night extensions.wizarr.party', 'GET wizarr/challenge extensions.wizarr.challenge',
-        'GET wizarr/friend-pass extensions.wizarr.pass', 'POST wizarr/friend-pass extensions.wizarr.pass', 'GET wizarr/me extensions.wizarr.hub', 'GET wizarr/poster/{key} extensions.wizarr.poster', 'GET catalog extensions.wizarr.catalog', 'POST wizarr/mail-list extensions.wizarr.mail-list', 'GET wizarr/join/{code} extensions.wizarr.join', 'GET wizarr/mail/off/{user}/{kind} extensions.wizarr.mail.off', 'POST wizarr/mail/off/{user}/{kind} extensions.wizarr.mail.off.web', 'POST wizarr/mail/off-now/{user}/{kind} extensions.wizarr.mail.off.now', 'POST wizarr/waitlist extensions.wizarr.waitlist', 'GET|POST wizarr/devices extensions.wizarr.devices', 'GET coming-soon extensions.wizarr.coming', 'GET|POST wizarr/yearly extensions.wizarr.yearly', 'GET wizarr/app.webmanifest extensions.wizarr.manifest', 'GET wizarr/app-icon/{size} extensions.wizarr.app-icon', 'GET paywarr-sw.js extensions.wizarr.sw',
-    ], $routes, 'routes');
+        'GET paywarr/help extensions.wizarr.help', 'POST paywarr/checklist/close extensions.wizarr.checklist.close',
+        'GET paywarr/switch/{service} extensions.wizarr.switch', 'POST paywarr/switch/{service} extensions.wizarr.switch',
+        'GET paywarr/nps/{user}/{score} extensions.wizarr.nps', 'POST paywarr/nps/{user}/{score} extensions.wizarr.nps', 'GET paywarr/why/{cancellation}/{reason} extensions.wizarr.why',
+        'GET paywarr/movie-night extensions.wizarr.party', 'POST paywarr/movie-night extensions.wizarr.party', 'GET paywarr/challenge extensions.wizarr.challenge',
+        'GET paywarr/friend-pass extensions.wizarr.pass', 'POST paywarr/friend-pass extensions.wizarr.pass', 'GET paywarr/me extensions.wizarr.hub', 'GET paywarr/poster/{key} extensions.wizarr.poster', 'GET catalog extensions.wizarr.catalog', 'POST paywarr/mail-list extensions.wizarr.mail-list', 'GET paywarr/join/{code} extensions.wizarr.join', 'GET paywarr/mail/off/{user}/{kind} extensions.wizarr.mail.off', 'POST paywarr/mail/off/{user}/{kind} extensions.wizarr.mail.off.web', 'POST paywarr/mail/off-now/{user}/{kind} extensions.wizarr.mail.off.now', 'POST paywarr/waitlist extensions.wizarr.waitlist', 'GET|POST paywarr/devices extensions.wizarr.devices', 'GET coming-soon extensions.wizarr.coming', 'GET|POST paywarr/yearly extensions.wizarr.yearly', 'GET paywarr/app.webmanifest extensions.wizarr.manifest', 'GET paywarr/app-icon/{size} extensions.wizarr.app-icon', 'GET paywarr-sw.js extensions.wizarr.sw',
+    ];
+    sort($expected);
+    sort($routes);
+    same($expected, $routes, 'canonical routes');
+    $legacy = array_values(array_filter($registered, fn ($route) => str_starts_with($route->name, 'legacy.')));
+    $aliases = array_values(array_filter($canonical, fn ($route) => str_starts_with($route->uri, 'paywarr/')));
+    same(
+        array_map(fn ($r) => [$r->method, 'wizarr/' . substr($r->uri, strlen('paywarr/')), 'legacy.' . $r->name, $r->middleware, $r->wheres], $aliases),
+        array_map(fn ($r) => [$r->method, $r->uri, $r->name, $r->middleware, $r->wheres], $legacy),
+        'old links keep their methods, restrictions and middleware',
+    );
     $byName = array_column(array_map(fn ($r) => ['n' => $r->name, 'm' => $r->middleware], \Illuminate\Support\Facades\Route::$routes), 'm', 'n');
     same(['web', 'guest'], $byName['extensions.wizarr.discord.login'], 'login only for guests');
     same(['web'], $byName['extensions.wizarr.discord.callback'], 'callback serves guests and logged-in customers');
@@ -1533,7 +1545,7 @@ test('discord login: names come from the Discord display name', function () {
 });
 
 test('discord login: the button escapes what it prints and shows the terms when set', function () {
-    $html = ext()->discordLoginButton('https://pay.example.com/wizarr/discord/login', 'https://example.com/tos"><script>');
+    $html = ext()->discordLoginButton('https://pay.example.com/paywarr/discord/login', 'https://example.com/tos"><script>');
     ok(str_contains($html, 'Log in or create an account with Discord'), 'default label');
     ok(str_contains(ext()->discordLoginButton('https://x/login', '', 'Create an account with Discord'), '>Create an account with Discord</a>'), 'own label');
     ok(!str_contains(ext()->discordLoginButton('https://x/login', '', '<b>x</b>'), '<b>'), 'label escaped');
@@ -3066,7 +3078,7 @@ test('own: payment makes an invitation that opens in the client area, for that c
     \App\Models\Property::$rows = [];
     $service = service();
     $data = own()->createServer($service, ownSettings(), $service->propertyArray());
-    ok(preg_match('~/wizarr/account/[a-f0-9]{16}$~', (string) $data['invite_url']) === 1, 'a client-area link: ' . $data['invite_url']);
+    ok(preg_match('~/paywarr/account/[a-f0-9]{16}$~', (string) $data['invite_url']) === 1, 'a client-area link: ' . $data['invite_url']);
     $actions = own()->getActions($service, ownSettings(), $service->propertyArray());
     same(['text:Status=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels($actions), 'waiting');
     $code = basename((string) $data['invite_url']);
@@ -3125,7 +3137,7 @@ test('own: a new password in the client area, with a link that works once', func
     \App\Models\Property::$rows = [];
     $service = ownSubscribed();
     $url = own()->resetPassword($service, ownSettings(), $service->propertyArray());
-    ok(preg_match('~/wizarr/account/[a-f0-9]{16}$~', $url) === 1, 'the client-area page: ' . $url);
+    ok(preg_match('~/paywarr/account/[a-f0-9]{16}$~', $url) === 1, 'the client-area page: ' . $url);
     $code = basename($url);
     $target = own()->joinTarget($service->user_id, $code, [$service]);
     same('reset', $target['kind'] ?? null, 'a reset, for their own user');
@@ -3305,7 +3317,7 @@ test('Silo requests: the dashboard shortcut follows an upgrade and downgrade imm
         $extension->upgradeServer($service, siloSettings(), props($service));
         same([true, 'custom', 20, 30], siloLimit($account), 'upgrade applied in Silo');
         $shortcut = (string) ($extension->renderRequestsShortcut()['view'] ?? '');
-        ok(str_contains($shortcut, 'href="' . url('/wizarr/requests') . '"'), 'shortcut opens Requests');
+        ok(str_contains($shortcut, 'href="' . url('/paywarr/requests') . '"'), 'shortcut opens Requests');
         ok(str_contains($shortcut, 'confirm with your Silo account'), 'Silo-specific instructions');
 
         $service->configs = [];
@@ -3678,7 +3690,7 @@ test('Requests tab (Silo): read with the key, and "Request in Silo" opens the ti
     same(['trending_movies', 'trending_series', 'popular_movies', 'popular_series', 'upcoming_movies'], array_column($data['rows'], 'key'), 'Silo\'s rows');
     same([['Heat', 'available'], ['The Matrix', 'none']], array_map(fn ($i) => [$i['title'], $i['state']], $data['rows'][0]['items']), 'states');
 
-    $html = ext()->requestsHtml($data + ['libraries' => []], '/wizarr/requests', 'TOKEN');
+    $html = ext()->requestsHtml($data + ['libraries' => []], '/paywarr/requests', 'TOKEN');
     ok(str_contains($html, 'href="https://watch.example.com/title/movie/603"') && str_contains($html, 'Request in Silo'), 'a movie opens in Silo');
     ok(!str_contains($html, 'href="https://watch.example.com/title/movie/949"'), 'not one that is available');
     ok(!str_contains($html, 'name="tmdb"'), 'no request form on Silo');
@@ -3721,11 +3733,11 @@ test('Requests tab: the page shows it all, escapes what it prints, offers "Buy m
     $service->product->server->settings['more_requests_url'] = 'https://shop.example.com/extra';
     ext()->placeRequest([tabSource($service)], $service->id, 'movie', 603);
     $data = ext()->requestsData(tabSource($service)) + ['libraries' => []];
-    $html = ext()->requestsHtml($data, '/wizarr/requests', 'TOKEN');
+    $html = ext()->requestsHtml($data, '/paywarr/requests', 'TOKEN');
     foreach (['Requests', '0</b> of 1 movies left', 'Buy more requests', 'https://shop.example.com/extra', 'Trending', 'My requests', 'The Matrix', 'Available'] as $needle) {
         ok(str_contains($html, $needle), "shows \"$needle\"");
     }
-    $seasons = ext()->requestsHtml(ext()->requestsData(tabSource($service), '', 1399) + ['libraries' => []], '/wizarr/requests', 'TOKEN');
+    $seasons = ext()->requestsHtml(ext()->requestsData(tabSource($service), '', 1399) + ['libraries' => []], '/paywarr/requests', 'TOKEN');
     ok(str_contains($seasons, 'name="_token" value="TOKEN"') && str_contains($seasons, 'name="seasons[]" value="2"'), 'the seasons form, with the CSRF token');
     $data['rows'][0]['items'][0]['title'] = '<script>x</script>';
     ok(!str_contains(ext()->requestsHtml($data), '<script>x'), 'escaped');
@@ -4623,6 +4635,30 @@ test('tracearr extras: library numbers, and new devices per customer (once each)
     ok(isset($known[7]['iphone|app|']), 'and remembered');
 });
 
+test('catalog counts use the subscribed server and count each selected library once', function () {
+    $servers = [
+        ['server_id' => 'silo-live', 'server_type' => 'silo', 'server_name' => 'Silo'],
+        ['server_id' => 'silo-old', 'server_type' => 'silo', 'server_name' => 'Silo', 'historical' => true],
+        ['server_id' => 'plex-live', 'server_type' => 'plex', 'server_name' => 'Plex'],
+    ];
+    $movieLibrary = ['server_id' => 'silo-live', 'library_id' => '12', 'movie_count' => 1741];
+    $libraries = [$movieLibrary, $movieLibrary,
+        ['server_id' => 'silo-live', 'library_id' => '13', 'show_count' => 105],
+        ['server_id' => 'silo-old', 'library_id' => '12', 'movie_count' => 1742],
+        ['server_id' => 'plex-live', 'library_id' => '12', 'movie_count' => 1742],
+    ];
+    $target = ['type' => 'silo', 'name' => 'Silo', 'connection' => 'silo|https://silo.example.com', 'libraries' => null];
+    $scoped = Wizarr::catalogLibraries($libraries, $servers, [$target, $target]);
+    same([1741, 105], array_values(array_intersect_key(Wizarr::libraryTotals($scoped), array_flip(['movies', 'shows']))), 'only the active Silo server, even with repeated subscriptions');
+    $movieOnly = array_replace($target, ['libraries' => ['12']]);
+    same([$movieLibrary], Wizarr::catalogLibraries($libraries, $servers, [$movieOnly]), 'only permitted library IDs on the matching server');
+
+    $servers[] = ['server_id' => 'silo-other', 'server_type' => 'silo', 'server_name' => 'Another Silo'];
+    same([], Wizarr::catalogLibraries($libraries, $servers, [array_replace($target, ['name' => 'Unmatched'])]), 'never guess between two live servers of the same type');
+    same($scoped, Wizarr::catalogLibraries($libraries, $servers, [$target]), 'a matching name isolates one of the two live Silo servers');
+});
+
+
 test('new episodes of your shows: matched by the show on the server, to those who watch it; once a day at 17', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $plays = [
@@ -5494,8 +5530,8 @@ test('satisfaction: asked after a month and every half year; NPS counted; why th
     $cancellation = (object) ['id' => 55, 'service' => $gone];
     same(['nps' => [], 'why' => []], ext()->sendSurveys([$paying], [$cancellation], $now), 'off');
     same(['nps' => [130], 'why' => [55]], ext(['survey' => '1'])->sendSurveys([$paying, $fresh], [$cancellation], $now), 'a month in; and the cancellation');
-    ok(str_contains(mailsTo('customer130@example.com')[0]['html'] ?? '', 'wizarr/nps/130/10'), 'one-click scores in the mail');
-    ok(str_contains(mailsTo('customer132@example.com')[0]['html'] ?? '', 'wizarr/why/55/price'), 'one-click reasons');
+    ok(str_contains(mailsTo('customer130@example.com')[0]['html'] ?? '', 'paywarr/nps/130/10'), 'one-click scores in the mail');
+    ok(str_contains(mailsTo('customer132@example.com')[0]['html'] ?? '', 'paywarr/why/55/price'), 'one-click reasons');
     same(['nps' => [], 'why' => []], ext(['survey' => '1'])->sendSurveys([$paying], [$cancellation], $now + 86400), 'not again');
     same(['nps' => [130], 'why' => []], ext(['survey' => '1'])->sendSurveys([$paying], [], $now + 183 * 86400), 'half a year later');
     $answers = [['score' => 10, 'at' => $now], ['score' => 9, 'at' => $now], ['score' => 7, 'at' => $now], ['score' => 3, 'at' => $now], ['score' => 0, 'at' => $now - 400 * 86400]];

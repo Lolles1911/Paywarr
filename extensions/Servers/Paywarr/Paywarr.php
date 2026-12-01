@@ -830,7 +830,7 @@ class Wizarr extends Server
                 'type' => 'text',
                 'required' => false,
                 'description' => 'Optional. Lets customers use /status, /newlink, /stats and /password with the bot. Discord developer portal -> your application -> General Information -> Public Key; '
-                    . 'and there, set "Interactions Endpoint URL" to https://your-paymenter/wizarr/discord/interactions. The commands are registered on your server within the hour.',
+                    . 'and there, set "Interactions Endpoint URL" to https://your-paymenter/paywarr/discord/interactions. The commands are registered on your server within the hour.',
             ],
         ];
     }
@@ -1221,9 +1221,9 @@ class Wizarr extends Server
             }
             // "My <site>": the page, and what's on now.
             $children = [['name' => self::t('Overview'), 'url' => $this->hubUrl(), 'spa' => false],
-                ['name' => self::t('My devices'), 'url' => $this->routeOr('extensions.wizarr.devices', '/wizarr/devices'), 'spa' => false]];
+                ['name' => self::t('My devices'), 'url' => $this->routeOr('extensions.wizarr.devices', '/paywarr/devices'), 'spa' => false]];
             if (Cache::remember('wizarr:yearly:' . $user->id, 600, fn () => $this->yearlyChoices($user) !== [])) {
-                $children[] = ['name' => self::t('Save with yearly'), 'url' => $this->routeOr('extensions.wizarr.yearly', '/wizarr/yearly'), 'spa' => false];
+                $children[] = ['name' => self::t('Save with yearly'), 'url' => $this->routeOr('extensions.wizarr.yearly', '/paywarr/yearly'), 'spa' => false];
             }
             if (Cache::remember('wizarr:coming-on', 600, fn () => $this->comingSoonConfigured())) {
                 $children[] = ['name' => self::t('Coming soon'), 'url' => $this->comingUrl(), 'spa' => false];
@@ -1238,7 +1238,7 @@ class Wizarr extends Server
                 $children[] = ['name' => self::t('Friend pass'), 'url' => $this->passUrl(), 'spa' => false];
             }
             if (Cache::remember('wizarr:can-refer:' . $user->id, 300, fn () => $this->canRefer($user))) {
-                $children[] = ['name' => self::t('Invite a friend'), 'url' => $this->routeOr('extensions.wizarr.invite', '/wizarr/invite'), 'spa' => false];
+                $children[] = ['name' => self::t('Invite a friend'), 'url' => $this->routeOr('extensions.wizarr.invite', '/paywarr/invite'), 'spa' => false];
             }
             if (Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
                 $children[] = ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report'), 'spa' => false];
@@ -1248,7 +1248,7 @@ class Wizarr extends Server
             if ($this->requestKinds($user) !== []) {
                 $items[] = ['name' => self::t('Requests'), 'url' => route('extensions.wizarr.requests'), 'icon' => 'ri-movie-2', 'priority' => 10];
             }
-            $items[] = ['name' => self::t('Help'), 'url' => $this->routeOr('extensions.wizarr.help', '/wizarr/help'), 'icon' => 'ri-question', 'priority' => 14];
+            $items[] = ['name' => self::t('Help'), 'url' => $this->routeOr('extensions.wizarr.help', '/paywarr/help'), 'icon' => 'ri-question', 'priority' => 14];
 
             return $items;
         });
@@ -1809,7 +1809,7 @@ class Wizarr extends Server
                 (int) $limit === 0 => self::t('Unlimited'),
                 default => self::t(':count requests every :days days, in Silo', ['count' => (int) $limit, 'days' => (int) $days]),
             }];
-            $watch[] = ['type' => 'button', 'label' => self::t('Open Requests'), 'url' => $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
+            $watch[] = ['type' => 'button', 'label' => self::t('Open Requests'), 'url' => $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
         }
 
         $seerrUrl = trim((string) $this->config($this->seerrPrefix((string) ($properties[self::PROP_SEERR_INSTANCE] ?? '') ?: '1') . 'public_url'));

@@ -273,7 +273,7 @@ trait Reports
         return $stored !== '' && in_array($stored, $this->seerrInstances(), true) ? $stored : ($this->seerrInstances()[0] ?? '1');
     }
 
-    /** GET /wizarr/report: search, choose, describe. */
+    /** GET /paywarr/report: search, choose, describe. */
     public function reportPage()
     {
         $user = Auth::user();
@@ -300,7 +300,7 @@ trait Reports
         return view('layouts.app', ['slot' => new HtmlString($content), 'title' => self::t('Report a problem')]);
     }
 
-    /** POST /wizarr/report: the ticket. */
+    /** POST /paywarr/report: the ticket. */
     public function reportSubmit()
     {
         $user = Auth::user();
@@ -335,7 +335,7 @@ trait Reports
         return redirect()->route('tickets.show', $created);
     }
 
-    /** GET /wizarr/report/poster/{service}?item=...: a Silo poster, for the search results. */
+    /** GET /paywarr/report/poster/{service}?item=...: a Silo poster, for the search results. */
     public function reportPoster($service)
     {
         $item = (string) request()->query('item', '');

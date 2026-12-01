@@ -22,7 +22,7 @@ trait HomeScreen
     {
         try {
             $name = e($this->siteName());
-            $manifest = e($this->routeOr('extensions.wizarr.manifest', '/wizarr/app.webmanifest'));
+            $manifest = e($this->routeOr('extensions.wizarr.manifest', '/paywarr/app.webmanifest'));
             $icon = e($this->appIconUrl(180));
         } catch (Throwable $e) {
             return [];
@@ -39,7 +39,7 @@ trait HomeScreen
         try {
             return route('extensions.wizarr.app-icon', ['size' => $size]);
         } catch (Throwable $e) {
-            return url('/wizarr/app-icon/' . $size);
+            return url('/paywarr/app-icon/' . $size);
         }
     }
 
@@ -64,7 +64,7 @@ trait HomeScreen
         ];
     }
 
-    /** GET /wizarr/app.webmanifest */
+    /** GET /paywarr/app.webmanifest */
     public function manifestFile()
     {
         return response()->json($this->appManifest(), 200, ['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'public, max-age=3600']);
@@ -79,7 +79,7 @@ trait HomeScreen
         return response($js, 200, ['Content-Type' => 'text/javascript', 'Service-Worker-Allowed' => '/', 'Cache-Control' => 'no-cache']);
     }
 
-    /** GET /wizarr/app-icon/{size}: the favicon (or logo) on the app's background, square, as PNG. */
+    /** GET /paywarr/app-icon/{size}: the favicon (or logo) on the app's background, square, as PNG. */
     public function appIconFile($size)
     {
         $size = in_array((int) $size, [180, 192, 512], true) ? (int) $size : 192;

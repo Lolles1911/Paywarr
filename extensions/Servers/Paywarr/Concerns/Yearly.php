@@ -9,7 +9,7 @@ use Illuminate\Support\HtmlString;
 use Throwable;
 
 /**
- * "Save with yearly" (/wizarr/yearly): a customer paying monthly switches to
+ * "Save with yearly" (/paywarr/yearly): a customer paying monthly switches to
  * the product's yearly plan (made in Paymenter, at a lower price). It takes
  * effect at the next renewal: the next invoice is for a year. Until it is
  * paid they can keep monthly. Part of Wizarr (Paywarr).
@@ -161,7 +161,7 @@ trait Yearly
         return number_format($amount, 2, ',', '.') . ' ' . $service->currency_code;
     }
 
-    /** GET and POST /wizarr/yearly */
+    /** GET and POST /paywarr/yearly */
     public function yearlyPage()
     {
         $user = Auth::user();

@@ -98,7 +98,7 @@ trait Help
         return array_values(array_unique($types));
     }
 
-    /** GET /wizarr/help */
+    /** GET /paywarr/help */
     public function helpPage()
     {
         $content = self::helpContent();
@@ -124,7 +124,7 @@ trait Help
             }
         }
         $html .= '<p id="wh-none" style="display:none;opacity:.7">' . $e(self::t('Nothing found.')) . '</p>';
-        $report = $this->routeOr('extensions.wizarr.report', '/wizarr/report');
+        $report = $this->routeOr('extensions.wizarr.report', '/paywarr/report');
         $tickets = $this->routeOr('tickets.create', '/tickets/create');
         $html .= '<div class="bg-background-secondary" style="border-radius:.9rem;padding:1rem 1.2rem;margin-top:1.4rem"><div style="font-weight:700;margin-bottom:.3rem">' . $e(self::t('Didn\'t help?')) . '</div>'
             . '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><a class="bg-primary text-white font-semibold rounded-lg px-4 py-2" href="' . $e($report) . '">' . $e(self::t('Report a problem')) . '</a>'

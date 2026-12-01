@@ -81,6 +81,12 @@ class OwnClient implements MediaAccessClient
         return [['id' => self::SERVER_ID, 'name' => $this->label(), 'server_type' => $this->type, 'verified' => true, 'external_url' => $this->publicUrl]];
     }
 
+    /** The native library IDs used by the media server and Tracearr. */
+    public function catalogLibraryIds(array $localIds): array
+    {
+        return array_values(array_intersect_key($this->state()['libs'] ?? [], array_flip($localIds)));
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function libraries(): array
     {
@@ -340,7 +346,7 @@ class OwnClient implements MediaAccessClient
         try {
             return route('extensions.wizarr.account', ['code' => $code]);
         } catch (Throwable) {
-            return url('/wizarr/account/' . $code);
+            return url('/paywarr/account/' . $code);
         }
     }
 

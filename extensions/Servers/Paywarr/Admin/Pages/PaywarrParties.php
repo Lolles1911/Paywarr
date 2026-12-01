@@ -48,7 +48,7 @@ class PaywarrParties extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Customers are invited by mail and Discord (and a post with a thread in the announcements channel), press "I\'m coming" on /wizarr/movie-night, and are reminded an hour before. Everyone presses play at the same time on their own server.';
+        return 'Customers are invited by mail and Discord (and a post with a thread in the announcements channel), press "I\'m coming" on /paywarr/movie-night, and are reminded an hour before. Everyone presses play at the same time on their own server.';
     }
 
     protected function getHeaderActions(): array

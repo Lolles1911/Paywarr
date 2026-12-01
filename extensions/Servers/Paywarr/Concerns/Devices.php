@@ -12,7 +12,7 @@ use Illuminate\Support\HtmlString;
 use Throwable;
 
 /**
- * "My devices" (/wizarr/devices): what plays on the customer's users now
+ * "My devices" (/paywarr/devices): what plays on the customer's users now
  * (with Stop), the devices used in the last 30 days (from Tracearr), and a
  * new password for Jellyfin and Emby users. Part of Wizarr (Paywarr).
  */
@@ -69,7 +69,7 @@ trait Devices
         return $devices;
     }
 
-    /** GET and POST /wizarr/devices */
+    /** GET and POST /paywarr/devices */
     public function devicesPage()
     {
         $user = Auth::user();

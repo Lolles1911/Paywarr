@@ -126,7 +126,7 @@ trait Satisfaction
         $this->sendMail((string) $user->email, $title, $this->mailLayout($title, $body), $user, 'stats', 'why');
     }
 
-    /** GET and POST /wizarr/nps/{user}/{score} (signed): the score, then a comment. */
+    /** GET and POST /paywarr/nps/{user}/{score} (signed): the score, then a comment. */
     public function npsAnswer($user, $score)
     {
         $user = User::find((int) $user);
@@ -154,7 +154,7 @@ trait Satisfaction
         return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('How are we doing?'), $html, $thanks)), 'title' => self::t('How are we doing?')]);
     }
 
-    /** GET /wizarr/why/{cancellation}/{reason} (signed). */
+    /** GET /paywarr/why/{cancellation}/{reason} (signed). */
     public function whyAnswer($cancellation, $reason)
     {
         $reason = in_array($reason, self::CANCEL_REASONS, true) ? $reason : 'other';

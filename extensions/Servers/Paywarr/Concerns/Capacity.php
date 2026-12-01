@@ -297,7 +297,7 @@ trait Capacity
         return $this->sendMail($entry['email'], $parts['title'], $this->mailLayout($parts['title'], $this->paragraphs($parts['text']), [$parts['button'], $url]), $entry['user'], 'essential', 'waitlist');
     }
 
-    /** POST /wizarr/waitlist: joins the list for a sold-out product. */
+    /** POST /paywarr/waitlist: joins the list for a sold-out product. */
     public function waitlistJoin()
     {
         $product = Product::find((int) request()->input('product'));
@@ -339,7 +339,7 @@ trait Capacity
             $html .= '<div style="opacity:.9">' . $e($done) . '</div>';
         } else {
             $html .= '<div style="opacity:.8;margin-bottom:.7rem">' . $e(self::t('Join the waiting list and we mail you, in turn, when a seat opens.')) . '</div>'
-                . '<form method="post" action="' . $e(url('/wizarr/waitlist')) . '" style="display:flex;gap:.5rem;flex-wrap:wrap">' . csrf_field()
+                . '<form method="post" action="' . $e(url('/paywarr/waitlist')) . '" style="display:flex;gap:.5rem;flex-wrap:wrap">' . csrf_field()
                 . '<input type="hidden" name="product" value="' . (int) $product->id . '">'
                 . (Auth::check() ? '' : '<input type="email" name="email" required placeholder="' . $e(self::t('Your email')) . '" class="bg-background border border-neutral rounded-lg px-3 py-2" style="flex:1;min-width:14rem">')
                 . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Join the waiting list')) . '</button></form>';

@@ -65,7 +65,7 @@ trait Requests
         $description = $siloOnly
             ? self::t('Find a movie or series, choose Request in Silo, and confirm with your Silo account.')
             : self::t('Find a movie or series and track its status under My requests.');
-        $url = $this->routeOr('extensions.wizarr.requests', '/wizarr/requests');
+        $url = $this->routeOr('extensions.wizarr.requests', '/paywarr/requests');
 
         return ['view' => new HtmlString('<section class="bg-background-secondary border border-neutral rounded-lg p-4">'
             . '<h2 class="text-xl font-semibold">' . e(self::t('Requests')) . '</h2>'
@@ -401,7 +401,7 @@ trait Requests
         }
     }
 
-    /** GET /wizarr/requests */
+    /** GET /paywarr/requests */
     public function requestsPage()
     {
         $sources = $this->requestsSources(Auth::user());
@@ -457,7 +457,7 @@ trait Requests
         return view('layouts.app', ['slot' => new HtmlString($this->requestsHtml($data, route('extensions.wizarr.requests'), csrf_token())), 'title' => self::t('Requests')]);
     }
 
-    /** POST /wizarr/requests */
+    /** POST /paywarr/requests */
     public function requestsSubmit()
     {
         $sources = $this->requestsSources(Auth::user());
@@ -559,7 +559,7 @@ trait Requests
     }
 
     /** The tab's page body. Styled with the theme's colour variables. */
-    public function requestsHtml(array $data, string $base = '/wizarr/requests', string $csrf = ''): string
+    public function requestsHtml(array $data, string $base = '/paywarr/requests', string $csrf = ''): string
     {
         $e = fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
         $url = fn (array $query = []) => $base . ($query ? '?' . http_build_query(array_filter($query, fn ($v) => $v !== null && $v !== '')) : '');

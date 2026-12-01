@@ -206,7 +206,7 @@ trait SwitchServer
         return $done;
     }
 
-    /** GET and POST /wizarr/switch/{service}. */
+    /** GET and POST /paywarr/switch/{service}. */
     public function switchPage($service)
     {
         $service = Service::with(['product.settings', 'product.server', 'properties', 'user', 'plan'])->find((int) $service);
@@ -255,7 +255,7 @@ trait SwitchServer
         try {
             return route('extensions.wizarr.switch', ['service' => $service->id]);
         } catch (Throwable $e) {
-            return '/wizarr/switch/' . $service->id;
+            return '/paywarr/switch/' . $service->id;
         }
     }
 }

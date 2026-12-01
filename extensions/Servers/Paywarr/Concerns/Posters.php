@@ -14,7 +14,7 @@ use Throwable;
  * customer's My page, and for visitors (with "Show the selection to
  * visitors") a wall of posters without titles on the front page and on
  * /catalog. From Tracearr (Plex, Jellyfin, Emby) and Silo. The images are
- * served by Paywarr (/wizarr/poster/{key}), only those it has listed, so
+ * served by Paywarr (/paywarr/poster/{key}), only those it has listed, so
  * Tracearr and the media servers are never exposed. Part of Wizarr.
  */
 trait Posters
@@ -94,9 +94,10 @@ trait Posters
             if ($title === '' || !str_starts_with($poster, '/api/v1/images/proxy?') || ($p['media_type'] ?? '') === 'track') {
                 continue;
             }
-            $key = strtolower($title . '|' . ($p['server_type'] ?? ''));
+            $key = strtolower($title . '|' . ($p['server_id'] ?? $p['server_type'] ?? '') . '|' . ($p['library_id'] ?? ''));
             $titles[$key] ??= ['title' => $title, 'year' => ($p['media_type'] ?? '') === 'movie' ? ($p['year'] ?? null) : null, 'type' => ($p['media_type'] ?? '') === 'episode' ? 'show' : 'movie',
-                'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'path' => $poster, 'id' => self::titleId($p), 'people' => []];
+                'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'server_id' => $p['server_id'] ?? null,
+                'library_id' => $p['library_id'] ?? null, 'path' => $poster, 'id' => self::titleId($p), 'people' => []];
             $titles[$key]['people'][strtolower((string) ($p['user']['username'] ?? ''))] = true;
         }
         uasort($titles, fn ($a, $b) => count($b['people']) <=> count($a['people']));
@@ -122,11 +123,12 @@ trait Posters
             if ($title === '' || ($p['media_type'] ?? '') === 'track') {
                 continue;
             }
-            $key = strtolower($title . '|' . ($p['server_type'] ?? ''));
+            $key = strtolower($title . '|' . ($p['server_id'] ?? $p['server_type'] ?? '') . '|' . ($p['library_id'] ?? ''));
             $who = strtolower((string) ($p['server_type'] ?? '')) . '|' . strtolower((string) ($p['user']['username'] ?? ''));
             if (str_starts_with($poster, '/api/v1/images/proxy?')) {
                 $titles[$key] ??= ['title' => $title, 'type' => ($p['media_type'] ?? '') === 'episode' ? 'show' : 'movie',
-                    'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'path' => $poster, 'id' => self::titleId($p)];
+                    'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'server_id' => $p['server_id'] ?? null,
+                'library_id' => $p['library_id'] ?? null, 'path' => $poster, 'id' => self::titleId($p)];
             }
             if (isset($accounts[$who])) {
                 $mine[$key] = true;
@@ -170,7 +172,7 @@ trait Posters
     /** "Because you watched" for a customer (kept an hour; everyone's plays of 90 days, kept 6 hours). */
     public function recommendations($user): array
     {
-        return Cache::remember('paywarr:recs:' . $user->id, 3600, function () use ($user) {
+        return Cache::remember('paywarr:recs:v2:' . $user->id, 3600, function () use ($user) {
             $tracearr = $this->tracearrOrAny();
             if ($tracearr === null) {
                 return ['seed' => null, 'items' => []];
@@ -186,7 +188,7 @@ trait Posters
                 return ['seed' => null, 'items' => []];
             }
             try {
-                $plays = Cache::remember('paywarr:recs:plays', 6 * 3600, fn () => $tracearr->history(time() - 90 * 86400, 20000));
+                $plays = Cache::remember('paywarr:recs:v2:plays', 6 * 3600, fn () => $tracearr->history(time() - 90 * 86400, 20000));
             } catch (Throwable $e) {
                 return ['seed' => null, 'items' => []];
             }
@@ -216,7 +218,7 @@ trait Posters
     /** New and popular titles for everyone, kept an hour. */
     public function shelves(): array
     {
-        return Cache::remember('paywarr:shelves', 3600, function () {
+        return Cache::remember('paywarr:shelves:v2', 3600, function () {
             $new = [];
             $popular = [];
             $tracearr = $this->tracearrOrAny();
@@ -225,7 +227,8 @@ trait Posters
                     foreach ($tracearr->recentlyAdded(time() - 45 * 86400, 120) as $row) {
                         if (($path = self::addedPosterPath($row)) !== null) {
                             $new[] = ['title' => (string) ($row['title'] ?? ''), 'year' => $row['year'] ?? null, 'type' => (string) $row['media_type'],
-                                'server_type' => strtolower((string) ($row['server_type'] ?? '')), 'path' => $path, 'id' => self::titleId($row)];
+                                'server_type' => strtolower((string) ($row['server_type'] ?? '')), 'server_id' => $row['server_id'] ?? null,
+                                'library_id' => $row['library_id'] ?? null, 'path' => $path, 'id' => self::titleId($row)];
                         }
                     }
                 } catch (Throwable $e) {
@@ -301,7 +304,7 @@ trait Posters
         });
     }
 
-    /** GET /wizarr/poster/{key}: an image Paywarr listed, kept a day. */
+    /** GET /paywarr/poster/{key}: an image Paywarr listed, kept a day. */
     public function posterImage($key)
     {
         $path = Cache::get('paywarr:posters', [])[(string) $key] ?? null;
@@ -332,7 +335,7 @@ trait Posters
         try {
             return route('extensions.wizarr.poster', ['key' => $key]);
         } catch (Throwable $e) {
-            return url('/wizarr/poster/' . $key);
+            return url('/paywarr/poster/' . $key);
         }
     }
 
@@ -362,7 +365,7 @@ trait Posters
     }
 
     /** The three rows for the My page. */
-    private function hubPosterRows($user, array $openLinks): string
+    private function hubPosterRows($user, array $openLinks, array $catalog, array $connectionTypes): string
     {
         $links = [];
         foreach ($openLinks as $link) {
@@ -372,13 +375,27 @@ trait Posters
                 }
             }
         }
-        if (count($openLinks) === 1) {
-            $links += array_fill_keys(['plex', 'jellyfin', 'emby', 'silo'], $openLinks[0]['url']);
+        $types = array_count_values($connectionTypes);
+        if (count($openLinks) === 1 && count($connectionTypes) === 1) {
+            $links += [(string) reset($connectionTypes) => $openLinks[0]['url']];
         }
+        foreach ($types as $type => $count) {
+            if ($count > 1) {
+                unset($links[$type]);
+            }
+        }
+
+        $allowed = [];
+        foreach ($catalog as $library) {
+            $allowed[(string) $library['server_id']][(string) $library['library_id']] = true;
+        }
+        $inCatalog = fn (array $items) => array_values(array_filter($items, fn ($item) => isset(
+            $allowed[(string) ($item['server_id'] ?? '')][(string) ($item['library_id'] ?? '')],
+        )));
         try {
-            $shelves = $this->shelves();
+            $shelves = $allowed ? $this->shelves() : ['new' => [], 'popular' => []];
             $continue = $this->continueWatching($user);
-            $recs = $this->recommendations($user);
+            $recs = $allowed ? $this->recommendations($user) : ['seed' => null, 'items' => []];
         } catch (Throwable $e) {
             return '';
         }
@@ -386,9 +403,9 @@ trait Posters
         $bad = Cache::get('paywarr:posters:bad', []);
 
         return $this->posterRow(self::t('Continue watching'), self::usablePosters($continue, $bad, 12), true, $links)
-            . ($recs['seed'] !== null ? $this->posterRow(self::t('Because you watched :title', ['title' => $recs['seed']]), self::usablePosters($recs['items'], $bad, 20), true, $links) : '')
-            . $this->posterRow(self::t('New on the server'), self::usablePosters($shelves['new'], $bad, 20), true, $links)
-            . $this->posterRow(self::t('Popular now'), self::usablePosters($shelves['popular'], $bad, 20), true, $links);
+            . ($recs['seed'] !== null ? $this->posterRow(self::t('Because you watched :title', ['title' => $recs['seed']]), self::usablePosters($inCatalog($recs['items']), $bad, 20), true, $links) : '')
+            . $this->posterRow(self::t('New on the server'), self::usablePosters($inCatalog($shelves['new']), $bad, 20), true, $links)
+            . $this->posterRow(self::t('Popular now'), self::usablePosters($inCatalog($shelves['popular']), $bad, 20), true, $links);
     }
 
     public function showcaseOn(): bool

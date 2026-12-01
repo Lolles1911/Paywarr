@@ -168,7 +168,7 @@ option doesn't have the environment variable `yes`/`ja`.
 ## The Requests tab
 
 Customers with requests get **Requests** in the client area menu and the top
-bar (`/wizarr/requests`), a request page inside Paymenter:
+bar (`/paywarr/requests`), a request page inside Paymenter:
 
 - **What is left** of their limit, e.g. "3 of 10 requests left · 30 days" (with
   Seerr movies and TV seasons apart, as Seerr counts them).
@@ -256,7 +256,7 @@ Seerr the extra requests count for movies and for TV seasons alike.
 ## Report a problem with a movie or show
 
 Every customer with an active subscription gets **Report a problem** in the
-client area menu and the top bar, at `/wizarr/report`, with or without
+client area menu and the top bar, at `/paywarr/report`, with or without
 requests. Silo provides its own catalog. With Jellyfin, Emby or Plex, the
 link appears once Seerr is configured.
 

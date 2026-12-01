@@ -48,7 +48,7 @@ class PaywarrHelp extends Page
 
     public function getSubheading(): ?string
     {
-        return 'What customers see under Help (/wizarr/help): a guide shows to customers on the media servers ticked (none ticked: everyone). An empty line in a text starts a new step.';
+        return 'What customers see under Help (/paywarr/help): a guide shows to customers on the media servers ticked (none ticked: everyone). An empty line in a text starts a new step.';
     }
 
     /** The form is shown on the page (Filament shows nothing by itself). */
@@ -82,7 +82,7 @@ class PaywarrHelp extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('open')->label('Open the page')->icon('ri-external-link-line')->color('gray')->url(fn () => url('/wizarr/help'))->openUrlInNewTab(),
+            Action::make('open')->label('Open the page')->icon('ri-external-link-line')->color('gray')->url(fn () => url('/paywarr/help'))->openUrlInNewTab(),
             Action::make('reset')->label('Start over')->icon('ri-refresh-line')->color('gray')->requiresConfirmation()
                 ->modalDescription('Back to Paywarr\'s own guides and questions (in the customer\'s language). Your changes are lost.')
                 ->action(function () {

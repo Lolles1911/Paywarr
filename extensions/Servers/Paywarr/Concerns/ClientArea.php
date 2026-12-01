@@ -63,10 +63,10 @@ trait ClientArea
             if ($service->status === 'active' && $this->usesDirectRequests($settings) && $this->directRequestPlan($settings, $properties) !== null
                 && ($this->directArr('movie') || $this->directArr('episode'))) {
                 $actions = array_values(array_filter($actions, fn ($action) => !in_array($action['label'] ?? '', [$requests, self::t('Request movies and shows')], true)));
-                $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests.direct', '/wizarr/requests/direct') . '?service=' . $service->id];
+                $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests.direct', '/paywarr/requests/direct') . '?service=' . $service->id];
             } elseif ($this->seerrPlan($settings, $properties) !== null && $this->additionalRequestConnections($settings) !== []
                 && !in_array($requests, array_column($actions, 'label'), true)) {
-                $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests', '/wizarr/requests')];
+                $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
             }
         }
         // "Change media server", when there is a choice (SwitchServer).
@@ -736,7 +736,7 @@ trait ClientArea
         return [];
     }
 
-    /** GET /wizarr/status - polled by the banner. */
+    /** GET /paywarr/status - polled by the banner. */
     public function bannerStatus()
     {
         $services = Service::where('user_id', Auth::id())

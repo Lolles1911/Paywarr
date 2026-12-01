@@ -3,6 +3,13 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Customer links use the Paywarr address. Existing links remain valid.
+- Product pages and My page count the same media libraries for a matching
+  subscription. Historical Tracearr servers and repeated libraries are
+  excluded, and shared title suggestions stay within the customer's libraries.
+
 ## 2.9.0 (2026-12-01)
 
 - The customer Requests page has a more prominent search, an updated quota

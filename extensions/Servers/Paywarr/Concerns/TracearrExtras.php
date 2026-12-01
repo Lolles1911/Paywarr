@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
 
+use App\Helpers\ExtensionHelper;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\User;
@@ -98,11 +99,10 @@ trait TracearrExtras
             if (is_string($product)) {
                 $product = Product::where('slug', $product)->first();
             }
-            if (!$product instanceof Product || ($product->server->extension ?? null) !== 'Wizarr' || !($libs = $this->trLibraries())) {
+            if (!$product instanceof Product) {
                 return [];
             }
-            $types = $this->productServerTypes($product);
-            $line = self::libraryLine(self::libraryTotals($libs, $types ?: null));
+            $line = self::libraryLine(self::libraryTotals($this->catalogLibrariesForTargets($this->catalogTargets($product))));
         } catch (Throwable $e) {
             return [];
         }
@@ -115,31 +115,94 @@ trait TracearrExtras
         return ['view' => new HtmlString($html)];
     }
 
-    /** The media server types a product gives (jellyfin, plex, emby, silo), from Wizarr's servers. */
-    private function productServerTypes(Product $product): array
+    /** The product and customer overview use the same catalog scope. */
+    private function catalogTargets(Product $product, array $properties = []): array
     {
-        return Cache::remember('paywarr:product-types:' . $product->id, 3600, function () use ($product) {
-            try {
-                $backend = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::backendFor((int) $product->server_id);
-                if (!$backend || !$backend['ok']) {
-                    return [];
+        $server = $product->server;
+        if ($server?->extension !== 'Wizarr') {
+            return [];
+        }
+        $ext = new static(self::serverSettings($server));
+        $settings = ExtensionHelper::settingsToArray($product->settings);
+        $selected = $ext->idList(($properties[self::PROP_LIBRARIES] ?? '') ?: ($settings['library_ids'] ?? []));
+        $targets = [$ext->catalogTarget((string) $server->name, $selected)];
+        foreach ($ext->additionalGrantIds($settings) as $grant) {
+            $ext->withGrant((string) $grant, function () use ($ext, $settings, &$targets): void {
+                try {
+                    $connection = $ext->additionalConnection($ext->grant);
+                    $targets[] = $connection['ext']->catalogTarget($connection['name'], $ext->additionalLibraryIds($settings));
+                } catch (Throwable) {
+                    // A missing connection or library cannot contribute a count.
                 }
-                if ($backend['kind'] === 'silo') {
-                    return ['silo'];
-                }
-                $ids = $this->idList(\App\Helpers\ExtensionHelper::settingsToArray($product->settings ?? [])['server_ids'] ?? null);
-                $types = [];
-                foreach ($backend['servers'] as $server) {
-                    if (!$ids || in_array((int) $server['id'], $ids, true)) {
-                        $types[] = $server['type'];
-                    }
-                }
+            });
+        }
 
-                return array_values(array_unique(array_filter($types)));
-            } catch (Throwable $e) {
-                return [];
+        return array_values(array_filter($targets));
+    }
+
+    private function catalogTarget(string $name, array $selected): ?array
+    {
+        $type = $this->isSilo() ? 'silo' : ($this->isOwn() ? (string) $this->config('media_type') : '');
+        if ($type === '') {
+            return null;
+        }
+        $libraries = null;
+        if ($selected) {
+            $libraries = in_array($type, ['jellyfin', 'emby'], true)
+                ? $this->primaryClient()->catalogLibraryIds($selected)
+                : array_map('strval', $selected);
+        }
+
+        return ['type' => $type, 'name' => $name, 'connection' => $this->connectionIdentity(), 'libraries' => $libraries];
+    }
+
+    /** Active Tracearr servers only. Select exactly one match, and count each library once. */
+    public static function catalogLibraries(array $libraries, array $servers, array $targets): array
+    {
+        $byType = [];
+        foreach ($servers as $server) {
+            if (empty($server['historical']) && !empty($server['server_id'])) {
+                $byType[strtolower((string) $server['server_type'])][(string) $server['server_id']] = trim((string) $server['server_name']);
             }
-        });
+        }
+        $connections = [];
+        foreach ($targets as $target) {
+            $connections[$target['type']][$target['connection']] = true;
+        }
+
+        $selected = [];
+        foreach ($targets as $target) {
+            $candidates = $byType[$target['type']] ?? [];
+            $name = trim($target['name']);
+            $matching = $name === '' ? [] : array_filter($candidates, fn ($candidate) => strcasecmp($candidate, $name) === 0);
+            if ($matching === [] && count($candidates) === 1 && count($connections[$target['type']]) === 1) {
+                $matching = $candidates;
+            }
+            if (count($matching) !== 1) {
+                continue;
+            }
+
+            $server = (string) array_key_first($matching);
+            foreach ($libraries as $library) {
+                $id = (string) ($library['library_id'] ?? '');
+                if ((string) ($library['server_id'] ?? '') === $server && $id !== ''
+                    && ($target['libraries'] === null || in_array($id, $target['libraries'], true))) {
+                    $selected[$server][$id] = $library;
+                }
+            }
+        }
+
+        return array_values(array_merge(...array_map('array_values', array_values($selected))));
+    }
+
+    private function catalogLibrariesForTargets(array $targets): array
+    {
+        if ($targets === [] || !($libraries = $this->trLibraries())) {
+            return [];
+        }
+        $servers = Cache::remember('paywarr:catalog-tracearr-servers', 300, fn () => $this->tracearrOrAny()?->servers() ?? []);
+
+        return self::catalogLibraries($libraries, $servers, $targets);
     }
 
     /* -------------------------------------------------------- new devices */
@@ -226,7 +289,7 @@ trait TracearrExtras
             try {
                 $this->notifyMail($service, 'new_device', ['device' => trim((string) ($play['device'] ?? '')) ?: '?', 'app' => trim((string) ($play['player'] ?? '')),
                     'server' => ucfirst((string) ($play['server_type'] ?? '')), 'time' => date(self::t('M j, H:i'), strtotime((string) ($play['started_at'] ?? '')) ?: $now)],
-                    $this->routeOr('extensions.wizarr.devices', '/wizarr/devices'));
+                    $this->routeOr('extensions.wizarr.devices', '/paywarr/devices'));
                 $mailed[] = $userId;
             } catch (Throwable $e) {
                 Log::warning('Wizarr: new device mail to user ' . $userId . ' not sent: ' . $e->getMessage());

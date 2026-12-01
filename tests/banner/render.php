@@ -37,7 +37,7 @@ foreach ($themes as $name => $vars) {
             'serviceUrl' => '/services/7',
             'shopUrl' => '/#subscriptions',
             'remaining' => '5 days left',
-            'statusUrl' => '/wizarr/status',
+            'statusUrl' => '/paywarr/status',
         ]);
         $page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<style>:root{' . $vars . '}body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;background:hsl(var(--color-background));color:hsl(var(--color-base))}'

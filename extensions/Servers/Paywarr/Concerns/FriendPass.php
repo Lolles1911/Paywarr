@@ -189,11 +189,11 @@ trait FriendPass
         try {
             return route('extensions.wizarr.pass');
         } catch (Throwable $e) {
-            return url('/wizarr/friend-pass');
+            return url('/paywarr/friend-pass');
         }
     }
 
-    /** GET and POST /wizarr/friend-pass */
+    /** GET and POST /paywarr/friend-pass */
     public function passPage()
     {
         $user = Auth::user();

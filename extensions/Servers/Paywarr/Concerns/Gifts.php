@@ -118,7 +118,7 @@ trait Gifts
         return $actions;
     }
 
-    /** GET and POST /wizarr/gift/{service}: send the code to a friend. */
+    /** GET and POST /paywarr/gift/{service}: send the code to a friend. */
     public function giftPage($service)
     {
         $service = Service::with(['product.settings', 'properties', 'user'])->find((int) $service);
@@ -308,7 +308,7 @@ trait Gifts
         try {
             return route('extensions.wizarr.gift', ['service' => $service->id]);
         } catch (Throwable $e) {
-            return '/wizarr/gift/' . $service->id;
+            return '/paywarr/gift/' . $service->id;
         }
     }
 

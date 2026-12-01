@@ -127,7 +127,7 @@ trait Loyalty
         self::logAdmin($service->user, (int) $service->id, 'Resumed by the customer', 'customer');
     }
 
-    /** GET and POST /wizarr/pause/{service}. */
+    /** GET and POST /paywarr/pause/{service}. */
     public function pausePage($service)
     {
         $service = Service::with(['product.settings', 'product.server', 'properties', 'user'])->find((int) $service);
@@ -190,7 +190,7 @@ trait Loyalty
         try {
             return route('extensions.wizarr.pause', ['service' => $service->id]);
         } catch (Throwable $e) {
-            return '/wizarr/pause/' . $service->id;
+            return '/paywarr/pause/' . $service->id;
         }
     }
 
@@ -474,7 +474,7 @@ trait Loyalty
         return false;
     }
 
-    /** GET and POST /wizarr/invite: the customer's code, and sending it to a friend. */
+    /** GET and POST /paywarr/invite: the customer's code, and sending it to a friend. */
     public function referralPage()
     {
         if (($ext = $this->anyServer('referral_percent')) !== $this) {
@@ -521,11 +521,11 @@ trait Loyalty
         try {
             return route('extensions.wizarr.join', ['code' => $code]);
         } catch (Throwable $e) {
-            return url('/wizarr/join/' . rawurlencode($code));
+            return url('/paywarr/join/' . rawurlencode($code));
         }
     }
 
-    /** GET /wizarr/join/{code}: remembers a friend's code, then the shop. */
+    /** GET /paywarr/join/{code}: remembers a friend's code, then the shop. */
     public function joinPage($code)
     {
         $code = strtoupper(trim((string) $code));
@@ -636,7 +636,7 @@ trait Loyalty
         try {
             return route('extensions.wizarr.invite');
         } catch (Throwable $e) {
-            return '/wizarr/invite';
+            return '/paywarr/invite';
         }
     }
 }

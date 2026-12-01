@@ -13,7 +13,7 @@ use Throwable;
  * every customer or some products. They are invited by mail and Discord,
  * press "I'm coming", and are reminded an hour before. Everyone starts it at
  * the same time on their own server; a Discord thread is for talking along.
- * The page is /wizarr/movie-night. Part of Wizarr (Paywarr).
+ * The page is /paywarr/movie-night. Part of Wizarr (Paywarr).
  */
 trait WatchParty
 {
@@ -177,7 +177,7 @@ trait WatchParty
         try {
             return route('extensions.wizarr.party');
         } catch (Throwable $e) {
-            return url('/wizarr/movie-night');
+            return url('/paywarr/movie-night');
         }
     }
 
@@ -188,7 +188,7 @@ trait WatchParty
         return $thread !== '' && $guild !== '' ? 'https://discord.com/channels/' . $guild . '/' . $thread : '';
     }
 
-    /** GET and POST /wizarr/movie-night */
+    /** GET and POST /paywarr/movie-night */
     public function partyPage()
     {
         $user = Auth::user();

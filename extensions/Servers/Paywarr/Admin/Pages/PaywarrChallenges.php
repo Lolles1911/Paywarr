@@ -47,7 +47,7 @@ class PaywarrChallenges extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Progress is counted hourly from Tracearr and Silo (a play counts after 2 minutes; a movie or episode once). Customers see theirs on /wizarr/challenge and the dashboard; the start and the leaderboard are posted in the announcements channel. At the end everyone who reached the goal gets the prize.';
+        return 'Progress is counted hourly from Tracearr and Silo (a play counts after 2 minutes; a movie or episode once). Customers see theirs on /paywarr/challenge and the dashboard; the start and the leaderboard are posted in the announcements channel. At the end everyone who reached the goal gets the prize.';
     }
 
     protected function getHeaderActions(): array

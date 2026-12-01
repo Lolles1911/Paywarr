@@ -142,7 +142,7 @@ trait News
         return $sent;
     }
 
-    /** GET /wizarr/news/off/{user} (signed): no more weekly mails. */
+    /** GET /paywarr/news/off/{user} (signed): no more weekly mails. */
     public function newsUnsubscribe($user)
     {
         $user = User::find((int) $user);

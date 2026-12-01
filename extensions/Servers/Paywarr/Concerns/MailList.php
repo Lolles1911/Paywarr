@@ -148,7 +148,7 @@ trait MailList
     }
 
     /**
-     * GET and POST /wizarr/mail/off/{user}/{kind} (signed): off, with a button
+     * GET and POST /paywarr/mail/off/{user}/{kind} (signed): off, with a button
      * to turn it back on. A POST without a session is the mail program's own
      * one-click button.
      */
@@ -206,7 +206,7 @@ trait MailList
             . 'put();document.addEventListener("livewire:navigated",put);if(!window.paywarrOptInWatch){window.paywarrOptInWatch=new MutationObserver(function(){put()});window.paywarrOptInWatch.observe(document.body,{childList:true,subtree:true});}})();</script>')];
     }
 
-    /** POST /wizarr/mail-list: on or off the list (the checkbox at checkout). */
+    /** POST /paywarr/mail-list: on or off the list (the checkbox at checkout). */
     public function mailListToggle()
     {
         $on = (bool) request()->input('on');
