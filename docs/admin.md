@@ -102,6 +102,23 @@ that the queue stands still, so a worker that stopped (e.g. during an update)
 doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 `journalctl -u paymenter` tells why it stopped.
 
+## Media operations
+
+Open **Paywarr → Operations → Media operations** to review Sonarr and Radarr
+queue warnings, blocked imports, stalled downloads and disk space. Paywarr
+checks queue progress hourly and flags downloads with no measured progress
+across two hours of checks. The page uses the connections in
+**Paywarr → Settings → Connections**. Access requires **View Servers**.
+
+Paywarr saves a successful disk measurement once a day. It estimates days
+until full when recent measurements show a net drop in free space
+at the same capacity. Changes to downloads or retention can change the estimate.
+
+Staff with **Update Servers** can rename quality profiles and custom formats,
+change a profile's minimum format score and include or omit a format in file
+names. Changes are recorded in Paymenter's application log with the staff
+user ID, the selected connection and the changed fields.
+
 ## Plex share audit
 
 Set up Plex subscriptions in **Admin → Servers** by choosing **Plex** under **Connection type**.

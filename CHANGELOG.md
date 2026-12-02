@@ -3,6 +3,11 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## Unreleased
+
+- Media operations shows Sonarr and Radarr queue issues, disk space and a capacity forecast based on daily measurements.
+- Media operations edits selected quality profile and custom format settings, with a record of changes in the application log.
+
 ## 2.10.2 (2026-12-01)
 
 - Invitations recognizes Paymenter's **View Services** role permission. Invitation codes and links require **Update Services**.

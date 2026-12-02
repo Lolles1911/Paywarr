@@ -73,6 +73,7 @@ class Wizarr extends Server
     use Concerns\Seerr;
     use Concerns\Requests;
     use Concerns\DirectRequests;
+    use Concerns\ArrOperations;
     use Concerns\RequestRefunds;
     use Concerns\Reports;
     use Concerns\Health;
@@ -1300,6 +1301,7 @@ class Wizarr extends Server
                 $this->queueHeartbeat();
                 $this->reconcileSeerr();
                 $this->processTrials();
+                $this->sampleArrOperations();
                 $this->reportHealth($retry);
             })
                 ->hourly()

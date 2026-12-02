@@ -4461,6 +4461,57 @@ test('my devices: streams now and devices in 30 days for the customer\'s own use
     same([['Apple TV', 2], ['iPhone', 1]], array_map(fn ($d) => [$d['device'], $d['plays']], $devices), 'grouped, newest first');
 });
 
+test('media operations: queue signals, stalled downloads and disk space from both Arr services', function () {
+    $host = $GLOBALS['STUB'];
+    $ext = ext(['sonarr_url' => $host . '/sonarr', 'sonarr_api_key' => 'arr-key',
+        'radarr_url' => $host . '/radarr', 'radarr_api_key' => 'arr-key']);
+    $downloading = ['title' => 'Slow release', 'status' => 'downloading', 'sizeleft' => 1500, 'downloadId' => 'download-42'];
+    $queue = [$downloading, ['title' => 'Needs import', 'status' => 'completed', 'trackedDownloadState' => 'importBlocked',
+        'statusMessages' => [['title' => 'import', 'messages' => ['Folder is empty']]]]];
+    $now = time();
+    for ($i = 2; $i >= 0; $i--) {
+        stub('/_test/arr', ['queue' => ['sonarr' => $queue], 'disks' => [
+            'sonarr' => [['path' => '/media', 'label' => 'Movies', 'freeSpace' => 100 + 10 * $i, 'totalSpace' => 200]],
+            'radarr' => [['path' => '/archive', 'freeSpace' => 0, 'totalSpace' => 200]],
+        ]]);
+        $ext->sampleArrOperations($now - 3 * 86400 + (2 - $i) * 86400);
+    }
+    foreach ([$now - 7200, $now - 3600, $now] as $at) {
+        $ext->sampleArrOperations($at);
+    }
+    $status = $ext->arrOperations();
+    same(['Sonarr', 'Radarr'], array_keys($status), 'both configured services are visible');
+    same(['No progress across two hours of checks', 'Import blocked'], array_column($status['Sonarr']['queue'], 'reason'), 'real no-progress and provider warnings');
+    same('Folder is empty', $status['Sonarr']['queue'][1]['detail'], 'provider message');
+    ok(in_array($status['Sonarr']['disks']['/media']['days'], [15, 16], true), 'time to fill at the current usage rate');
+    same(0, $status['Radarr']['disks']['/archive']['days'], 'disk already full');
+    $sample = Wizarr::arrQueueObservations([$downloading], [], $now - 7200);
+    $sample = Wizarr::arrQueueObservations([$downloading], $sample, $now - 3600);
+    $sample = Wizarr::arrQueueObservations([$downloading], $sample, $now);
+    same([], Wizarr::arrQueueIssues([array_replace($downloading, ['sizeleft' => 1000])], $sample, $now), 'progress clears the stall');
+    same([], Wizarr::arrQueueIssues([$downloading], $sample, $now + 7200), 'old measurements do not count as a stall');
+    same(null, Wizarr::arrDaysUntilFull([['free' => 100, 'total' => 200, 'at' => $now - 86400]], ['free' => 50, 'total' => 200, 'at' => $now], $now), 'too few measurements');
+});
+
+test('media operations: Arr edits preserve the rest of each resource and record the actor and changes', function () {
+    $host = $GLOBALS['STUB'];
+    $ext = ext(['sonarr_url' => $host . '/sonarr', 'sonarr_api_key' => 'arr-key']);
+    $profile = ['id' => 3, 'name' => 'HD', 'minFormatScore' => 0, 'cutoff' => 22, 'items' => [['quality' => ['id' => 22], 'allowed' => true]]];
+    $format = ['id' => 3, 'name' => 'Movie', 'includeCustomFormatWhenRenaming' => false, 'specifications' => [['name' => 'Keep']]];
+    stub('/_test/arr', ['configuration' => ['sonarr' => ['qualityprofile' => ['3' => $profile], 'customformat' => ['3' => $format]]]]);
+    same([3 => 'HD · Minimum score 0'], $ext->arrConfigurationOptions('sonarr', 'profile'), 'shows current settings');
+    ok($ext->updateArrConfiguration('sonarr', 'profile', 3, ['minFormatScore' => 25, 'cutoff' => 99], 99), 'profile update succeeded');
+    ok($ext->updateArrConfiguration('sonarr', 'format', 3, ['name' => 'Films', 'includeCustomFormatWhenRenaming' => true], 99), 'format update succeeded');
+    ok(!$ext->updateArrConfiguration('sonarr', 'format', 3, ['name' => 'Films'], 99), 'unchanged format needs no write');
+    $changes = array_values(array_filter(state()['requests'], fn (array $row) => $row['method'] === 'PUT'));
+    same([array_replace($profile, ['minFormatScore' => 25]), array_replace($format, ['name' => 'Films', 'includeCustomFormatWhenRenaming' => true])],
+        array_column($changes, 'body'), 'only the permitted fields changed');
+    $events = array_values(array_filter(Log::$infos, fn ($item) => is_array($item) && $item[0] === 'Paywarr: Arr configuration updated'));
+    same(['provider' => 'sonarr', 'type' => 'profile', 'record' => 3, 'user_id' => 99, 'before' => ['minFormatScore' => 0], 'after' => ['minFormatScore' => 25]],
+        $events[0][1] ?? null, 'the log contains the actor and changes');
+    same(2, count($events), 'the log records only successful changes');
+});
+
 test('coming soon: Sonarr episodes per show and day, Radarr movies on their home release; nothing already there', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $now = strtotime('2026-11-24T12:00:00Z');

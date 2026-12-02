@@ -421,9 +421,9 @@ namespace Illuminate\Support\Facades {
             self::$warnings[] = $message;
         }
 
-        public static function info(string $message): void
+        public static function info(string $message, array $context = []): void
         {
-            self::$infos[] = $message;
+            self::$infos[] = $context ? [$message, $context] : $message;
         }
     }
 

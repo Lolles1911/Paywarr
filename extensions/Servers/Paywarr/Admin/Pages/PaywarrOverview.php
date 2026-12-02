@@ -44,8 +44,8 @@ class PaywarrOverview extends Page
                 PaywarrChallenges::class, PaywarrSatisfaction::class],
         ],
         'Status and maintenance' => [
-            'Check availability and capacity, or open updates, backups and reports.',
-            [PaywarrStatus::class, PaywarrNotices::class, PaywarrCapacity::class, PaywarrUpdates::class,
+            'Check availability, capacity and download queues, or open updates, backups and reports.',
+            [PaywarrStatus::class, PaywarrNotices::class, PaywarrCapacity::class, PaywarrMediaOperations::class, PaywarrUpdates::class,
                 PaywarrBackup::class, PaywarrReports::class],
         ],
     ];

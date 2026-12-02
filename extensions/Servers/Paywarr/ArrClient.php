@@ -20,6 +20,66 @@ class ArrClient
         return $this->call('get', 'calendar', ['start' => gmdate('Y-m-d\TH:i:s\Z', $from), 'end' => gmdate('Y-m-d\TH:i:s\Z', $to), 'includeSeries' => 'true', 'unmonitored' => 'false']);
     }
 
+    public function queue(): array
+    {
+        $response = $this->call('get', 'queue', ['page' => 1, 'pageSize' => 100]);
+        if (!is_array($response['records'] ?? null)) {
+            throw new RuntimeException('Arr returned an invalid download queue.');
+        }
+
+        return ['records' => $response['records'], 'total' => (int) ($response['totalRecords'] ?? count($response['records']))];
+    }
+
+    public function diskSpace(): array
+    {
+        $disks = $this->call('get', 'diskspace');
+        if (!array_is_list($disks)) {
+            throw new RuntimeException('Arr returned invalid disk space information.');
+        }
+
+        return $disks;
+    }
+
+    public function configuration(string $type): array
+    {
+        $items = $this->call('get', self::configurationPath($type));
+        if (!array_is_list($items)) {
+            throw new RuntimeException('Arr returned an invalid configuration list.');
+        }
+
+        return $items;
+    }
+
+    /** Read the complete current resource and keep every field outside the editor's changes. */
+    public function updateConfiguration(string $type, int $id, array $fields): array
+    {
+        $path = self::configurationPath($type) . '/' . $id;
+        $current = $this->call('get', $path);
+        if (($current['id'] ?? null) !== $id || !is_string($current['name'] ?? null)) {
+            throw new RuntimeException('The selected Arr configuration is unavailable.');
+        }
+
+        $allowed = $type === 'profile' ? ['name', 'minFormatScore'] : ['name', 'includeCustomFormatWhenRenaming'];
+        $fields = array_intersect_key($fields, array_flip($allowed));
+        $changed = array_filter($fields, fn ($value, $key) => $value !== ($current[$key] ?? null), ARRAY_FILTER_USE_BOTH);
+        if (!$changed) {
+            return [];
+        }
+
+        $this->call('put', $path, array_replace($current, $changed));
+
+        return ['before' => array_intersect_key($current, $changed), 'after' => $changed];
+    }
+
+    private static function configurationPath(string $type): string
+    {
+        return match ($type) {
+            'profile' => 'qualityprofile',
+            'format' => 'customformat',
+            default => throw new RuntimeException('Unsupported Arr configuration.'),
+        };
+    }
+
     public function movies(string $term): array
     {
         return $this->call('get', 'movie/lookup', ['term' => $term]);

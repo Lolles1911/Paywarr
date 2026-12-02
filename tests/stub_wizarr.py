@@ -680,6 +680,21 @@ class Handler(BaseHTTPRequestHandler):
         if arr["unavailable"]:
             return self.send_json(503, {})
 
+        if method == "GET" and path == "queue":
+            records = arr.get("queue", {}).get(provider, [])
+            return self.send_json(200, {"records": records, "totalRecords": len(records)})
+        if method == "GET" and path == "diskspace":
+            return self.send_json(200, arr.get("disks", {}).get(provider, []))
+        resource, _, record_id = path.partition("/")
+        if resource in ("qualityprofile", "customformat"):
+            records = arr.get("configuration", {}).get(provider, {}).get(resource, {})
+            if method == "GET" and not record_id:
+                return self.send_json(200, list(records.values()))
+            if record_id in records:
+                if method == "PUT":
+                    records[record_id] = body
+                return self.send_json(202 if method == "PUT" else 200, records[record_id])
+            return self.send_json(404, {})
         if method == "POST" and path == "command":
             if arr["fail_command"]:
                 return self.send_json(503, {})
@@ -728,7 +743,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True})
 
         if path == "/_test/arr":
-            for flag in ("unavailable", "fail_command"):
+            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration"):
                 if flag in body:
                     STATE["arr"][flag] = body[flag]
             if "import" in body:
