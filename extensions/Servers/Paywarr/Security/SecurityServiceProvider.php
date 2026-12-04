@@ -15,7 +15,7 @@ class SecurityServiceProvider extends ServiceProvider
     {
         Security::register();
         if ($this->app->runningInConsole()) {
-            $this->commands([EmailsCommand::class]);
+            $this->commands([EmailsCommand::class, ThemeCheck::class]);
         }
     }
 }

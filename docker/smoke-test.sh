@@ -42,6 +42,17 @@ echo "test-accounts-ready";
 
 BASE="http://127.0.0.1:$PORT" node "$(dirname "$0")/smoke-test.cjs"
 
+# A theme that is chosen but not installed (e.g. WaffleHub after moving to this image): the container's start
+# switches to the default theme and remembers the chosen one; never a 500.
+artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' sh "$@"; }
+artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "not-installed"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+artisan paywarr:theme-check
+code="$(curl -s --noproxy '*' -m 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/")"
+state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme")->value("value"), "/", \Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::missing();')"
+artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->where("key", "paywarr_missing_theme")->delete(); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+if [ "$code" != 200 ]; then echo "With a theme that isn't installed the front page answered $code."; exit 1; fi
+case "$state" in *"default/not-installed"*) ;; *) echo "The theme check left: $state"; exit 1 ;; esac
+
 if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | head -5 | grep .; then
   echo "Errors in Paymenter's log (above)."; exit 1
 fi
