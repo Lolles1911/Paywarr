@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Throwable;
@@ -21,10 +22,13 @@ use Throwable;
 /**
  * The Christmas calendar in the shop: /christmas-calendar, a menu item and a
  * dashboard card in December, the gifts, and the discount on the next
- * invoice. Only customers with a paid, active Paywarr subscription open doors.
+ * invoice. Who opens doors is chosen on the admin page (rules()): customers
+ * with a paid, active Paywarr subscription, and if chosen also trials, free
+ * access and gift cards, only some products, or everyone with an account.
  *
  * Stored in Paymenter's properties table:
  *   the plan              model "paywarr-seasons" 0, key "calendar-plan"
+ *   who and which gifts   model "paywarr-seasons" 0, key "calendar-rules"
  *   doors a customer opened  on the user, key "seasons_calendar_<year>"
  *   a discount waiting    on the user, key "seasons_calendar_discount"
  */
@@ -32,11 +36,13 @@ class ChristmasCalendar
 {
     public const PLAN_KEY = 'calendar-plan';
 
+    public const RULES_KEY = 'calendar-rules';
+
     public const OPENED_KEY = 'seasons_calendar_';
 
     public const DISCOUNT_KEY = 'seasons_calendar_discount';
 
-    private const ICONS = ['days' => '📅', 'requests' => '🎬', 'discount' => '🏷️', 'friend' => '🎁', 'note' => '⭐'];
+    private const ICONS = ['days' => '📅', 'requests' => '🎬', 'discount' => '🏷️', 'friend' => '🎁', 'code' => '🎟️', 'surprise' => '🎲', 'note' => '⭐'];
 
     private static ?PaywarrSeasons $extension = null;
 
@@ -87,19 +93,20 @@ class ChristmasCalendar
         return new DateTimeImmutable('now', PaywarrSeasons::zone());
     }
 
-    /** Whether the menu item and the card show: on, December, a subscriber. Kept 5 minutes. */
+    /** Whether the menu item and the card show: on, December, someone who may open doors. Kept 5 minutes. */
     private static function showFor(?User $user): bool
     {
         if (!$user || !self::enabled() || !Calendar::isOpen(self::now())) {
             return false;
         }
+        $rules = self::rules();
 
-        return (bool) Cache::remember('seasons:calendar-for:' . $user->id, 300, fn () => self::subscription($user) !== null);
+        return (bool) Cache::remember('seasons:calendar-for:' . $user->id . ':' . md5((string) json_encode($rules)), 300, fn () => self::mayOpen($user, $rules));
     }
 
     /* ---------------- stored ---------------- */
 
-    /** @return array<int, array{type: string, amount: int, text: string}> */
+    /** @return array<int, array<string, mixed>> */
     public static function plan(): array
     {
         return Calendar::plan(self::storeGet(self::PLAN_KEY));
@@ -114,6 +121,17 @@ class ChristmasCalendar
         $plan = self::plan();
         $plan[$day] = Calendar::clean($door);
         self::storePut(self::PLAN_KEY, $plan);
+    }
+
+    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[]} */
+    public static function rules(): array
+    {
+        return Calendar::rules(self::storeGet(self::RULES_KEY));
+    }
+
+    public static function saveRules(array $rules): void
+    {
+        self::storePut(self::RULES_KEY, Calendar::rules($rules));
     }
 
     public static function useReadyPlan(): void
@@ -179,29 +197,52 @@ class ChristmasCalendar
 
     /**
      * The subscription a customer's gifts go to: active, on a Paywarr
-     * product, paid at least once (no trials or free access), not a gift
-     * card or request top-up; the one that renews first. Null: no doors.
+     * product, never a request top-up, and allowed by the rules (paid, or a
+     * trial, free access or a gift card where those are on; the chosen
+     * products); a paid one before the others, then the one that renews
+     * first. Null: none.
      */
-    public static function subscription(User $user): ?Service
+    public static function subscription(User $user, ?array $rules = null): ?Service
     {
         if (!class_exists(Wizarr::class)) {
             return null;
         }
+        $rules ??= self::rules();
         $wizarr = new Wizarr([]);
         $services = Service::where('user_id', $user->id)->where('status', 'active')->whereNotNull('expires_at')
             ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
-            ->whereHas('invoices', fn ($q) => $q->where('status', 'paid'))
+            ->withCount(['invoices as paid_invoices' => fn ($q) => $q->where('status', 'paid')])
             ->with('product.settings')->orderBy('expires_at')->get();
+        $found = null;
         foreach ($services as $service) {
             $settings = \App\Helpers\ExtensionHelper::settingsToArray($service->product->settings ?? []);
-            if ($wizarr->isTrial($settings) || $wizarr->isGift($settings) || $wizarr->isTopUp($settings)) {
+            if ($wizarr->isTopUp($settings)) {
                 continue;
             }
-
-            return $service;
+            $kind = match (true) {
+                $wizarr->isTrial($settings) => 'trial',
+                $wizarr->isGift($settings) => 'gift',
+                (method_exists($wizarr, 'isFreeSubscription') && $wizarr->isFreeSubscription($service, $settings)) || (int) $service->paid_invoices === 0 => 'free',
+                default => 'paid',
+            };
+            if (!Calendar::allows($rules, $kind, (int) $service->product_id)) {
+                continue;
+            }
+            if ($kind === 'paid') {
+                return $service;
+            }
+            $found ??= $service;
         }
 
-        return null;
+        return $found;
+    }
+
+    /** Whether a customer may open doors: a subscription the rules allow, or everyone with an account. */
+    public static function mayOpen(User $user, ?array $rules = null): bool
+    {
+        $rules ??= self::rules();
+
+        return $rules['everyone'] || self::subscription($user, $rules) !== null;
     }
 
     /* ---------------- opening a door ---------------- */
@@ -255,28 +296,46 @@ class ChristmasCalendar
             if (isset(self::opened($user, $year)[$day])) {
                 throw new CalendarRefused('opened');
             }
-            $service = self::subscription($user);
-            if ($service === null) {
+            $rules = self::rules();
+            $service = self::subscription($user, $rules);
+            if ($service === null && !$rules['everyone']) {
                 throw new CalendarRefused('subscribers');
             }
             $door = self::plan()[$day];
-            $got = self::give($user, $service, $door, $now->getTimestamp());
+            $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max));
+            $got = self::give($user, $service, $gift, $now->getTimestamp());
+            if ($gift['type'] === 'note' && $door['type'] !== 'note') {
+                // Not the door's gift: say why, so its text promises nothing.
+                $got['text'] = in_array($door['type'], $rules['off'], true) || $door['type'] === 'surprise'
+                    ? PaywarrSeasons::t('This gift is not part of the calendar right now. The greeting is yours!')
+                    : PaywarrSeasons::t('This gift goes onto a subscription, so it is for subscribers. The greeting is yours!');
+            }
             $opened = self::opened($user, $year);
-            $opened[$day] = ['type' => $door['type'], 'amount' => $door['amount'], 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null, 'at' => $now->getTimestamp()];
+            $opened[$day] = ['type' => $gift['type'], 'amount' => $gift['amount'], 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null,
+                'image' => $door['image'] ?? null, 'link' => $door['link'] ?? null, 'link_text' => $door['link_text'] ?? null,
+                'surprise' => $door['type'] === 'surprise', 'at' => $now->getTimestamp()];
+            $opened[$day] = array_filter($opened[$day], fn ($v) => $v !== null && $v !== false);
             ksort($opened);
             $user->properties()->updateOrCreate(['key' => self::OPENED_KEY . $year], ['name' => 'Christmas calendar ' . $year, 'value' => json_encode($opened)]);
-            Log::info('Paywarr Seasons: user ' . $user->id . ' opened door ' . $day . ' (' . $door['type'] . ' ' . $door['amount'] . ').');
+            Log::info('Paywarr Seasons: user ' . $user->id . ' opened door ' . $day . ' (' . $gift['type'] . ' ' . $gift['amount'] . ').');
 
             return $got['text'];
         });
     }
 
-    /** @return array{text: string, code?: string} */
-    private static function give(User $user, Service $service, array $door, int $now): array
+    /**
+     * Gives one gift ($gift from Calendar::pick: days and requests only with a subscription).
+     *
+     * @return array{text: string, code?: string}
+     */
+    private static function give(User $user, ?Service $service, array $gift, int $now): array
     {
-        $amount = (int) $door['amount'];
+        $amount = (int) $gift['amount'];
+        if ($service === null && in_array($gift['type'], Calendar::NEEDS_SUBSCRIPTION, true)) {
+            return ['text' => ''];
+        }
         $date = fn (int $time) => date(PaywarrSeasons::t('M j, Y'), $time);
-        switch ($door['type']) {
+        switch ($gift['type']) {
             case 'requests':
                 $wizarr = new Wizarr([]);
                 if (method_exists($wizarr, 'giftExtraRequests') && $wizarr->giftExtraRequests($user->id, $amount, Calendar::REQUEST_DAYS, null, $now) !== null) {
@@ -291,18 +350,22 @@ class ChristmasCalendar
 
                 return ['text' => PaywarrSeasons::t(':n free day(s): your subscription now renews on :date.', ['n' => $amount, 'date' => $date(strtotime((string) $service->expires_at))])];
             case 'discount':
-                // Until the next renewal has been invoiced, and at least VALID_DAYS.
-                $until = max($now + Calendar::VALID_DAYS * 86400, (int) strtotime((string) $service->expires_at) + 7 * 86400);
+                // Until the next renewal has been invoiced, and at least VALID_DAYS (without a subscription: the first order).
+                $until = max($now + Calendar::VALID_DAYS * 86400, $service ? (int) strtotime((string) $service->expires_at) + 7 * 86400 : 0);
                 $kept = Calendar::betterDiscount(self::pendingDiscount($user, $now), $amount, $until, $now);
                 $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount', 'value' => json_encode($kept)]);
 
                 return ['text' => $kept['percent'] === $amount
-                    ? PaywarrSeasons::t(':percent% off your next invoice. It is taken off by itself.', ['percent' => $amount])
-                    : PaywarrSeasons::t(':percent% off, but you have :kept% off your next invoice already; the bigger discount is kept.', ['percent' => $amount, 'kept' => $kept['percent']])];
+                    ? PaywarrSeasons::t('No code needed: :percent% is taken off your next invoice by itself.', ['percent' => $amount])
+                    : PaywarrSeasons::t(':percent% off, but you have :kept% off your next invoice already; the bigger discount is kept. No code needed: it is taken off by itself.', ['percent' => $amount, 'kept' => $kept['percent']])];
             case 'friend':
-                $code = self::friendCode($amount, $now + Calendar::VALID_DAYS * 86400);
+                $code = self::discountCode($amount, $now + Calendar::VALID_DAYS * 86400);
 
                 return ['text' => PaywarrSeasons::t('A code for a friend: :percent% off their first period, until :date.', ['percent' => $amount, 'date' => $date($now + Calendar::VALID_DAYS * 86400)]), 'code' => $code];
+            case 'code':
+                $code = self::discountCode($amount, $now + Calendar::VALID_DAYS * 86400);
+
+                return ['text' => PaywarrSeasons::t('Your code: :percent% off one period, until :date. Type it in the checkout; it works once.', ['percent' => $amount, 'date' => $date($now + Calendar::VALID_DAYS * 86400)]), 'code' => $code];
             default:
                 return ['text' => ''];
         }
@@ -315,8 +378,8 @@ class ChristmasCalendar
         return $service->fresh() ?? $service;
     }
 
-    /** A one-time code for a new subscription, e.g. XMAS-K7QF-29PD. */
-    private static function friendCode(int $percent, int $until): string
+    /** A one-time code for a Paywarr subscription, e.g. XMAS-K7QF-29PD (a friend's, or the customer's own). */
+    private static function discountCode(int $percent, int $until): string
     {
         $letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         do {
@@ -368,16 +431,17 @@ class ChristmasCalendar
         abort_unless(self::enabled(), 404);
         $user = Auth::user();
         $now = self::now();
-        $subscriber = self::subscription($user) !== null;
+        $subscriber = self::mayOpen($user);
         $opened = self::opened($user, (int) $now->format('Y'));
         $just = (int) request()->query('opened', 0);
         $notice = isset($opened[$just]) ? (string) (($opened[$just]['got'] ?? '') ?: ($opened[$just]['text'] ?? '')) : '';
         $refused = (string) request()->query('refused', '');
         $error = $refused !== '' ? self::refusal($refused, (int) request()->query('door', 0)) : '';
         $body = self::doors(self::plan(), $opened, $now, $subscriber, isset($opened[$just]) ? $just : null,
-            fn (int $day) => route('seasons.calendar.open', ['day' => $day]), csrf_token());
+            fn (int $day) => route('seasons.calendar.open', ['day' => $day]), csrf_token(), fn (string $path) => Storage::disk('public')->url($path));
         if ($discount = self::pendingDiscount($user)) {
-            $body .= '<p style="margin-top:1.2rem;opacity:.85">🏷️ ' . e(PaywarrSeasons::t('Waiting for your next invoice: :percent% off (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])])) . '</p>';
+            $body .= '<p style="margin-top:1.2rem;padding:.8rem 1rem;border-radius:.7rem;background:rgba(59,130,246,.12)">🏷️ <strong>' . e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])])) . '</strong><br>'
+                . e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p>';
         }
         $title = PaywarrSeasons::t('Christmas calendar');
         $e = fn ($v) => e((string) $v);
@@ -394,8 +458,9 @@ class ChristmasCalendar
      * The 24 doors: opened ones show what was behind them, today's and
      * missed ones are buttons, the rest are closed.
      */
-    public static function doors(array $plan, array $opened, DateTimeImmutable $now, bool $subscriber, ?int $just, callable $openUrl, string $csrf): string
+    public static function doors(array $plan, array $opened, DateTimeImmutable $now, bool $subscriber, ?int $just, callable $openUrl, string $csrf, ?callable $imageUrl = null): string
     {
+        $imageUrl ??= fn (string $path) => '/storage/' . $path;
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $html = '<style>
 .xc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.2rem,1fr));gap:.6rem}
@@ -412,21 +477,32 @@ class ChristmasCalendar
 .xc-door.xc-open .xc-n{font-size:.95rem;opacity:.6;text-shadow:none}
 .xc-gift{font-size:.82rem;line-height:1.25}
 .xc-gift code{user-select:all;font-weight:700;font-size:.9rem}
+.xc-got{display:block;margin-top:.35rem;font-size:.78rem;opacity:.8}
+.xc-pic{display:block;width:100%;max-height:9rem;object-fit:cover;border-radius:.5rem;margin-top:.4rem}
+.xc-link{display:inline-block;margin-top:.35rem;font-weight:700;text-decoration:underline}
 .xc-just{animation:xc-pop .7s ease-out}
 @keyframes xc-glow{50%{box-shadow:0 0 0 4px rgba(253,224,71,.55)}}
 @keyframes xc-pop{0%{transform:perspective(30rem) rotateY(-80deg);opacity:.3}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.xc-door{animation:none!important}}
 </style>';
         if (!$subscriber) {
-            $html .= '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(127,127,127,.12);margin-bottom:1rem">' . $e(PaywarrSeasons::t('The doors open for customers with an active, paid subscription.')) . '</p>';
+            $html .= '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(127,127,127,.12);margin-bottom:1rem">' . $e(PaywarrSeasons::t('The doors open for customers with an active subscription.')) . '</p>';
         }
         $html .= '<div class="xc-grid">';
         foreach (Calendar::order((int) $now->format('Y')) as $i => $day) {
             $classes = 'xc-door' . ($i % 3 === 1 ? ' xc-green' : '') . ($day === 24 ? ' xc-24' : '');
             if (isset($opened[$day])) {
                 $o = $opened[$day];
-                $html .= '<div class="' . $classes . ' xc-open' . ($just === $day ? ' xc-just' : '') . '"><div class="xc-n">' . $day . ' ' . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . '</div>'
-                    . '<div class="xc-gift">' . $e($o['text'] ?? '') . (($o['code'] ?? '') !== '' ? '<br><code>' . $e($o['code']) . '</code>' : '') . '</div></div>';
+                $got = (string) ($o['got'] ?? '');
+                $image = Calendar::imagePath((string) ($o['image'] ?? ''));
+                $link = Calendar::safeLink((string) ($o['link'] ?? ''));
+                $html .= '<div class="' . $classes . ' xc-open' . ($just === $day ? ' xc-just' : '') . '"><div class="xc-n">' . $day . ' ' . (!empty($o['surprise']) ? self::ICONS['surprise'] . ' ' : '') . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . '</div>'
+                    . '<div class="xc-gift">' . $e($o['text'] ?? '')
+                    . ($got !== '' && $got !== ($o['text'] ?? '') ? '<span class="xc-got">' . $e($got) . '</span>' : '')
+                    . (($o['code'] ?? '') !== '' ? '<br><code>' . $e($o['code']) . '</code>' : '')
+                    . ($image !== null ? '<img class="xc-pic" src="' . $e($imageUrl($image)) . '" alt="" loading="lazy">' : '')
+                    . ($link !== null ? '<a class="xc-link" href="' . $e($link) . '" target="_blank" rel="noopener noreferrer">' . $e(($o['link_text'] ?? '') !== '' ? $o['link_text'] : PaywarrSeasons::t('Open')) . ' ↗</a>' : '')
+                    . '</div></div>';
             } elseif ($subscriber && Calendar::canOpen($day, $now)) {
                 $html .= '<form method="post" action="' . $e($openUrl($day)) . '" class="' . $classes . ' xc-ready"><input type="hidden" name="_token" value="' . $e($csrf) . '">'
                     . '<div class="xc-n">' . $day . '</div><div class="xc-gift">' . $e(PaywarrSeasons::t('Open')) . '</div>'

@@ -3,6 +3,22 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.16.0 (2026-12-04)
+
+- **Christmas calendar: no code needed for discounts, said clearly.** A door
+  with a discount says "No code needed: N% is taken off your next invoice by
+  itself", and the calendar page shows the waiting discount in a box with the
+  same words. Opened doors now also show what the customer got.
+- **Choose who opens doors.** Under Paywarr: Offers and events → Christmas
+  calendar → **Who and which gifts**: also customers in a trial, with free
+  access or a gift card, or everyone with an account; and only some products.
+  Without a choice it is as before: paying customers.
+- **More gifts.** A discount code for the customer, and a surprise that draws
+  one of several gifts by chance (with weights). Any gift type can be turned
+  off.
+- **A picture and a link on any door**, shown when it is opened.
+- Paywarr Seasons 1.4.0. See [docs/christmas-calendar.md](docs/christmas-calendar.md).
+
 ## 2.15.0 (2026-12-04)
 
 - **Paywarr Theme V2.** The shop and the client area have a new design in

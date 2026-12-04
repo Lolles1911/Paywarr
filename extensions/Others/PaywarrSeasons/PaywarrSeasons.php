@@ -20,7 +20,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr Seasons',
     description: 'Seasonal effects on every page: snow, autumn leaves, Halloween, New Year and more. Automatic by date, or chosen. And a Christmas calendar for subscribers.',
-    version: '1.3.0',
+    version: '1.4.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -91,7 +91,7 @@ class PaywarrSeasons extends Extension
                 'label' => 'Christmas calendar',
                 'type' => 'checkbox',
                 'default' => false,
-                'description' => 'Customers with a paid, active Paywarr subscription open a door a day from December 1 to 24 (missed doors until the 31st): free days, free requests, a discount on the next invoice or a code for a friend. The doors are set in Paywarr: Offers and events → Christmas calendar.',
+                'description' => 'Customers open a door a day from December 1 to 24 (missed doors until the 31st): free days, free requests, a discount, codes, surprises, pictures and links. Who opens doors (paying customers by default) and what is behind each door are set in Paywarr: Offers and events → Christmas calendar.',
             ],
             [
                 'name' => 'visitor_toggle',

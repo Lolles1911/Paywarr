@@ -2,10 +2,15 @@
 
 namespace Paymenter\Extensions\Others\PaywarrSeasons\Admin\Pages;
 
+use App\Models\Product;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -20,8 +25,9 @@ use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Throwable;
 
 /**
- * Paywarr: Offers and events → Christmas calendar: the 24 doors (a ready
- * plan, each door can be changed) and how many customers opened each.
+ * Paywarr: Offers and events → Christmas calendar: who opens doors and which
+ * gifts are on, the 24 doors (a ready plan, each door can be changed, with a
+ * picture and a link) and how many customers opened each.
  */
 class SeasonsCalendar extends Page implements HasTable
 {
@@ -54,19 +60,69 @@ class SeasonsCalendar extends Page implements HasTable
         $state = ChristmasCalendar::enabled()
             ? 'On.'
             : 'Off: turn on "Christmas calendar" in Extensions → Paywarr Seasons.';
+        $rules = ChristmasCalendar::rules();
         $t = Calendar::totals(ChristmasCalendar::plan());
         $year = (int) ChristmasCalendar::now()->format('Y');
         $people = ChristmasCalendar::openedCounts($year)['people'];
 
-        return $state . ' Customers with a paid, active Paywarr subscription open door N from December N, and missed doors until December 31 (the shop\'s time zone). '
+        return $state . ' Who opens doors: ' . self::whoText($rules) . '. Door N opens from December N, and missed doors until December 31 (the shop\'s time zone). '
             . 'All 24 doors give one customer ' . $t['days'] . ' free days, ' . $t['requests'] . ' free requests (a free day instead without a request limit), '
-            . $t['discount'] . ' discount(s) on the next invoice (the biggest is kept, once) and ' . $t['friend'] . ' friend code(s) (one use, ' . Calendar::VALID_DAYS . ' days). '
+            . $t['discount'] . ' discount(s) on the next invoice (the biggest is kept, once, no code needed), ' . $t['friend'] . ' friend code(s), '
+            . $t['code'] . ' code(s) for the customer (one use, ' . Calendar::VALID_DAYS . ' days) and ' . $t['surprise'] . ' surprise(s). '
+            . ($rules['off'] ? 'Turned off: ' . implode(', ', array_map(fn ($type) => Calendar::TYPES[$type], $rules['off'])) . ' (those doors give their greeting). ' : '')
             . $people . ' customer(s) opened a door in ' . $year . '.';
+    }
+
+    private static function whoText(array $rules): string
+    {
+        if ($rules['everyone']) {
+            return 'everyone with an account (without a subscription: no free days or requests)';
+        }
+        $who = ['paying customers'];
+        if ($rules['trial']) {
+            $who[] = 'trials';
+        }
+        if ($rules['free']) {
+            $who[] = 'free access and gift cards';
+        }
+
+        return implode(', ', $who) . ($rules['products'] ? ' on ' . count($rules['products']) . ' chosen product(s)' : '');
+    }
+
+    /** The Paywarr products, for "Only these products". */
+    private static function products(): array
+    {
+        try {
+            return Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->orderBy('name')->pluck('name', 'id')->all();
+        } catch (Throwable $e) {
+            return [];
+        }
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('rules')->label('Who and which gifts')->icon('ri-team-line')
+                ->visible(fn () => self::canEdit())
+                ->fillForm(fn () => ChristmasCalendar::rules())
+                ->schema([
+                    Toggle::make('trial')->label('Customers in a trial'),
+                    Toggle::make('free')->label('Customers with free access or a gift card'),
+                    Toggle::make('everyone')->label('Everyone with an account, also without a subscription')
+                        ->helperText('Without a subscription they get the greeting instead of free days and free requests; discounts, codes, pictures and links work.'),
+                    Select::make('products')->label('Only these products')->multiple()->options(fn () => self::products())
+                        ->helperText('Empty = every Paywarr product. Customers with a paid subscription always count, on these products.'),
+                    CheckboxList::make('off')->label('Gifts that are off')
+                        ->options(array_diff_key(Calendar::TYPES, ['note' => 1, 'surprise' => 1]))
+                        ->helperText('A door with a gift that is off gives its greeting only; a surprise never draws it.'),
+                ])
+                ->modalHeading('Who and which gifts')
+                ->modalSubmitActionLabel('Save')
+                ->action(function (array $data) {
+                    ChristmasCalendar::saveRules($data);
+                    Notification::make()->title('Saved')->success()->send();
+                    $this->resetTable();
+                }),
             Action::make('ready')->label('Use the ready plan')->icon('ri-refresh-line')->color('gray')
                 ->visible(fn () => self::canEdit())
                 ->requiresConfirmation()
@@ -100,43 +156,96 @@ class SeasonsCalendar extends Page implements HasTable
             ->columns([
                 TextColumn::make('day')->label('Door'),
                 TextColumn::make('type')->label('Gift')->state(fn (array $record) => self::giftText($record))->badge()
-                    ->color(fn (array $record) => match ($record['type']) { 'days' => 'success', 'requests' => 'info', 'discount' => 'warning', 'friend' => 'primary', default => 'gray' }),
+                    ->color(fn (array $record) => in_array($record['type'], ChristmasCalendar::rules()['off'], true) ? 'gray'
+                        : match ($record['type']) { 'days' => 'success', 'requests' => 'info', 'discount' => 'warning', 'friend', 'code' => 'primary', 'surprise' => 'danger', default => 'gray' }),
                 TextColumn::make('text')->label('Text the customer sees')->wrap(),
                 TextColumn::make('opened')->label('Opened'),
             ])
             ->recordActions([
                 Action::make('edit')->label('Edit')->icon('ri-pencil-line')
                     ->visible(fn () => self::canEdit())
-                    ->fillForm(fn (array $record) => ['type' => $record['type'], 'amount' => $record['amount'], 'text' => $record['text']])
+                    ->fillForm(fn (array $record) => array_intersect_key($record, array_flip(['type', 'amount', 'text', 'choices', 'image', 'link', 'link_text']))
+                        + ['choices' => [['type' => 'days', 'amount' => 1, 'weight' => 70], ['type' => 'requests', 'amount' => 2, 'weight' => 30]]])
                     ->schema([
                         Select::make('type')->label('Gift')->options(Calendar::TYPES)->required()->live(),
-                        TextInput::make('amount')->label(fn ($get) => match ($get('type')) {
-                            'days' => 'Days', 'requests' => 'Requests (for ' . Calendar::REQUEST_DAYS . ' days)', 'discount', 'friend' => 'Percent off', default => 'Amount',
-                        })->numeric()->integer()->minValue(1)->maxValue(fn ($get) => in_array($get('type'), ['discount', 'friend'], true) ? 100 : 365)
-                            ->required(fn ($get) => $get('type') !== 'note')->hidden(fn ($get) => $get('type') === 'note'),
+                        self::amountField('amount', fn ($get) => $get('type'))
+                            ->hidden(fn ($get) => in_array($get('type'), ['note', 'surprise'], true)),
+                        Repeater::make('choices')->label('The gifts it draws from')
+                            ->helperText('One is drawn each time a customer opens the door. Weight: the higher, the more often (e.g. 70, 25 and 5).')
+                            ->schema([
+                                Select::make('type')->label('Gift')->options(array_diff_key(Calendar::TYPES, ['surprise' => 1]))->required()->live(),
+                                self::amountField('amount', fn ($get) => $get('type'))->hidden(fn ($get) => $get('type') === 'note'),
+                                TextInput::make('weight')->label('Weight')->numeric()->integer()->minValue(1)->maxValue(100)->default(10)->required(),
+                            ])
+                            ->columns(3)->minItems(2)->maxItems(6)->defaultItems(2)
+                            ->visible(fn ($get) => $get('type') === 'surprise'),
                         Textarea::make('text')->label('Text the customer sees')->maxLength(300)->rows(2),
+                        FileUpload::make('image')->label('Picture (optional)')->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
+                            ->disk('public')->directory(Calendar::IMAGE_DIR)->visibility('public')->maxSize(2048),
+                        TextInput::make('link')->label('Link (optional)')->url()->maxLength(500)->placeholder('https://')->live(onBlur: true),
+                        TextInput::make('link_text')->label('Text on the link')->maxLength(60)->placeholder('Open')
+                            ->visible(fn ($get) => trim((string) $get('link')) !== ''),
                     ])
                     ->modalHeading(fn (array $record) => 'Door ' . $record['day'])
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $record, array $data) {
                         try {
-                            ChristmasCalendar::saveDoor((int) $record['day'], $data + ['amount' => 0]);
+                            ChristmasCalendar::saveDoor((int) $record['day'], self::doorFromForm($data));
                             Notification::make()->title('Saved')->success()->send();
                         } catch (Throwable $e) {
-                            Notification::make()->title('Not saved')->body('Check the gift and the amount.')->danger()->send();
+                            Notification::make()->title('Not saved')->body('Check the gift, the amounts and the link (http or https).')->danger()->send();
                         }
                         $this->resetTable();
                     }),
             ]);
     }
 
+    /** The amount of a gift: days, requests or percent. */
+    private static function amountField(string $name, callable $type): TextInput
+    {
+        return TextInput::make($name)->label(fn ($get) => match ($type($get)) {
+            'days' => 'Days', 'requests' => 'Requests (for ' . Calendar::REQUEST_DAYS . ' days)', 'discount', 'friend', 'code' => 'Percent off', default => 'Amount',
+        })->numeric()->integer()->minValue(1)
+            ->maxValue(fn ($get) => in_array($type($get), Calendar::PERCENT, true) ? 100 : 365)
+            ->required(fn ($get) => !in_array($type($get), ['note', 'surprise'], true));
+    }
+
+    /** The form's values as a door (a hidden amount is 0; an upload is its path). */
+    private static function doorFromForm(array $data): array
+    {
+        $image = $data['image'] ?? null;
+        if (is_array($image)) {
+            $image = reset($image) ?: null;
+        }
+        $choices = array_values(array_map(fn ($c) => ['type' => (string) ($c['type'] ?? ''), 'amount' => (int) ($c['amount'] ?? 0), 'weight' => (int) ($c['weight'] ?? 0)],
+            is_array($data['choices'] ?? null) ? $data['choices'] : []));
+
+        return ['type' => (string) ($data['type'] ?? ''), 'amount' => (int) ($data['amount'] ?? 0), 'text' => (string) ($data['text'] ?? ''),
+            'choices' => $choices, 'image' => is_string($image) ? $image : '', 'link' => (string) ($data['link'] ?? ''), 'link_text' => (string) ($data['link_text'] ?? '')];
+    }
+
     private static function giftText(array $door): string
     {
-        return match ($door['type']) {
-            'days' => $door['amount'] . ' free day(s)',
-            'requests' => $door['amount'] . ' free request(s)',
-            'discount' => $door['amount'] . '% off the next invoice',
-            'friend' => 'Friend code, ' . $door['amount'] . '% off',
+        $text = self::oneGift($door);
+        if ($door['type'] === 'surprise') {
+            $total = array_sum(array_column($door['choices'] ?? [], 'weight')) ?: 1;
+            $text = 'Surprise: ' . implode(' / ', array_map(fn ($c) => self::oneGift($c) . ' (' . round($c['weight'] * 100 / $total) . '%)', $door['choices'] ?? []));
+        }
+        $extras = array_filter([isset($door['image']) ? 'picture' : null, isset($door['link']) ? 'link' : null]);
+        $off = in_array($door['type'], ChristmasCalendar::rules()['off'], true) ? ' (off: greeting only)' : '';
+
+        return $text . $off . ($extras ? ' + ' . implode(' and ', $extras) : '');
+    }
+
+    private static function oneGift(array $gift): string
+    {
+        return match ($gift['type']) {
+            'days' => $gift['amount'] . ' free day(s)',
+            'requests' => $gift['amount'] . ' free request(s)',
+            'discount' => $gift['amount'] . '% off the next invoice',
+            'friend' => 'Friend code, ' . $gift['amount'] . '% off',
+            'code' => 'Code for the customer, ' . $gift['amount'] . '% off',
             default => 'Greeting only',
         };
     }
