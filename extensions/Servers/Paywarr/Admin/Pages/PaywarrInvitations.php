@@ -84,7 +84,7 @@ class PaywarrInvitations extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Shared invitation links')->compact()->collapsible()
+            Section::make('Shared invitation links')->compact()
                 ->visible(fn () => self::canChange())
                 ->schema(fn () => $this->sharedLinkEntries()),
             EmbeddedTable::make(),

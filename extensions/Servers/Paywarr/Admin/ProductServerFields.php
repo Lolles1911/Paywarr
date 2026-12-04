@@ -68,7 +68,7 @@ final class ProductServerFields
         foreach (self::PRODUCT_GROUPS as $title => $names) {
             $group = array_intersect_key($advanced, array_flip($names));
             if ($group) {
-                $basic[] = Section::make($title)->compact()->collapsed()->columns(['md' => 2])
+                $basic[] = Section::make($title)->compact()->columns(['md' => 2])
                     ->columnSpanFull()->schema(array_values($group));
                 $advanced = array_diff_key($advanced, $group);
             }
@@ -78,7 +78,6 @@ final class ProductServerFields
                 ->schema(array_values($advanced))
                 ->columns(['md' => 2])
                 ->compact()
-                ->collapsed()
                 ->columnSpanFull();
         }
 
