@@ -41,13 +41,13 @@ trait Welcome
         $name = trim((string) ($user->first_name ?? ''));
         $title = $again ? self::t('Your new link for :product', ['product' => $product]) : self::t('Welcome to :product', ['product' => $product]);
         $p = fn (string $text) => '<p style="margin:0 0 12px">' . $text . '</p>';
-        $button = fn (string $label, string $url) => '<p style="margin:14px 0"><a href="' . e($url) . '" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">' . e($label) . '</a></p>';
+        $button = fn (string $label, string $url) => '<p style="margin:14px 0"><a href="' . e($url) . '" style="display:inline-block;background:' . self::mailAccent() . ';color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:10px">' . e($label) . '</a></p>';
 
         $html = $p(e($name !== '' ? self::t('Hi :name,', ['name' => $name]) : self::t('Hi,')));
         $html .= $p(e($again ? self::t('Here is your new link. The old one no longer works.') : self::t('Your access is ready. Create your user with the link below; it works once.')));
         $own = trim((string) ($this->config('welcome_text') ?? ''));
         if ($own !== '' && !$again) {
-            $html .= '<div style="margin:0 0 14px;padding:12px 14px;background:#f4f2f8;border-radius:10px">' . nl2br(e($own)) . '</div>';
+            $html .= '<div style="margin:0 0 14px;padding:12px 14px;background:#f2f4f7;border-radius:10px">' . nl2br(e($own)) . '</div>';
         }
         foreach ($invites as $invite) {
             $label = (string) ($invite['label'] ?? $invite['server']);

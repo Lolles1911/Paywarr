@@ -128,7 +128,7 @@ trait MailList
     private function unsubscribeFooter(string $kind, string $url): string
     {
         return '<div style="margin-bottom:8px">' . e(self::t('You get this because you get :kind from us.', ['kind' => self::mailKindLabel($kind)]))
-            . ' <a href="' . e($url) . '" style="color:#8f87a8">' . e(self::t('Unsubscribe from :kind', ['kind' => self::mailKindLabel($kind)])) . '</a></div>';
+            . ' <a href="' . e($url) . '" style="color:#8a93a3">' . e(self::t('Unsubscribe from :kind', ['kind' => self::mailKindLabel($kind)])) . '</a></div>';
     }
 
     /** Turns a kind on or off for a customer. */

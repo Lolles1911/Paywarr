@@ -141,8 +141,8 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
 });
 test('admin: nothing is folded away; sections and lists are always open', function () {
     $folded = [];
-    foreach (['Servers/Paywarr', 'Others/PaywarrSeasons'] as $dir) {
-        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__) . '/../extensions/' . $dir, FilesystemIterator::SKIP_DOTS));
+    foreach (['extensions/Servers/Paywarr', 'extensions/Others/PaywarrSeasons', 'admin-theme/overrides'] as $dir) {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__) . '/../' . $dir, FilesystemIterator::SKIP_DOTS));
         foreach ($it as $file) {
             if ($file->getExtension() === 'php' && preg_match('/->(collapsed|collapsible|persistCollapsed)\(/', (string) file_get_contents($file->getPathname()))) {
                 $folded[] = basename($file->getPathname());
@@ -150,6 +150,33 @@ test('admin: nothing is folded away; sections and lists are always open', functi
         }
     }
     same([], $folded, 'files with folded or foldable sections');
+});
+test('admin theme: Paymenter files are only replaced where they are Paymenter\'s own; libraries match their checksums', function () {
+    $root = dirname(__DIR__, 2);
+    $lines = file($root . '/admin-theme/originals.sha256', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $listed = [];
+    foreach ($lines as $line) {
+        [$hash, $path] = preg_split('/\s+/', $line, 2);
+        $listed[] = $path;
+        ok($hash === '-' || preg_match('/^[0-9a-f]{64}$/', $hash) === 1, $path . ': a checksum or "-"');
+        ok(str_contains((string) file_get_contents($root . '/admin-theme/overrides/' . $path), 'Paywarr Admin Theme'), $path . ': marked as the theme\'s');
+    }
+    $files = [];
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/admin-theme/overrides', FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $file) {
+        $files[] = substr($file->getPathname(), strlen($root . '/admin-theme/overrides/'));
+    }
+    sort($files);
+    sort($listed);
+    same($listed, $files, 'every replaced file is listed');
+    foreach (file($root . '/public/paywarr-admin/vendor/SHA256SUMS', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        [$hash, $name] = preg_split('/\s+/', $line, 2);
+        same($hash, hash_file('sha256', $root . '/public/paywarr-admin/vendor/' . $name), $name . ' matches SHA256SUMS');
+    }
+    $tags = (new ReflectionClass(\Paymenter\Extensions\Servers\Wizarr\Admin\AdminTheme::class))->getConstant('FILES');
+    foreach ($tags as $file) {
+        ok(is_file($root . '/public/paywarr-admin/' . $file), $file . ' is there');
+    }
 });
 test('languages: English by default, Danish when Paymenter is set to Danish', function () {
     same('Reset password', Wizarr::t('Reset password'), 'English');

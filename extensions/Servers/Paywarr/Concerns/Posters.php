@@ -355,7 +355,7 @@ trait Posters
             $url = isset($links[$item['server_type'] ?? '']) ? self::titleLink($item, $links[$item['server_type']]) : '';
             $label = $item['type'] === 'episode' && ($item['show'] ?? '') !== '' ? $item['show'] : $item['title'];
             $card = '<img src="' . $e($this->posterSrc($item['key'])) . '" alt="' . ($titles ? $e($label) : '') . '" loading="lazy" onerror="this.parentNode.style.display=\'none\'" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:.7rem;background:rgba(127,127,127,.18);display:block">'
-                . (isset($item['percent']) ? '<div style="height:4px;border-radius:4px;background:rgba(127,127,127,.3);margin-top:.35rem;overflow:hidden"><div style="height:100%;width:' . (int) $item['percent'] . '%;background:#db2777"></div></div>' : '')
+                . (isset($item['percent']) ? '<div style="height:4px;border-radius:4px;background:rgba(127,127,127,.3);margin-top:.35rem;overflow:hidden"><div style="height:100%;width:' . (int) $item['percent'] . '%;background:#0891b2"></div></div>' : '')
                 . ($titles ? '<div style="font-size:.85rem;font-weight:600;margin-top:.35rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $e($label) . '</div>' : '')
                 . ($titles && ($item['count'] ?? 0) > 1 ? '<div style="font-size:.78rem;opacity:.7">👀 ' . $e(self::t(':n watched it this week', ['n' => (int) $item['count']])) . '</div>' : '');
             $html .= '<' . ($url !== '' ? 'a href="' . $e($url) . '" target="_blank"' : 'div') . ' style="flex:0 0 8.5rem;scroll-snap-align:start">' . $card . '</' . ($url !== '' ? 'a' : 'div') . '>';
@@ -411,20 +411,6 @@ trait Posters
     public function showcaseOn(): bool
     {
         return $this->truthy($this->anyServer('showcase')->config('showcase') ?? false);
-    }
-
-    /**
-     * Poster addresses for the Paywarr theme's poster wall: the visitors'
-     * selection when "Show the selection to visitors" is on, else none. From
-     * the hourly cache; never calls out while a page is shown.
-     */
-    public function posterWallImages(int $limit = 18): array
-    {
-        if (!$this->showcaseOn() || !Cache::has('paywarr:shelves:v2')) {
-            return [];
-        }
-
-        return array_map(fn ($item) => $this->posterSrc($item['key']), $this->showcasePosters($limit));
     }
 
     /** Posters for visitors: new and popular together, each once, without titles. */

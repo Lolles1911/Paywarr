@@ -3,11 +3,63 @@ const { chromium } = require('playwright');
 (async () => {
   const base = process.env.BASE;
   const fresh = process.env.PAYWARR_FRESH === '1';
+  const themed = process.env.PAYWARR_THEMED === '1';
   const browser = await chromium.launch();
   const page = await browser.newPage(fresh ? { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } : {});
   const errors = [];
   page.on('response', (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
   page.on('pageerror', (e) => errors.push('script: ' + e.message));
+  // The theme's and the admin theme's own files must all load.
+  const assets = new Map();
+  const watchAssets = (target) => target.on('response', (r) => {
+    if (/\/paywarr(-admin)?\//.test(new URL(r.url()).pathname)) assets.set(new URL(r.url()).pathname, r.status());
+  });
+  watchAssets(page);
+  // Colours on the page that are violet or pink (the old defaults), as "rgb(…) on <tag.class>".
+  const purple = (target) => target.evaluate(() => {
+    const found = new Set();
+    const hue = (c) => {
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+      if (!m || (m[4] !== undefined && Number(m[4]) < 0.15)) return null;
+      const [r, g, b] = [m[1], m[2], m[3]].map((v) => v / 255);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+      if (d < 0.12) return null;
+      const s = d / (1 - Math.abs(2 * l - 1));
+      if (s < 0.3) return null;
+      let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h = (h * 60 + 360) % 360;
+      return h >= 255 && h <= 340 ? h : null;
+    };
+    for (const el of document.querySelectorAll('body *')) {
+      const cs = getComputedStyle(el);
+      for (const prop of ['color', 'backgroundColor', 'borderTopColor', 'outlineColor']) {
+        if (hue(cs[prop]) !== null && el.getClientRects().length) found.add(`${cs[prop]} on ${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 2).join('.')}`);
+      }
+      const bg = cs.backgroundImage;
+      for (const c of bg.match(/rgba?\([^)]*\)/g) || []) if (hue(c) !== null) found.add(`${c} in a gradient on ${el.tagName.toLowerCase()}`);
+    }
+    return [...found].slice(0, 10);
+  });
+  if (themed) {
+    // The Paywarr theme is chosen: the customer's pages with Paywarr Theme V2.
+    await signIn(page, 'customer@example.com');
+    for (const path of ['/', '/dashboard', '/services', '/invoices', '/tickets', '/tickets/create', '/account', '/cart', '/login']) {
+      if (path === '/login') await page.context().clearCookies();
+      const r = await page.goto(base + path, { waitUntil: 'networkidle' });
+      console.log(`${r ? r.status() : 0} ${path} (Paywarr Theme)`);
+      if (!r || r.status() !== 200) errors.push(`${r ? r.status() : 0} ${path} with the Paywarr theme`);
+      if (!await page.locator('body.wh-v2').count()) errors.push(`${path}: not Paywarr Theme V2`);
+      if (!await page.locator('link[rel=stylesheet][href*="/paywarr/assets/v2-"]').count()) errors.push(`${path}: the V2 stylesheet is not loaded`);
+      for (const p of await purple(page)) errors.push(`${path}: violet/pink colour ${p}`);
+    }
+    const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim());
+    if (accent !== '213 85% 65%') errors.push(`The default accent is "${accent}", not the blue default`);
+    for (const [path, status] of assets) if (status !== 200) errors.push(`${status} ${path}`);
+    if (![...assets.keys()].some((p) => /^\/paywarr\/assets\/app-.*\.css$/.test(p))) errors.push('The theme stylesheet was not requested');
+    await browser.close();
+    if (errors.length) { console.error('Smoke test failed:\n' + errors.join('\n')); process.exit(1); }
+    return;
+  }
   async function signIn(target, email) {
     await target.goto(base + '/login', { waitUntil: 'networkidle' });
     await target.fill('input[type=email]', email);
@@ -25,6 +77,17 @@ const { chromium } = require('playwright');
     console.log(`${status} ${path}`);
     if (status !== 200 || new URL(page.url()).pathname === '/login') errors.push(`${status} ${path} at ${page.url()}`);
     if (path === '/admin' && status === 200) {
+      // Paywarr Admin Theme: its files, versioned by their content, and the Control Center.
+      for (const file of ['admin.css', 'vendor/gridstack.css', 'vendor/gridstack.js', 'vendor/motion.js', 'vendor/echarts.js', 'vendor/lucide.js', 'interactive.js', 'visual-engine.js']) {
+        const tag = page.locator(`link[href*="/paywarr-admin/${file}?v="], script[src*="/paywarr-admin/${file}?v="]`);
+        if (await tag.count() !== 1) errors.push(`The admin theme's ${file} is not loaded once with a version`);
+      }
+      if (!fresh) {
+        await page.locator('.wa-v10').first().waitFor({ timeout: 15000 });
+        await page.getByText('Business performance', { exact: true }).waitFor();
+        await page.waitForFunction(() => window.echarts && window.GridStack && window.lucide && window.Motion && window.waInteractive, null, { timeout: 15000 });
+        for (const p of await purple(page)) errors.push(`/admin: violet/pink colour ${p}`);
+      }
       const prompt = page.locator('[data-paywarr-dashboard-setup]');
       if (await prompt.isVisible() !== fresh) errors.push('Dashboard setup must only be visible before the first Paywarr server');
       if (!fresh) {
@@ -116,6 +179,7 @@ const { chromium } = require('playwright');
     const forbidden = await customer.goto(base + '/admin/paywarr-invitations');
     if (forbidden?.status() !== 403) errors.push('Customer accounts must be denied access to admin invitations');
   }
+  for (const [path, status] of assets) if (status !== 200) errors.push(`${status} ${path}`);
   await browser.close();
   if (errors.length) {
     console.error('Smoke test failed:\n' + errors.join('\n'));

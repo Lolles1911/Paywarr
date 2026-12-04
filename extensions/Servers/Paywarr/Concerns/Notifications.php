@@ -155,7 +155,7 @@ trait Notifications
             } catch (Throwable $e) {
                 $href = function_exists('url') ? url($path) : $path;
             }
-            $links[] = '<a href="' . e($href) . '" style="color:#8f87a8;text-decoration:underline">' . e($label) . '</a>';
+            $links[] = '<a href="' . e($href) . '" style="color:#8a93a3;text-decoration:underline">' . e($label) . '</a>';
         }
 
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"></head>'
@@ -163,17 +163,17 @@ trait Notifications
             . '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' . e($title) . '</div>'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#efedf5"><tr><td align="center" style="padding:28px 14px">'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">'
-            . '<tr><td style="background:#14101f;border-radius:18px 18px 0 0;padding:20px 26px;border-bottom:3px solid ' . $accent . '">'
+            . '<tr><td style="background:#0f141c;border-radius:18px 18px 0 0;padding:20px 26px;border-bottom:3px solid ' . $accent . '">'
             . ($logo !== '' ? $logo : '<span style="font-weight:800;font-size:20px;color:#ffffff">' . $site . '</span>') . '</td></tr>'
             . '<tr><td style="background:#ffffff;border-radius:0 0 18px 18px;padding:28px 26px 30px;line-height:1.6;font-size:15px">'
-            . '<h1 style="font-size:22px;line-height:1.3;margin:0 0 14px;color:#14101f">' . e($title) . '</h1>' . $body . $buttonHtml . '</td></tr>'
-            . '<tr><td style="padding:18px 8px 0;color:#8f87a8;font-size:12px;line-height:1.6;text-align:center">'
+            . '<h1 style="font-size:22px;line-height:1.3;margin:0 0 14px;color:#0f141c">' . e($title) . '</h1>' . $body . $buttonHtml . '</td></tr>'
+            . '<tr><td style="padding:18px 8px 0;color:#8a93a3;font-size:12px;line-height:1.6;text-align:center">'
             . ($footer !== '' ? '<div style="margin-bottom:8px">' . $footer . '</div>' : '') . self::MAIL_FOOTER_SLOT
             . implode(' &nbsp;·&nbsp; ', $links) . '<br>' . (trim($design['footer']) !== '' ? nl2br(e(trim($design['footer']))) : $site) . '</td></tr>'
             . '</table></td></tr></table></body></html>';
     }
 
-    /** The colour of buttons and the line under the logo in mails: Mail → Design, else the older "Mail colour" on the Wizarr server, else violet. */
+    /** The colour of buttons and the line under the logo in mails: Mail → Design, else the older "Mail colour" on the Wizarr server, else blue. */
     public static function mailAccent(): string
     {
         if (preg_match('/^#[0-9a-fA-F]{6}$/', $colour = trim((string) self::mailDesign()['colour']))) {
@@ -190,7 +190,7 @@ trait Notifications
             // The default.
         }
 
-        return '#7c3aed';
+        return '#2563eb';
     }
 
     /** Plain text as mail paragraphs. */

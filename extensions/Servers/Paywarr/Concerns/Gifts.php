@@ -269,7 +269,7 @@ trait Gifts
         $title = self::t(':name gave you a gift', ['name' => $from]);
         $body = '<p style="margin:0 0 12px">' . e(trim($name) !== '' ? self::t('Hi :name,', ['name' => trim($name)]) : self::t('Hi,')) . '</p>'
             . '<p style="margin:0 0 12px">' . e(self::t(':from gave you :months of streaming.', ['from' => $from, 'months' => $months === 1 ? self::t('1 month') : self::t(':count months', ['count' => $months])])) . '</p>'
-            . (trim($message) !== '' ? '<div style="margin:0 0 14px;padding:12px 14px;background:#f4f2f8;border-radius:10px">' . nl2br(e(mb_substr(trim($message), 0, 500))) . '</div>' : '')
+            . (trim($message) !== '' ? '<div style="margin:0 0 14px;padding:12px 14px;background:#f2f4f7;border-radius:10px">' . nl2br(e(mb_substr(trim($message), 0, 500))) . '</div>' : '')
             . '<p style="margin:0 0 6px">' . e(self::t('Your code:')) . '</p>'
             . '<p style="margin:0 0 16px;font-size:22px;font-weight:800;letter-spacing:.06em">' . e($code) . '</p>'
             . '<p style="margin:0 0 12px">' . e(self::t('Choose a subscription, and enter the code under "Coupon" in the cart. It can be used once, until :date.', ['date' => date(self::t('M j, Y'), (int) ($properties[self::PROP_GIFT_EXPIRES] ?? time()))])) . '</p>';

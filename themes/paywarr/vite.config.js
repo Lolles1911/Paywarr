@@ -11,7 +11,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
     plugins: [
         laravel({
-            input: [path.resolve(import.meta.dirname, 'css/app.css')],
+            input: [path.resolve(import.meta.dirname, 'css/app.css'), path.resolve(import.meta.dirname, 'css/v2.css')],
             buildDirectory: 'paywarr/',
             refresh: true,
         }),

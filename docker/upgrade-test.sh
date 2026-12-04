@@ -44,6 +44,10 @@ artisan() {
   docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' sh "$@"
 }
 
+counts() {
+  artisan tinker --execute='echo implode(",", [\App\Models\User::count(), \App\Models\Role::count(), \App\Models\Order::count(), \App\Models\Service::count(), \App\Models\Invoice::count()]);'
+}
+
 verify() {
   local phase=$1
   curl --noproxy '*' -fsS "$BASE/" > "$WORK/home.html"
@@ -52,6 +56,8 @@ verify() {
   test "$(artisan tinker --execute='echo \Illuminate\Support\Facades\Crypt::decryptString(\App\Models\Setting::whereNull("settingable_type")->where("key", "upgrade_fixture")->value("value"));')" = 'paywarr-secret'
   # Accounts that share an address apart from case (possible on SQLite before 2.11.1) stay exactly as they were.
   test "$(artisan tinker --execute='echo \App\Models\User::where("first_name", "Pair")->orderBy("id")->pluck("email")->implode(",");')" = 'pair@example.com,Pair@Example.com'
+  # Users, roles, orders, services and invoices: as many as before.
+  test "$(counts)" = "$(cat "$WORK/counts")"
   BASE="$BASE" node "$(dirname "$0")/upgrade-test.cjs"
   echo "$phase: admin login (as the admin), decryption key, upload, custom theme and existing accounts verified."
 }
@@ -71,7 +77,9 @@ artisan tinker --execute='
 \App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "paywarr-upgrade"]);
 \App\Models\Setting::updateOrCreate(["key" => "upgrade_fixture", "settingable_type" => null], ["value" => \Illuminate\Support\Facades\Crypt::encryptString("paywarr-secret")]);
 foreach (["pair@example.com", "Pair@Example.com"] as $e) { \Illuminate\Support\Facades\DB::table("users")->insert(["first_name" => "Pair", "last_name" => "X", "email" => $e, "password" => \Illuminate\Support\Facades\Hash::make("Pair-pass-12345"), "created_at" => now(), "updated_at" => now()]); }
+\App\Models\Role::create(["name" => "Upgrade reader", "permissions" => ["admin.services.viewAny"]]);
 \Illuminate\Support\Facades\Cache::forget("settings");'
+counts > "$WORK/counts"
 verify Baseline
 
 # Stop SQLite before copying the database, key and persisted files together.
@@ -84,6 +92,13 @@ docker run --rm --entrypoint tar \
 
 start "$CANDIDATE" live
 verify Upgrade
+# A restart of the same container keeps everything too.
+docker restart "$NAME" >/dev/null
+for _ in $(seq 1 60); do
+  [ "$(curl -s --noproxy '*' -m 5 -o /dev/null -w '%{http_code}' "$BASE/" || true)" = 200 ] && break
+  sleep 2
+done
+verify Restart
 docker stop "$NAME" >/dev/null
 docker rm -v "$NAME" >/dev/null
 

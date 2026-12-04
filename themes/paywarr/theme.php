@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Paywarr - a dark Paymenter theme with a soft violet-to-pink glow.
+ * Paywarr - a dark Paymenter theme with a graphite and blue look.
  *
  * Built on top of Paymenter's default theme: every page that is not in
  * views/ here comes from themes/default, so Paymenter updates keep working.
@@ -11,7 +11,7 @@
  */
 
 return [
-    'name' => 'Paywarr',
+    'name' => 'Paywarr Theme',
     'author' => 'Paywarr',
     'url' => 'https://github.com/Lolles1911/Paywarr',
 
@@ -44,13 +44,6 @@ return [
             'type' => 'text',
             'default' => '',
             'description' => 'Empty = the default text in the visitor\'s language.',
-        ],
-        [
-            'name' => 'poster_images',
-            'label' => 'Front page: poster wall images (optional)',
-            'type' => 'textarea',
-            'default' => '',
-            'description' => 'One image address per line, e.g. posters you have uploaded or from your media server. Empty = the posters Paywarr shows visitors (when "Show the selection to visitors" is on), else no wall. Images from another site are loaded from that site by every visitor.',
         ],
         [
             'name' => 'show_steps',
@@ -107,15 +100,15 @@ return [
         // --- Colours (dark only) -------------------------------------------
         // The accent gradient runs from Primary to Secondary. The keys start with
         // "night-" so colours saved for an earlier version of the theme don't apply.
-        ['name' => 'night-primary', 'label' => 'Primary - Accent (buttons, links)', 'type' => 'color', 'default' => 'hsl(266, 85%, 72%)'],
-        ['name' => 'night-secondary', 'label' => 'Secondary - End of the accent gradient', 'type' => 'color', 'default' => 'hsl(325, 80%, 70%)'],
-        ['name' => 'night-tertiary', 'label' => 'A third tone (drawn screen on the front page)', 'type' => 'color', 'default' => 'hsl(230, 70%, 62%)'],
-        ['name' => 'night-on-primary', 'label' => 'Text on the accent buttons', 'type' => 'color', 'default' => 'hsl(252, 60%, 6%)'],
-        ['name' => 'night-neutral', 'label' => 'Borders, Accents...', 'type' => 'color', 'default' => 'hsl(252, 28%, 19%)'],
-        ['name' => 'night-base', 'label' => 'Base - Text Color', 'type' => 'color', 'default' => 'hsl(240, 40%, 97%)'],
-        ['name' => 'night-muted', 'label' => 'Muted - Text Color', 'type' => 'color', 'default' => 'hsl(248, 20%, 72%)'],
-        ['name' => 'night-inverted', 'label' => 'Inverted - Text Color', 'type' => 'color', 'default' => 'hsl(252, 45%, 5%)'],
-        ['name' => 'night-background', 'label' => 'Background - Color', 'type' => 'color', 'default' => 'hsl(252, 45%, 4%)'],
-        ['name' => 'night-background-secondary', 'label' => 'Background - Cards and panels', 'type' => 'color', 'default' => 'hsl(252, 38%, 9%)'],
+        ['name' => 'night-primary', 'label' => 'Primary - Accent (buttons, links)', 'type' => 'color', 'default' => 'hsl(213, 85%, 65%)'],
+        ['name' => 'night-secondary', 'label' => 'Secondary - End of the accent gradient', 'type' => 'color', 'default' => 'hsl(200, 65%, 60%)'],
+        ['name' => 'night-tertiary', 'label' => 'A third tone (drawn screen on the front page)', 'type' => 'color', 'default' => 'hsl(205, 50%, 50%)'],
+        ['name' => 'night-on-primary', 'label' => 'Text on the accent buttons', 'type' => 'color', 'default' => 'hsl(210, 40%, 10%)'],
+        ['name' => 'night-neutral', 'label' => 'Borders, Accents...', 'type' => 'color', 'default' => 'hsl(215, 15%, 23%)'],
+        ['name' => 'night-base', 'label' => 'Base - Text Color', 'type' => 'color', 'default' => 'hsl(210, 20%, 96%)'],
+        ['name' => 'night-muted', 'label' => 'Muted - Text Color', 'type' => 'color', 'default' => 'hsl(215, 12%, 72%)'],
+        ['name' => 'night-inverted', 'label' => 'Inverted - Text Color', 'type' => 'color', 'default' => 'hsl(220, 15%, 8%)'],
+        ['name' => 'night-background', 'label' => 'Background - Color', 'type' => 'color', 'default' => 'hsl(220, 15%, 8%)'],
+        ['name' => 'night-background-secondary', 'label' => 'Background - Cards and panels', 'type' => 'color', 'default' => 'hsl(215, 15%, 12%)'],
     ],
 ];

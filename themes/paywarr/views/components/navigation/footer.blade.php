@@ -1,5 +1,5 @@
-<footer class="ag-footer w-full mt-24">
-    <div class="container py-12">
+<footer class="ag-footer hub-footer w-full">
+    <div class="container hub-footer-inner">
         <div class="flex flex-col md:flex-row justify-between gap-8 md:items-center">
             <div class="flex flex-col gap-4 items-start">
                 <a href="{{ route('home') }}" class="flex flex-row items-center gap-2.5" wire:navigate>

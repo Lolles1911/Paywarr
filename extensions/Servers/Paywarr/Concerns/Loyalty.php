@@ -583,7 +583,7 @@ trait Loyalty
             return [];
         }
         $text = self::t('A friend invited you: :percent% off your first month with the code :code. It is added in the cart by itself.', ['percent' => (int) session('paywarr_ref_percent', 0), 'code' => $code]);
-        $html = '<div id="paywarr-ref" style="background:linear-gradient(90deg,#0f766e,#7c3aed);color:#fff;padding:.7rem 1rem;margin:1rem auto;border-radius:.8rem;max-width:72rem;width:calc(100% - 2rem);box-sizing:border-box;font-size:.95rem;text-align:center">🎁 ' . e($text) . '</div>'
+        $html = '<div id="paywarr-ref" style="background:linear-gradient(90deg,#0f766e,#2563eb);color:#fff;padding:.7rem 1rem;margin:1rem auto;border-radius:.8rem;max-width:72rem;width:calc(100% - 2rem);box-sizing:border-box;font-size:.95rem;text-align:center">🎁 ' . e($text) . '</div>'
             . '<script>(function(){var b=document.getElementById("paywarr-ref");if(b){var t=document.querySelector("main")||document.body;t.insertBefore(b,t.firstChild);}})();</script>';
         if ($onCart) {
             // Paymenter's cart: fill "Coupon" and press Apply, once per visit.

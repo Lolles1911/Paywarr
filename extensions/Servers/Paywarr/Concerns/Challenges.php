@@ -322,7 +322,7 @@ trait Challenges
                 . '<div style="font-size:1.3rem;font-weight:800">🏆 ' . $e($c['title']) . '</div>'
                 . '<p style="opacity:.85;margin:.2rem 0 .8rem">' . $e($this->challengeGoalText($c)) . ' ' . $e(self::t('Prize: :prize', ['prize' => $this->prizeText($c)])) . '</p>'
                 . '<div style="display:flex;justify-content:space-between;font-weight:600"><span>' . $e(self::t('You: :value of :goal', ['value' => $mine, 'goal' => $c['goal']])) . '</span><span>' . $pct . '%</span></div>'
-                . '<div style="height:.7rem;border-radius:1rem;background:rgba(127,127,127,.25);margin:.4rem 0 1rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,#7c3aed,#db2777)"></div></div>'
+                . '<div style="height:.7rem;border-radius:1rem;background:rgba(127,127,127,.25);margin:.4rem 0 1rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,#2563eb,#0891b2)"></div></div>'
                 . ($mine >= $c['goal'] ? '<p style="font-weight:700;margin-bottom:.8rem">' . $e(!empty($c['awarded']) ? self::t('You made it, and the prize is yours!') : self::t('You made it! The prize comes when the challenge ends.')) . '</p>' : '')
                 . '<div style="font-weight:700;margin-bottom:.3rem">' . $e(self::t('Leaderboard')) . '</div><div style="white-space:pre-line;opacity:.9">' . $e($this->leaderboardText($c) ?: self::t('Nobody yet. Be the first!')) . '</div>'
                 . ($c['progress_at'] ? '<div style="opacity:.6;font-size:.85rem;margin-top:.6rem">' . $e(self::t('Updated :time', ['time' => date('H:i', (int) $c['progress_at'])])) . '</div>' : '')

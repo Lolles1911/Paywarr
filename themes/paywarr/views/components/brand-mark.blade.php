@@ -2,8 +2,8 @@
 <svg viewBox="0 0 64 64" fill="none" role="img" aria-label="{{ config('app.name') }}" {{ $attributes }}>
     <defs>
         <linearGradient id="paywarr-mark" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#A78BFA" />
-            <stop offset="1" stop-color="#EC4899" />
+            <stop offset="0" stop-color="#60A5FA" />
+            <stop offset="1" stop-color="#2563A0" />
         </linearGradient>
     </defs>
     <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#paywarr-mark)" />

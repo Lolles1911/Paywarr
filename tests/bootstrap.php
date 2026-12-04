@@ -13,6 +13,7 @@ require __DIR__ . '/../extensions/Servers/Paywarr/Security/Emails.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Security/Security.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Security/PageErrors.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Admin/PaywarrMenu.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Admin/AdminTheme.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaAccessClient.php';
 require __DIR__ . '/StubClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';

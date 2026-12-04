@@ -28,6 +28,25 @@ class ThemeCheck extends Command
     /** Old theme name => the name it has now. */
     public const RENAMED = ['wafflehub' => 'paywarr'];
 
+    /**
+     * Colours that were the Paywarr theme's defaults before (violet and pink,
+     * and an early blue). Admin → Settings → Theme saves every field, so a shop
+     * that only pressed Save has them stored; those are removed and the
+     * current defaults show. A colour someone chose is kept.
+     */
+    public const OLD_DEFAULT_COLOURS = [
+        'night-primary' => ['hsl(266,85%,72%)', 'hsl(217,91%,70%)'],
+        'night-secondary' => ['hsl(325,80%,70%)', 'hsl(199,89%,65%)'],
+        'night-tertiary' => ['hsl(230,70%,62%)', 'hsl(211,70%,62%)'],
+        'night-on-primary' => ['hsl(252,60%,6%)', 'hsl(215,60%,6%)'],
+        'night-neutral' => ['hsl(252,28%,19%)', 'hsl(215,20%,19%)'],
+        'night-base' => ['hsl(240,40%,97%)', 'hsl(210,30%,97%)'],
+        'night-muted' => ['hsl(248,20%,72%)', 'hsl(215,20%,72%)'],
+        'night-inverted' => ['hsl(252,45%,5%)', 'hsl(215,30%,5%)'],
+        'night-background' => ['hsl(252,45%,4%)', 'hsl(215,16%,7%)'],
+        'night-background-secondary' => ['hsl(252,38%,9%)', 'hsl(215,18%,11%)'],
+    ];
+
     /** A theme is there when its views and its built files are. */
     public static function installed(string $theme): bool
     {
@@ -48,6 +67,18 @@ class ThemeCheck extends Command
 
     public function handle(): int
     {
+        $this->chooseTheme();
+        $reset = $this->resetOldColours();
+        if ($reset > 0) {
+            $this->line('Paywarr: ' . $reset . ' colour(s) of the Paywarr theme were old defaults; the current defaults show now.');
+        }
+        Cache::forget('settings');
+
+        return self::SUCCESS;
+    }
+
+    private function chooseTheme(): void
+    {
         $current = (string) (Setting::whereNull('settingable_type')->where('key', 'theme')->value('value') ?: 'default');
         $missing = self::missing();
 
@@ -57,9 +88,8 @@ class ThemeCheck extends Command
                 $this->set('theme', $new);
                 Setting::whereNull('settingable_type')->where('key', self::REMEMBERED)->delete();
                 $this->line('Paywarr: the theme "' . $old . '" is now called "' . $new . '"; chosen, with its settings.');
-                Cache::forget('settings');
 
-                return self::SUCCESS;
+                return;
             }
         }
 
@@ -74,9 +104,23 @@ class ThemeCheck extends Command
             $this->set('theme', 'default');
             $this->warn('Paywarr: the theme "' . $current . '" is chosen but not installed; showing the default theme until it is (it is chosen again then).');
         }
-        Cache::forget('settings');
+    }
 
-        return self::SUCCESS;
+    /** Removes stored colours of the Paywarr theme that equal an old default. Returns how many. */
+    private function resetOldColours(): int
+    {
+        $reset = 0;
+        foreach (self::OLD_DEFAULT_COLOURS as $name => $old) {
+            foreach (Setting::whereNull('settingable_type')->where('key', 'theme_paywarr_' . $name)->get() as $setting) {
+                $value = strtolower(preg_replace('/\s+/', '', (string) $setting->getRawOriginal('value')));
+                if (in_array($value, $old, true)) {
+                    $setting->delete();
+                    $reset++;
+                }
+            }
+        }
+
+        return $reset;
     }
 
     /** The theme's own settings (theme_<name>_<setting>) under the new name, where it has none yet. */

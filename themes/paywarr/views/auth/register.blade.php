@@ -1,9 +1,10 @@
 {{-- Paywarr: copy of the default theme's register page with an "auth.register" hook added. --}}
 <form method="POST"
-    class="mx-auto flex flex-col gap-2 mt-4 px-6 sm:px-14 pb-10 bg-primary-800 rounded-md xl:max-w-[60%] w-full"
+    class="hub-register flex flex-col gap-2"
     wire:submit.prevent="submit" id="register">
-    <div class="flex flex-col items-center my-14">
+    <div class="hub-register-heading">
         <x-logo class="h-10" />
+        <span class="hub-kicker">{{ config('app.name') }}</span>
         <h1 class="text-2xl text-center mt-6">{{ __('auth.sign_up_title') }} </h1>
     </div>
     <div class="flex flex-col md:grid md:grid-cols-2 gap-4">

@@ -39,7 +39,7 @@
             </div>
         </div>
         @else
-        <div class="flex items-center rounded-lg {{ $nav['active'] ? 'bg-primary/5' : 'hover:bg-primary/5' }}">
+        <div class="flex items-center rounded-lg {{ $nav['active'] ? 'hub-side-active bg-primary/5' : 'hover:bg-primary/5' }}">
             <x-navigation.link :href="$nav['url']"
                 :spa="$nav['spa'] ?? true" class="w-full">
                 @isset($nav['icon'])
@@ -57,6 +57,7 @@
     </div>
 
     <div class="flex flex-col gap-2">
+        <div class="hub-nav-label">{{ app()->getLocale() === 'da' ? 'Medlemscenter' : 'Member center' }}</div>
         @foreach (\App\Classes\Navigation::getDashboardLinks() as $nav)
         @if (!empty($nav['children']))
         <div x-data="{ activeAccordion: {{ $nav['active'] ? 'true' : 'false' }} }"
@@ -92,7 +93,7 @@
             </div>
         </div>
         @else
-        <div class="{{ in_array(rtrim($nav['url'] ?? '', '/'), $topUrls, true) ? 'hidden md:flex' : 'flex' }} items-center rounded-lg {{ $nav['active'] ? 'bg-primary/5' : 'hover:bg-primary/5' }}">
+        <div class="{{ in_array(rtrim($nav['url'] ?? '', '/'), $topUrls, true) ? 'hidden md:flex' : 'flex' }} items-center rounded-lg {{ $nav['active'] ? 'hub-side-active bg-primary/5' : 'hover:bg-primary/5' }}">
             <x-navigation.link :href="$nav['url']"
                 :spa="$nav['spa'] ?? true"
                 class="w-full">
@@ -115,4 +116,13 @@
 
         </div>
     </div>
+    @auth
+    <a class="hub-side-profile" href="{{ route('account') }}" wire:navigate>
+        <img class="hub-avatar" src="{{ auth()->user()->avatar }}" alt="" />
+        <div>
+            <strong>{{ auth()->user()->name }}</strong>
+            <small>{{ app()->getLocale() === 'da' ? 'Kontoindstillinger' : 'Account settings' }}</small>
+        </div>
+    </a>
+    @endauth
 </div>
