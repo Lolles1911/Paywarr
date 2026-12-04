@@ -185,7 +185,7 @@ trait Maintenance
                 $this->sendMaintenanceReminder($notice, $now);
                 $done['reminded'][] = $notice['id'];
             } catch (Throwable $e) {
-                Log::warning('Wizarr: the reminder for "' . $notice['title'] . '" could not be sent: ' . $e->getMessage());
+                Log::warning('Paywarr: the reminder for "' . $notice['title'] . '" could not be sent: ' . $e->getMessage());
             }
         }
 

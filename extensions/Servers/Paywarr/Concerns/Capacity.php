@@ -139,7 +139,7 @@ trait Capacity
                 $rows = $this->capacityRows(\Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::get(), self::wizarrProducts(),
                     Service::where('status', 'pending')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->get(), null, $now);
             } catch (Throwable $e) {
-                Log::info('Wizarr: capacity not checked: ' . $e->getMessage());
+                Log::info('Paywarr: capacity not checked: ' . $e->getMessage());
 
                 return [];
             }
@@ -158,7 +158,7 @@ trait Capacity
                     $product->save();
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: stock of product ' . $productId . ' not set: ' . $e->getMessage());
+                Log::warning('Paywarr: stock of product ' . $productId . ' not set: ' . $e->getMessage());
             }
         }
         self::storePut('capacity_managed', array_map('intval', array_keys($free)));

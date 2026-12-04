@@ -59,7 +59,7 @@ trait PriceChanges
                     $change['told']++;
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: price change not told to service ' . $service->id . ': ' . $e->getMessage());
+                Log::warning('Paywarr: price change not told to service ' . $service->id . ': ' . $e->getMessage());
             }
         }
         $all = self::priceChanges();
@@ -103,7 +103,7 @@ trait PriceChanges
                     }
                     $count++;
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: new price not set on service ' . $service->id . ': ' . $e->getMessage());
+                    Log::warning('Paywarr: new price not set on service ' . $service->id . ': ' . $e->getMessage());
                 }
             }
             $all[$id]['applied'] = $now;

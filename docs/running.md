@@ -48,6 +48,16 @@ checks for:
   always means Paymenter's queue worker isn't running, so nobody gets an
   invitation until it is fixed.
 
+And at once, without waiting for the hourly run:
+
+- **The shop is answering errors.** 5 or more pages answered 500 within 10
+  minutes (a theme that isn't installed, a broken update, a database that is
+  gone). The message names the last page and the kind of error, never anything
+  secret; the full error is in Paymenter's log. It is posted again after 6
+  hours if it goes on, and "pages answer normally again" follows after 30
+  minutes without errors. **Paywarr → Checks** lists the errors of the last
+  24 hours too, also without a webhook.
+
 A problem is posted once, again when it changes or after a day if it is still
 there, and you get an "all good again" when it's gone. The messages never
 mention anyone.
@@ -64,6 +74,10 @@ an uptime monitor such as [Uptime Kuma](https://github.com/louislam/uptime-kuma)
    and copy its push URL.
 2. Paste it into **Alerts: heartbeat URL**. Paywarr opens it after every hourly
    run; when it stops, Uptime Kuma warns you.
+
+The Docker image's health check opens the front page every minute: Unraid
+and `docker ps` show the container as **unhealthy** while it answers an error
+(maintenance mode's 503 counts as healthy).
 
 While you are in Uptime Kuma, add **HTTP** monitors for the public addresses of
 Paymenter and your media servers, with a Discord notification.
@@ -112,7 +126,7 @@ crontab -l -u www-data    # the user may have another name on your system
 # expected line:  * * * * * php /opt/paymenter/artisan schedule:run
 ```
 
-You can see the attempts in `storage/logs/laravel.log` ("Wizarr: finished the
+You can see the attempts in `storage/logs/laravel.log` ("Paywarr: finished the
 suspend ..." or "... still fails, will retry").
 
 [← Paywarr](../README.md)

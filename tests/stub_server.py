@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""A stand-in for Wizarr's REST API, for testing the Paymenter extension.
+"""The test media server: one HTTP server the tests run against.
 
-Every behaviour here was copied from Wizarr's source (v2026.10,
-app/blueprints/api/api_routes.py and app/services/media/*), including the
-awkward ones the extension has to cope with:
+At / it plays a media connection with invitations and users, in the shape
+Paywarr's MediaAccessClient contract uses (OwnClient and SiloClient speak the
+same shape; StubClient.php talks to it). /jellyfin and /silo are served by
+stub_jellyfin.py and stub_silo.py. The shape came from the Wizarr gateway that
+Paywarr used before 2.0, quirks included, which the contract still allows:
 
 * POST /api/invitations defaults "unlimited" to true and returns a relative url.
 * "used_by" is documented as a username but is serialised as "<User 12>".
@@ -14,7 +16,7 @@ awkward ones the extension has to cope with:
 * POST /users/<id>/reset-password creates a token for any server type (the
   reset page is what fails later for Plex) and invalidates earlier tokens.
 
-Endpoints under /_test/ are not part of Wizarr; they let the tests play the
+Endpoints under /_test/ are for the tests only: they play the
 customer (redeem a link) and break things on purpose.
 """
 

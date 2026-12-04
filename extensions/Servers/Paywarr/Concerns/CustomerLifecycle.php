@@ -79,7 +79,7 @@ trait CustomerLifecycle
                 try {
                     $this->syncDiscordRoles($discordId, [], $this->grantedRoles($user));
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: Discord roles of deleted user ' . $user->id . ' not taken back: ' . $e->getMessage());
+                    Log::warning('Paywarr: Discord roles of deleted user ' . $user->id . ' not taken back: ' . $e->getMessage());
                 }
             }
         }
@@ -95,7 +95,7 @@ trait CustomerLifecycle
             return null; // go ahead
         }
 
-        Log::warning('Wizarr: user ' . $user->id . ' was not deleted, access could not be removed: ' . implode('; ', $failed));
+        Log::warning('Paywarr: user ' . $user->id . ' was not deleted, access could not be removed: ' . implode('; ', $failed));
         if (class_exists(AdminNotification::class)) {
             AdminNotification::make()
                 ->danger()
@@ -184,7 +184,7 @@ trait CustomerLifecycle
         DB::afterCommit(function () use ($service) {
             $service->update(['status' => Service::STATUS_SUSPENDED]);
             SuspendJob::dispatch($service, false);
-            Log::info('Wizarr: service ' . $service->id . ' suspended because its invoice was refunded in full.');
+            Log::info('Paywarr: service ' . $service->id . ' suspended because its invoice was refunded in full.');
         });
     }
 }

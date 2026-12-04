@@ -292,7 +292,7 @@ trait TracearrExtras
                     $this->routeOr('extensions.wizarr.devices', '/paywarr/devices'));
                 $mailed[] = $userId;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: new device mail to user ' . $userId . ' not sent: ' . $e->getMessage());
+                Log::warning('Paywarr: new device mail to user ' . $userId . ' not sent: ' . $e->getMessage());
             }
         }
         if ($first) {

@@ -112,7 +112,7 @@ trait Yearly
                 }
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: waiting invoice of service ' . $service->id . ' not changed to the new plan: ' . $e->getMessage());
+            Log::warning('Paywarr: waiting invoice of service ' . $service->id . ' not changed to the new plan: ' . $e->getMessage());
         }
     }
 
@@ -129,7 +129,7 @@ trait Yearly
                 }
             }
         } catch (Throwable $e) {
-            Log::info('Wizarr: yearly switches not checked: ' . $e->getMessage());
+            Log::info('Paywarr: yearly switches not checked: ' . $e->getMessage());
         }
 
         return $done;

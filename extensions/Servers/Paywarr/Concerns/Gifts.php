@@ -67,7 +67,7 @@ trait Gifts
             $this->setProperty($service, self::PROP_GIFT_EXPIRES, 'Gift code valid until', (string) $expires);
             $this->notifyMail($service, 'gift_code', ['code' => $code, 'months' => $months === 1 ? self::t('1 month') : self::t(':count months', ['count' => $months]), 'date' => date(self::t('M j, Y'), $expires)],
                 $this->giftPageUrl($service), discord: false);
-            Log::info('Wizarr: gift card service ' . $service->id . ' made code ' . $code . '.');
+            Log::info('Paywarr: gift card service ' . $service->id . ' made code ' . $code . '.');
         }
 
         return ['invite_url' => '', 'invite_code' => '', 'invite_valid_for' => '', 'login_url' => '', 'gift_code' => $code];
@@ -88,7 +88,7 @@ trait Gifts
                 $coupon->save();
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: gift code of service ' . $service->id . ' not ' . ($active ? 'reopened' : 'closed') . ': ' . $e->getMessage());
+            Log::warning('Paywarr: gift code of service ' . $service->id . ' not ' . ($active ? 'reopened' : 'closed') . ': ' . $e->getMessage());
         }
     }
 
@@ -247,10 +247,10 @@ trait Gifts
                 if (str_contains($e->getMessage(), self::t('The email couldn\'t be sent right now. Please try again shortly.'))) {
                     continue; // next hour
                 }
-                Log::info('Wizarr: planned gift of service ' . $id . ' dropped: ' . $e->getMessage());
+                Log::info('Paywarr: planned gift of service ' . $id . ' dropped: ' . $e->getMessage());
                 unset($plans[$id]);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: planned gift of service ' . $id . ' not sent yet: ' . $e->getMessage());
+                Log::warning('Paywarr: planned gift of service ' . $id . ' not sent yet: ' . $e->getMessage());
             }
         }
         self::storePut('gift_plans', $plans);
@@ -277,7 +277,7 @@ trait Gifts
             throw new DisplayException(self::t('The email couldn\'t be sent right now. Please try again shortly.'));
         }
         $this->setProperty($service, self::PROP_GIFT_SENT_TO, 'Gift sent to', $email);
-        Log::info('Wizarr: gift code of service ' . $service->id . ' sent to a friend.');
+        Log::info('Paywarr: gift code of service ' . $service->id . ' sent to a friend.');
     }
 
     /** Letters and digits that can't be mistaken for each other (no 0/O, 1/I/L). */
@@ -324,7 +324,7 @@ trait Gifts
                 }
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: the products a gift code works on could not be read: ' . $e->getMessage());
+            Log::warning('Paywarr: the products a gift code works on could not be read: ' . $e->getMessage());
         }
 
         return $ids;

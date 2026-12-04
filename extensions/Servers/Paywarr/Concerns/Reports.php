@@ -169,7 +169,7 @@ trait Reports
                     }
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: problem report search failed for service ' . $id . ': ' . $e->getMessage());
+                Log::warning('Paywarr: problem report search failed for service ' . $id . ': ' . $e->getMessage());
             }
         }
 

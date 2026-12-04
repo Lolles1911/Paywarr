@@ -171,7 +171,7 @@ trait Status
             $tell = !$isUp && ($wasUp || !empty($before['held']));
             if ($tell && self::maintenanceCovers($key, $now)) {
                 if ($wasUp) {
-                    Log::info('Wizarr: ' . $server['name'] . ' is down during planned maintenance; customers are not told.');
+                    Log::info('Paywarr: ' . $server['name'] . ' is down during planned maintenance; customers are not told.');
                 }
                 $state[$key]['held'] = true;
             } elseif ($tell) {
@@ -179,7 +179,7 @@ trait Status
                     'kind' => 'outage', 'servers' => $server['servers'], 'types' => $server['servers'] ? [] : [$server['type']], 'starts' => $now, 'ends' => null, 'auto' => true, 'key' => $key, 'by' => ''];
                 $changed = true;
                 $this->announce('🔴 ' . self::t(':name is down. We are working on it.', ['name' => $server['name']]) . ' ' . $this->statusPageUrl());
-                Log::warning('Wizarr: ' . $server['name'] . ' is down' . (($server['reason'] ?? '') !== '' ? ' (' . $server['reason'] . ')' : '') . '; customers are told.');
+                Log::warning('Paywarr: ' . $server['name'] . ' is down' . (($server['reason'] ?? '') !== '' ? ' (' . $server['reason'] . ')' : '') . '; customers are told.');
             } elseif (!$wasUp && $isUp) {
                 $told = false;
                 foreach ($notices as &$notice) {
@@ -192,7 +192,7 @@ trait Status
                 if ($told) {
                     $this->announce('🟢 ' . self::t(':name is back up.', ['name' => $server['name']]));
                 }
-                Log::info('Wizarr: ' . $server['name'] . ' is back up.');
+                Log::info('Paywarr: ' . $server['name'] . ' is back up.');
             }
         }
         self::storePut('status_servers', $state);

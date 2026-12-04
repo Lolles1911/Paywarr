@@ -188,7 +188,7 @@ trait Admin
             $this->notifyNewInvitation($service, $this->mailDataFor($made, $settings));
         }
         $this->forgetCustomerCaches($service);
-        Log::info('Wizarr: new invitation for service ' . $service->id . ' made in admin' . ($mail ? ' and mailed.' : '.'));
+        Log::info('Paywarr: new invitation for service ' . $service->id . ' made in admin' . ($mail ? ' and mailed.' : '.'));
 
         return array_values(array_map(fn ($i) => (string) ($i['url'] ?? ''), $made));
     }
@@ -254,14 +254,14 @@ trait Admin
                 }
             });
         }
-        $this->setProperty($service, self::PROP_SERVERS, 'Wizarr media servers', $keep ? implode(',', $keep) : null);
+        $this->setProperty($service, self::PROP_SERVERS, 'Media servers', $keep ? implode(',', $keep) : null);
         $made = array_filter($this->syncGrants($service, $settings, ExtensionHelper::getServiceProperties($service)),
             fn ($invitation) => ($invitation['code'] ?? '') !== '' && empty($invitation['has_user']));
         if ($made && $mail) {
             $this->notifyNewInvitation($service, $this->mailDataFor($made, $settings));
         }
         $this->forgetCustomerCaches($service);
-        Log::info('Wizarr: service ' . $service->id . ' re-invited after its media server user was gone (' . count($made) . ' new invitation(s)).');
+        Log::info('Paywarr: service ' . $service->id . ' re-invited after its media server user was gone (' . count($made) . ' new invitation(s)).');
 
         return array_values(array_map(fn ($invitation) => (string) ($invitation['url'] ?? ''), $made));
     }
@@ -269,7 +269,7 @@ trait Admin
     /** The customer may get a new link once (on their subscription), even after using theirs. */
     public function adminAllowNewLink(Service $service, bool $allowed = true): void
     {
-        $this->setProperty($service, self::PROP_NEW_LINK, 'Wizarr: new link allowed in admin', $allowed ? '1' : null);
+        $this->setProperty($service, self::PROP_NEW_LINK, 'Paywarr: new link allowed in admin', $allowed ? '1' : null);
     }
 
     /**
@@ -341,7 +341,7 @@ trait Admin
                 $this->rememberUsers($service, []);
             });
         }
-        Log::info('Wizarr: the media server user(s) of service ' . $service->id . ' were ' . ($deleteOnServer ? 'deleted' : 'forgotten') . ' in admin.');
+        Log::info('Paywarr: the media server user(s) of service ' . $service->id . ' were ' . ($deleteOnServer ? 'deleted' : 'forgotten') . ' in admin.');
 
         return $this->replaceAdminInvitations($service, $mail, true);
     }
@@ -375,7 +375,7 @@ trait Admin
             $result = 'set';
         }
         $this->forgetCustomerCaches($service);
-        Log::info('Wizarr: trial of service ' . $service->id . ' set in admin to end ' . date(DATE_ATOM, $end) . ' (' . $result . ').');
+        Log::info('Paywarr: trial of service ' . $service->id . ' set in admin to end ' . date(DATE_ATOM, $end) . ' (' . $result . ').');
 
         return $result;
     }
@@ -512,7 +512,7 @@ trait Admin
         $this->processTrialQuietly($service);
         $this->syncSeerrQuietly($service, $service->status === 'active' ? 'active' : 'suspended');
         $this->forgetCustomerCaches($service);
-        Log::info('Wizarr: media server user ' . $user['username'] . ' linked to service ' . $service->id . ' in admin.');
+        Log::info('Paywarr: media server user ' . $user['username'] . ' linked to service ' . $service->id . ' in admin.');
 
         return $user['username'] . ' (' . $user['server'] . ')';
     }
@@ -743,7 +743,7 @@ trait Admin
     private function markLinkFailed(Service $service, array $properties): void
     {
         if (empty($properties[self::PROP_LINK_FAILED])) {
-            $this->setProperty($service, self::PROP_LINK_FAILED, 'Wizarr: link used, no user made', (string) time());
+            $this->setProperty($service, self::PROP_LINK_FAILED, 'Paywarr: link used, no user made', (string) time());
         }
     }
 
@@ -776,10 +776,10 @@ trait Admin
             try {
                 $this->sendMail((string) $service->user->email, self::t('Choose a new password'), $this->mailLayout(self::t('Choose a new password'), $html), (int) $service->user_id);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: password link for service ' . $service->id . ' could not be mailed: ' . $e->getMessage());
+                Log::warning('Paywarr: password link for service ' . $service->id . ' could not be mailed: ' . $e->getMessage());
             }
         }
-        Log::info('Wizarr: password reset link for service ' . $service->id . ' made in admin.');
+        Log::info('Paywarr: password reset link for service ' . $service->id . ' made in admin.');
 
         return $links;
     }
@@ -804,10 +804,10 @@ trait Admin
         if (array_diff($ids, $known)) {
             throw new DisplayException('A chosen media server no longer exists in Wizarr.');
         }
-        $this->setProperty($service, self::PROP_SERVERS, 'Wizarr media servers', implode(',', $ids));
+        $this->setProperty($service, self::PROP_SERVERS, 'Media servers', implode(',', $ids));
         $this->upgradeServer($service, $settings, ExtensionHelper::getServiceProperties($service));
         $this->forgetCustomerCaches($service);
-        Log::info('Wizarr: service ' . $service->id . ' moved to media server(s) ' . implode(',', $ids) . ' in admin.');
+        Log::info('Paywarr: service ' . $service->id . ' moved to media server(s) ' . implode(',', $ids) . ' in admin.');
     }
 
     /** Libraries for this customer's next invitation, instead of the product's; [] goes back to the product's. */
@@ -843,7 +843,7 @@ trait Admin
         }
         $this->suspendServer($service, ExtensionHelper::settingsToArray($service->product->settings), ExtensionHelper::getServiceProperties($service));
         $this->forgetCustomerCaches($service);
-        Log::info('Wizarr: service ' . $service->id . ' paused in admin' . ($until ? ' until ' . date(DATE_ATOM, $until) : '') . '.');
+        Log::info('Paywarr: service ' . $service->id . ' paused in admin' . ($until ? ' until ' . date(DATE_ATOM, $until) : '') . '.');
     }
 
     /** Ends a pause: access back, with the paid time that was left. */
@@ -867,7 +867,7 @@ trait Admin
         }
         $this->unsuspendServer($service, ExtensionHelper::settingsToArray($service->product->settings), ExtensionHelper::getServiceProperties($service));
         $this->forgetCustomerCaches($service);
-        Log::info('Wizarr: service ' . $service->id . ' resumed.');
+        Log::info('Paywarr: service ' . $service->id . ' resumed.');
     }
 
     /** Hourly: pauses whose end has come are resumed. */
@@ -885,7 +885,7 @@ trait Admin
                     $this->forServiceServer($service)->adminResume($service, $now);
                     $resumed[] = $service->id;
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: paused service ' . $service->id . ' not resumed, will retry: ' . $e->getMessage());
+                    Log::warning('Paywarr: paused service ' . $service->id . ' not resumed, will retry: ' . $e->getMessage());
                 }
             }
         }
@@ -982,11 +982,20 @@ trait Admin
                 'The shop shows Paymenter\'s default theme until it is; then it is chosen again by itself at the next start. For WaffleHub: use the Paywarr complete image.', 'page:settings');
         }
 
+        // Pages that answered 500 (Security\PageErrors).
+        $pageErrors = class_exists(\Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class) ? \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(86400) : [];
+        if ($pageErrors) {
+            $last = end($pageErrors);
+            $add(count(\Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(3600)) >= 5 ? 'error' : 'warning',
+                count($pageErrors) . ' page(s) answered an error (500) in the last 24 hours',
+                'The last at ' . date('M j, H:i', (int) $last['at']) . ': ' . $last['method'] . ' ' . $last['path'] . ' (' . $last['error'] . '). The full error is in Paymenter\'s log (storage/logs).');
+        }
+
         // Accounts sharing an email address apart from case (sign-ins with them are refused).
         try {
-            foreach (\Paymenter\Extensions\Servers\Wizarr\Security\Emails::conflicts() as $address => $rows) {
+            foreach (\Paymenter\Extensions\Servers\Wizarr\Security\Emails::conflicts() as $address => $accounts) {
                 $add('error', 'Several accounts share the email address ' . $address,
-                    'Accounts ' . implode(', ', array_map(fn ($r) => '#' . $r['id'] . ' (' . $r['email'] . ')', $rows)) . '. A sign-in with another case than the stored one is refused, so nobody lands in the wrong account. Give one of them another address under Users; nothing is merged or deleted by itself.', 'page:users');
+                    'Accounts ' . implode(', ', array_map(fn ($r) => '#' . $r['id'] . ' (' . $r['email'] . ')', $accounts)) . '. A sign-in with another case than the stored one is refused, so nobody lands in the wrong account. Give one of them another address under Users; nothing is merged or deleted by itself.', 'page:users');
             }
         } catch (\Throwable $e) {
             // No users table to read.

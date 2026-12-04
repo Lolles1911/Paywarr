@@ -71,7 +71,7 @@ trait Commands
             try {
                 Http::timeout(10)->patch('https://discord.com/api/v10/webhooks/' . rawurlencode($appId) . '/' . rawurlencode($token) . '/messages/@original', ['content' => mb_substr($text, 0, 1900)]);
             } catch (Throwable $e) {
-                Log::info('Wizarr: Discord command answer not delivered: ' . $e->getMessage());
+                Log::info('Paywarr: Discord command answer not delivered: ' . $e->getMessage());
             }
         };
         app()->terminating($work);
@@ -129,7 +129,7 @@ trait Commands
                 default => self::t('I don\'t know that command.'),
             };
         } catch (Throwable $e) {
-            Log::warning('Wizarr: Discord command /' . $command . ' failed: ' . $e->getMessage());
+            Log::warning('Paywarr: Discord command /' . $command . ' failed: ' . $e->getMessage());
 
             return self::t('Something went wrong. Please try again in a moment, or write to us.');
         } finally {
@@ -297,17 +297,17 @@ trait Commands
             $response = Http::withHeaders(['Authorization' => 'Bot ' . $this->config('discord_bot_token')])->timeout(10)
                 ->put('https://discord.com/api/v10/applications/' . rawurlencode($app) . '/guilds/' . rawurlencode($guild) . '/commands', self::commandDefinitions());
             if ($response->status() < 200 || $response->status() >= 300) {
-                Log::warning('Wizarr: Discord commands not registered (' . $response->status() . '): ' . mb_substr((string) $response->body(), 0, 300));
+                Log::warning('Paywarr: Discord commands not registered (' . $response->status() . '): ' . mb_substr((string) $response->body(), 0, 300));
 
                 return false;
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: Discord commands not registered: ' . $e->getMessage());
+            Log::warning('Paywarr: Discord commands not registered: ' . $e->getMessage());
 
             return false;
         }
         Cache::forever('paywarr:discord-commands:' . $guild, $hash);
-        Log::info('Wizarr: Discord commands registered on server ' . $guild . '.');
+        Log::info('Paywarr: Discord commands registered on server ' . $guild . '.');
 
         return true;
     }

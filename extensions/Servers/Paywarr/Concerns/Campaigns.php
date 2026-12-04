@@ -235,7 +235,7 @@ trait Campaigns
                 $this->broadcast('all', $campaign['title'], $this->campaignText($campaign), [self::t('See subscriptions'), $this->shopUrl()], $channels, 'Campaign', null, true);
                 $done[] = $campaign['id'];
             } catch (Throwable $e) {
-                Log::warning('Wizarr: campaign "' . $campaign['title'] . '" not announced: ' . $e->getMessage());
+                Log::warning('Paywarr: campaign "' . $campaign['title'] . '" not announced: ' . $e->getMessage());
             }
         }
         self::storePut('campaigns', $all);

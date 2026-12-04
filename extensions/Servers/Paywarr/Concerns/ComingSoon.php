@@ -82,7 +82,7 @@ trait ComingSoon
                 try {
                     $items = [...$items, ...self::comingFromSonarr((new ArrClient($url, $key))->calendar($now - 6 * 3600, $now + $days * 86400), $now)];
                 } catch (Throwable $e) {
-                    Log::info('Wizarr: Sonarr calendar not read: ' . $e->getMessage());
+                    Log::info('Paywarr: Sonarr calendar not read: ' . $e->getMessage());
                 }
             }
             $radarr = $this->anyServer('radarr_url');
@@ -90,7 +90,7 @@ trait ComingSoon
                 try {
                     $items = [...$items, ...self::comingFromRadarr((new ArrClient($url, $key))->calendar($now - 86400, $now + $days * 86400), $now)];
                 } catch (Throwable $e) {
-                    Log::info('Wizarr: Radarr calendar not read: ' . $e->getMessage());
+                    Log::info('Paywarr: Radarr calendar not read: ' . $e->getMessage());
                 }
             }
             usort($items, fn ($a, $b) => $a['at'] <=> $b['at']);

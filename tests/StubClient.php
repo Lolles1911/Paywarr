@@ -6,13 +6,10 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Thin client for the Wizarr REST API.
- *
- * Written against Wizarr's own route definitions (app/blueprints/api/api_routes.py,
- * v2026.10). Every call is authenticated with the X-API-Key header. Your own
- * instance documents the same API at /api/docs/.
+ * For the tests only: a MediaAccessClient for the test media server
+ * (stub_server.py), standing in for a real media connection.
  */
-class WizarrStubClient implements MediaAccessClient
+class StubClient implements MediaAccessClient
 {
     /** How often a call that is safe to repeat is tried before giving up. */
     private const ATTEMPTS = 3;

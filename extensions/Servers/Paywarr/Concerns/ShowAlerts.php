@@ -92,7 +92,7 @@ trait ShowAlerts
             $episodes = $tracearr->recentlyAddedEpisodes((int) $last);
             $plays = $episodes ? $tracearr->history($now - 60 * 86400, 20000) : [];
         } catch (Throwable $e) {
-            Log::info('Wizarr: new episodes not checked: ' . $e->getMessage());
+            Log::info('Paywarr: new episodes not checked: ' . $e->getMessage());
 
             return [];
         }
@@ -122,7 +122,7 @@ trait ShowAlerts
                     $sent[] = $userId;
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: new episodes mail to user ' . $userId . ' not sent: ' . $e->getMessage());
+                Log::warning('Paywarr: new episodes mail to user ' . $userId . ' not sent: ' . $e->getMessage());
             }
         }
 

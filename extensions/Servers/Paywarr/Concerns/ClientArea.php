@@ -480,11 +480,11 @@ trait ClientArea
                 $this->deleteInvitationQuietly((int) $invitation['id']);
             }
             $fresh = $this->issueInvitation($service, $settings); // forgets the user(s) of this server too
-            $this->setProperty($service, self::PROP_RELINKED, 'Wizarr: customer asked for a new link', (string) time());
+            $this->setProperty($service, self::PROP_RELINKED, 'Paywarr: customer asked for a new link', (string) time());
             if ($allowed) {
                 $this->setProperty($service, self::PROP_NEW_LINK, '', null);
             }
-            Log::info('Wizarr: service ' . $service->id . ' got a new invitation link' . ($allowed ? ' (allowed in admin)' : ' (asked by the customer)') . '.');
+            Log::info('Paywarr: service ' . $service->id . ' got a new invitation link' . ($allowed ? ' (allowed in admin)' : ' (asked by the customer)') . '.');
 
             return (string) $fresh['url'];
         });
@@ -541,7 +541,7 @@ trait ClientArea
         try {
             $users = $this->resolveUsers($properties, $this->findInvitation($properties));
         } catch (Throwable $e) {
-            Log::warning('Wizarr: password reset for service ' . $service->id . ' failed: ' . $e->getMessage());
+            Log::warning('Paywarr: password reset for service ' . $service->id . ' failed: ' . $e->getMessage());
 
             throw new DisplayException(self::t('We can\'t reach the media server right now. Please try again shortly.'));
         }
@@ -562,7 +562,7 @@ trait ClientArea
         try {
             $reset = $this->client()->createPasswordReset($user['id']);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: password reset for service ' . $service->id . ' failed: ' . $e->getMessage());
+            Log::warning('Paywarr: password reset for service ' . $service->id . ' failed: ' . $e->getMessage());
 
             throw new DisplayException(self::t('We couldn\'t create a reset link right now. Please try again shortly.'));
         }
@@ -730,7 +730,7 @@ trait ClientArea
                 ])];
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: could not render the access banner: ' . $e->getMessage());
+            Log::warning('Paywarr: could not render the access banner: ' . $e->getMessage());
         }
 
         return [];

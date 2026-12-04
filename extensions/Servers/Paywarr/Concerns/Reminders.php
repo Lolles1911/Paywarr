@@ -48,7 +48,7 @@ trait Reminders
                     $sent[$service->id] = $done;
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: reminders for service ' . $service->id . ' not sent, will retry: ' . $e->getMessage());
+                Log::warning('Paywarr: reminders for service ' . $service->id . ' not sent, will retry: ' . $e->getMessage());
             }
         }
 
@@ -118,7 +118,7 @@ trait Reminders
             }
         }
         if ($done) {
-            Log::info('Wizarr: service ' . $service->id . ' reminded: ' . implode(', ', $done) . '.');
+            Log::info('Paywarr: service ' . $service->id . ' reminded: ' . implode(', ', $done) . '.');
         }
 
         return $done;

@@ -305,7 +305,7 @@ trait Requests
                 return $fn();
             } catch (Throwable $e) {
                 $data['errors']++;
-                Log::warning('Wizarr: Requests tab: ' . $e->getMessage());
+                Log::warning('Paywarr: Requests tab: ' . $e->getMessage());
 
                 return $empty;
             }
@@ -386,7 +386,7 @@ trait Requests
             $receipt = $this->requestSeerr($source)->createRequest((int) $source['user'], $type, $tmdb, $seasons);
         } catch (SeerrException|WizarrException $e) {
             $status = $e instanceof SeerrException ? $e->status : $e->status;
-            Log::info('Wizarr: request by service ' . $serviceId . ' refused: ' . $e->getMessage());
+            Log::info('Paywarr: request by service ' . $serviceId . ' refused: ' . $e->getMessage());
             throw new DisplayException(match (true) {
                 $status === 409 => self::t('That has already been requested.'),
                 $status === 403 || $status === 429 => self::t('You can\'t request more right now: your limit is used, or requests are off for your account.'),

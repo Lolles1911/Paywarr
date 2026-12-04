@@ -69,7 +69,7 @@ trait Anniversary
                 $user->properties()->updateOrCreate(['key' => self::PROP_ANNIVERSARY], ['name' => 'Anniversaries celebrated', 'value' => (string) $milestone]);
                 $thanked[] = $userId;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: anniversary of user ' . $userId . ' not celebrated, will retry: ' . $e->getMessage());
+                Log::warning('Paywarr: anniversary of user ' . $userId . ' not celebrated, will retry: ' . $e->getMessage());
             }
         }
 

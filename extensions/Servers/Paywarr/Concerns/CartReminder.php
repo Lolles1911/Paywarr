@@ -64,7 +64,7 @@ trait CartReminder
                 $this->setProperty($service, self::PROP_CART_REMINDED, 'Reminded of the unpaid order', (string) ($count + 1));
                 $sent[] = (int) $service->id;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: order ' . $service->id . ' not reminded: ' . $e->getMessage());
+                Log::warning('Paywarr: order ' . $service->id . ' not reminded: ' . $e->getMessage());
             }
         }
 

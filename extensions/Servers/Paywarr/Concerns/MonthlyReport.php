@@ -27,7 +27,7 @@ trait MonthlyReport
         try {
             $this->saveMonthlyReport($this->monthlyReport($previous, $now));
         } catch (Throwable $e) {
-            Log::warning('Wizarr: monthly report for ' . $previous . ' not made, will retry: ' . $e->getMessage());
+            Log::warning('Paywarr: monthly report for ' . $previous . ' not made, will retry: ' . $e->getMessage());
 
             return null;
         }

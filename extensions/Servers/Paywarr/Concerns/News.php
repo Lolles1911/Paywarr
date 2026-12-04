@@ -40,14 +40,14 @@ trait News
         if ($items === null) {
             $tracearr = $this->tracearrOrAny();
             if ($tracearr === null) {
-                Log::info('Wizarr: "New on the server" needs Tracearr on a Wizarr server.');
+                Log::info('Paywarr: "New on the server" needs Tracearr on a Wizarr server.');
 
                 return null;
             }
             try {
                 $items = $tracearr->recentlyAdded($now - 7 * 86400);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: "New on the server" not sent, Tracearr: ' . $e->getMessage());
+                Log::warning('Paywarr: "New on the server" not sent, Tracearr: ' . $e->getMessage());
                 Cache::forget('paywarr:news:sent');
 
                 return null;
@@ -55,7 +55,7 @@ trait News
         }
         $lists = $this->newsLists($items);
         if (!$lists['movie'] && !$lists['show']) {
-            Log::info('Wizarr: "New on the server": nothing was added this week.');
+            Log::info('Paywarr: "New on the server": nothing was added this week.');
 
             return ['discord' => false, 'mails' => 0];
         }
@@ -78,7 +78,7 @@ trait News
 
             return true;
         } catch (Throwable $e) {
-            Log::warning('Wizarr: announcement not posted in Discord: ' . $e->getMessage());
+            Log::warning('Paywarr: announcement not posted in Discord: ' . $e->getMessage());
 
             return false;
         }
@@ -137,7 +137,7 @@ trait News
                 $sent++;
             }
         }
-        Log::info('Wizarr: "New on the server" mailed to ' . $sent . ' customer(s).');
+        Log::info('Paywarr: "New on the server" mailed to ' . $sent . ' customer(s).');
 
         return $sent;
     }

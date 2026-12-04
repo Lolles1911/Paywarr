@@ -124,6 +124,6 @@ trait Plex
             throw new RuntimeException('That share is no longer on your Plex server.');
         }
         $plex->unshare($shareId);
-        Log::info('Wizarr: Plex share of ' . $who . ' removed in Paywarr → Plex.');
+        Log::info('Paywarr: Plex share of ' . $who . ' removed in Paywarr → Plex.');
     }
 }

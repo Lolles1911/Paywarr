@@ -1,4 +1,4 @@
-"""A stand-in for Silo's native API v2, served by stub_wizarr.py under /silo.
+"""A stand-in for Silo's native API v2, served by stub_server.py under /silo.
 
 Written from Silo's own contract (contracts/api/v2/openapi.json, its
 fixtures, docs/invitations-api.md, docs/admin-users-api.md,

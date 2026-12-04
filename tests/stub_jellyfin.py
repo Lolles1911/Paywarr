@@ -1,4 +1,4 @@
-"""A stand-in for Jellyfin's and Emby's API, served by stub_wizarr.py under
+"""A stand-in for Jellyfin's and Emby's API, served by stub_server.py under
 /jellyfin and /emby: the calls Paywarr's own invitations make (OwnClient).
 
 From Jellyfin 10.10 and Emby 4.8's API: the key in X-Emby-Token (or

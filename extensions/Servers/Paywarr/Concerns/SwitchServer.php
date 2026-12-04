@@ -162,7 +162,7 @@ trait SwitchServer
             $this->mediaOptionConfig($service)[2]->update(['config_value_id' => (int) $value]);
             $service->unsetRelation('configs');
         } else {
-            $this->setProperty($service, self::PROP_SERVERS, 'Wizarr media servers', $value);
+            $this->setProperty($service, self::PROP_SERVERS, 'Media servers', $value);
         }
         $this->upgradeServer($service, $settings, ExtensionHelper::getServiceProperties($service));
         self::logAdmin($service->user, (int) $service->id, 'Changed media server to ' . $choices[$choice][0] . ' (customer)', 'customer');
@@ -199,7 +199,7 @@ trait SwitchServer
                 $ext->upgradeServer($service, $settings, ExtensionHelper::getServiceProperties($service));
                 $done[] = (int) $service->id;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: the move of service ' . $service->id . ' not finished, will retry: ' . $e->getMessage());
+                Log::warning('Paywarr: the move of service ' . $service->id . ' not finished, will retry: ' . $e->getMessage());
             }
         }
 

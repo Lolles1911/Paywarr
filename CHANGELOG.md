@@ -3,6 +3,24 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.13.0 (2026-12-04)
+
+- **An alert when the shop is answering errors.** When 5 or more pages answer
+  500 within 10 minutes, Paywarr posts once to the alert Discord webhook (the
+  last page and the kind of error, never anything secret), and once more when
+  pages have answered normally for 30 minutes. **Paywarr → Checks** lists the
+  errors of the last 24 hours, also without a webhook.
+- **The Docker health check reads the front page.** Unraid and `docker ps` show
+  the container as unhealthy while the front page answers an error (before,
+  a working `/status` page made it look healthy). Maintenance mode counts as
+  healthy.
+- **Fix:** Paywarr → Checks lost its other rows when accounts shared an email
+  address.
+- **Wizarr left-overs:** log lines start with "Paywarr:", and service details
+  in the admin say "Media server" instead of "Wizarr" (their stored keys stay,
+  so nothing else changes). The tests' media server stand-in has a neutral
+  name.
+
 ## 2.12.1 (2026-12-04)
 
 - **A missing theme no longer takes the shop down.** When the theme chosen

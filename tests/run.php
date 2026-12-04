@@ -2,7 +2,7 @@
 
 /**
  * Drives the extension through a subscription's whole life against
- * stub_wizarr.py. Start it with ./run.sh, which also starts the stub.
+ * stub_server.py. Start it with ./run.sh, which also starts the stub.
  */
 
 declare(strict_types=1);
@@ -11,9 +11,10 @@ require __DIR__ . '/shims.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/WizarrException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Security/Emails.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Security/Security.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Security/PageErrors.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Admin/PaywarrMenu.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaAccessClient.php';
-require __DIR__ . '/WizarrStubClient.php';
+require __DIR__ . '/StubClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/DiscordException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/DiscordClient.php';
@@ -155,7 +156,7 @@ class TestWizarr extends Wizarr
 {
     public static array $additionalServers = [];
 
-    private ?\Paymenter\Extensions\Servers\Wizarr\WizarrStubClient $stub = null;
+    private ?\Paymenter\Extensions\Servers\Wizarr\StubClient $stub = null;
 
     public function backendKind(): string
     {
@@ -170,7 +171,7 @@ class TestWizarr extends Wizarr
             return parent::primaryClient();
         }
 
-        return $this->stub ??= new \Paymenter\Extensions\Servers\Wizarr\WizarrStubClient(
+        return $this->stub ??= new \Paymenter\Extensions\Servers\Wizarr\StubClient(
             (string) $this->config('host'),
             (string) $this->config('api_key'),
         );
@@ -296,7 +297,7 @@ function grantProp($serviceOrProperties, string $name): ?string
 function legacySubscription(array $settings, string $username = 'mette', int $id = 1): Service
 {
     global $STUB;
-    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\WizarrStubClient($STUB . '/', 'stub-key'))->createInvitation([
+    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\StubClient($STUB . '/', 'stub-key'))->createInvitation([
         'server_ids' => array_map('intval', is_array($settings['server_ids']) ? $settings['server_ids'] : explode(',', $settings['server_ids'])),
         'duration' => 'unlimited',
         'unlimited' => false,
@@ -2115,7 +2116,7 @@ test('media: Emby added to the product later is not handed out for free', functi
 test('media: a pre-1.11 link withdrawn when overdue comes back for the same server only', function () {
     // Never redeemed, overdue, and the product has Emby by the time they pay.
     global $STUB;
-    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\WizarrStubClient($STUB . '/', 'stub-key'))->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false]);
+    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\StubClient($STUB . '/', 'stub-key'))->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false]);
     $service = service(3);
     foreach (['wizarr_invitation_id' => (string) $invitation['id'], 'wizarr_invite_code' => $invitation['code'], 'wizarr_invite_url' => 'https://join.example.com/j/' . $invitation['code']] as $key => $value) {
         $service->properties()->updateOrCreate(['key' => $key], ['name' => $key, 'value' => $value]);
@@ -2304,7 +2305,7 @@ test('alerts: failing suspensions and an unreachable Wizarr are reported', funct
     $problems = ext()->healthProblems(['failed' => 1, 'errors' => [7 => 'Wizarr answered 503']], []);
     ok(str_contains($problems[0] ?? '', '#7') && str_contains($problems[0], 'still have access') && str_contains($problems[0], '503'), 'failing suspension: ' . json_encode($problems));
     $down = ext(['host' => 'http://127.0.0.1:1'])->healthProblems([], []);
-    ok(count($down) === 1 && str_starts_with($down[0], 'Wizarr cannot be reached'), 'Wizarr down: ' . json_encode($down));
+    ok(count($down) === 1 && str_starts_with($down[0], 'The media server cannot be reached'), 'Wizarr down: ' . json_encode($down));
     $many = ext()->healthProblems(['errors' => array_fill_keys(range(1, 8), 'x')], []);
     ok(str_contains($many[0], '#1, #2, #3, #4, #5 and 3 more'), 'long lists are cut: ' . $many[0]);
 });
@@ -5770,6 +5771,98 @@ test('settings page: secrets are never filled into the form', function () {
     $code = file_get_contents(__DIR__ . '/../extensions/Servers/Paywarr/Admin/Pages/PaywarrSettings.php');
     ok(str_contains($code, 'Wizarr::secretKeys(), true)') && str_contains($code, '$fill[$name] = null;'), 'secrets left empty');
     ok(in_array('plex_token', \Paymenter\Extensions\Servers\Wizarr\Wizarr::secretKeys(), true), 'the Plex token is a secret');
+});
+
+/* ---------- pages answering 500 (2.13.0) ---------- */
+
+test('page errors: the kind of error is kept, never a secret', function () {
+    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    same('InvalidArgumentException: View [home] not found. (View: /app/themes/default/views/x.blade.php)',
+        $pe::describe(new InvalidArgumentException("View [home] not found.\n (View: /app/themes/default/views/x.blade.php)")), 'the message, on one line');
+    $d = $pe::describe(new RuntimeException('GET https://user:hunter2@api.example.com/x?api_key=s3cret&a=1 failed; token=abc123 password: "p w" Bearer eyJhbGci'));
+    foreach (['hunter2', 's3cret', 'abc123', 'p w', 'eyJhbGci'] as $secret) {
+        ok(!str_contains($d, $secret), 'no ' . $secret . ' in: ' . $d);
+    }
+    ok(str_contains($d, 'api.example.com/x'), 'the host and path stay');
+    same('PDOException: a database error (the details are in the log)', $pe::describe(new PDOException("SQLSTATE[HY000] insert into users values ('a@b.c', 'hash')")), 'no SQL');
+    ok(mb_strlen($pe::describe(new RuntimeException(str_repeat('x', 500)))) < 230, 'shortened');
+});
+
+test('page errors: a 500 is remembered by its route pattern; other answers are not', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $route = new class { public function uri() { return 'reset-password/{token}'; } };
+    $request = new class($route) {
+        public function __construct(private $route) {}
+        public function route() { return $this->route; }
+        public function method() { return 'get'; }
+        public function path() { return 'reset-password/0123456789abcdef0123'; }
+    };
+    $answer = fn (int $code) => new class($code) { public function __construct(private int $code) {} public function getStatusCode() { return $this->code; } };
+    $pe::handled($request, $answer(200));
+    $pe::handled($request, $answer(404));
+    $pe::handled($request, $answer(503));
+    same([], $pe::recent(60), 'only 500 counts');
+    $pe::handled($request, $answer(500));
+    $kept = $pe::recent(60);
+    same(1, count($kept), 'one');
+    same(['GET', '/reset-password/{token}', 'No error was reported'], [$kept[0]['method'], $kept[0]['path'], $kept[0]['error']], 'the pattern, not the token');
+    $pe::record('GET', '/', 'old', time() - 90000);
+    same(1, count($pe::recent(86400)), 'older than a day: gone');
+    for ($i = 0; $i < 60; $i++) {
+        $pe::record('GET', '/', 'x');
+    }
+    same(50, count($pe::recent(86400)), 'at most 50 kept');
+});
+
+test('page errors: one alert at 5 in 10 minutes, quiet meanwhile, "normal again" after 30 quiet minutes', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $w = ext(['alert_webhook' => WEBHOOK]);
+    $t = time();
+    $sent = [];
+    for ($i = 0; $i < 4; $i++) {
+        $pe::record('GET', '/', 'InvalidArgumentException: View [home] not found.', $t - 60);
+    }
+    same(null, $w->reportPageErrors(recorder($sent), $t), '4 errors: nothing');
+    $pe::record('GET', '/login', 'InvalidArgumentException: View [home] not found.', $t - 30);
+    $posted = (string) $w->reportPageErrors(recorder($sent), $t);
+    ok(str_contains($posted, '5 pages answered 500') && str_contains($posted, 'GET /login (InvalidArgumentException'), 'posted: ' . $posted);
+    same(1, count($sent), 'sent once');
+    same([], $sent[0][2]['allowed_mentions']['parse'], 'no pings');
+    $pe::record('GET', '/', 'x', $t + 60);
+    same(null, $w->reportPageErrors(recorder($sent), $t + 120), 'still failing: quiet');
+    same(null, $w->reportPageErrors(recorder($sent), $t + 1200), 'quiet for 18 minutes: still waiting');
+    ok(str_contains((string) $w->reportPageErrors(recorder($sent), $t + 60 + 1801), 'answer normally again'), 'after 30 quiet minutes');
+    same(2, count($sent), 'two messages in all');
+    same(null, ext([])->reportPageErrors(recorder($sent), $t + 7200), 'nothing more');
+});
+
+test('page errors: without a webhook nothing is sent, and Checks lists them', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    for ($i = 0; $i < 5; $i++) {
+        $pe::record('GET', '/', 'InvalidArgumentException: View [home] not found.');
+    }
+    $sent = [];
+    ok(ext([])->reportPageErrors(recorder($sent)) !== null, 'noticed');
+    same([], $sent, 'but nothing sent');
+    $rows = ext([])->adminHealth([], [], [], []);
+    $row = array_values(array_filter($rows, fn ($r) => str_contains($r['what'], 'answered an error (500)')))[0] ?? null;
+    ok($row !== null && $row['level'] === 'error' && str_contains($row['detail'], 'View [home] not found'), 'in Checks: ' . json_encode($row));
+});
+
+test('Checks: accounts sharing an address no longer replace the other rows', function () {
+    $code = file_get_contents(__DIR__ . '/../extensions/Servers/Paywarr/Concerns/Admin.php');
+    ok(!str_contains($code, 'Emails::conflicts() as $address => $rows)'), 'the loop has its own variable');
+});
+
+test('Docker: the health check reads the front page (500 is unhealthy, maintenance 503 is not)', function () {
+    $file = __DIR__ . '/../docker/Dockerfile';
+    ok(str_contains((string) file_get_contents($file), 'CMD ["paywarr-healthcheck"]'), 'the image uses it');
+    $script = (string) file_get_contents(__DIR__ . '/../docker/healthcheck.sh');
+    ok(str_contains($script, '200 | 503) exit 0'), 'only 200 and 503 are healthy');
+    ok(!str_contains($script, '/status'), 'no fallback to /status');
 });
 
 /* ---------- summary ---------- */

@@ -91,7 +91,7 @@ trait Discord
         }
 
         if (!$this->discordConfigured($serverSettings)) {
-            Log::warning('Wizarr: a product requires Discord membership, but the Discord settings on the server are incomplete.');
+            Log::warning('Paywarr: a product requires Discord membership, but the Discord settings on the server are incomplete.');
 
             throw new DisplayException(self::t('This product is temporarily unavailable. Please contact us.'));
         }
@@ -103,7 +103,7 @@ trait Discord
         try {
             $member = $this->discord($serverSettings)->isMember((string) $serverSettings['discord_guild_id'], $discordId);
         } catch (DiscordException $e) {
-            Log::warning('Wizarr: Discord membership check failed: ' . $e->getMessage());
+            Log::warning('Paywarr: Discord membership check failed: ' . $e->getMessage());
 
             throw new DisplayException(self::t('We can\'t check your Discord membership right now. Please try again shortly.'));
         }
@@ -133,7 +133,7 @@ trait Discord
                     $this->reconcileDiscordMembership(Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->with(['product.server', 'properties'])->get());
                 }
             } catch (DiscordException $e) {
-                Log::warning('Wizarr: Discord membership check failed: ' . $e->getMessage());
+                Log::warning('Paywarr: Discord membership check failed: ' . $e->getMessage());
                 $error = true;
             }
         }
@@ -204,7 +204,7 @@ trait Discord
         try {
             $this->syncRolesForUser($user);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: Discord roles for user ' . $user->id . ' not updated after linking, will retry: ' . $e->getMessage());
+            Log::warning('Paywarr: Discord roles for user ' . $user->id . ' not updated after linking, will retry: ' . $e->getMessage());
         }
 
         return $this->backToDiscordPage(self::t('Discord connected as :name.', ['name' => $name]), 'success');
@@ -220,7 +220,7 @@ trait Discord
             try {
                 $this->syncDiscordRoles($discordId, [], $this->grantedRoles($user));
             } catch (Throwable $e) {
-                Log::warning('Wizarr: could not remove Discord roles on disconnect: ' . $e->getMessage());
+                Log::warning('Paywarr: could not remove Discord roles on disconnect: ' . $e->getMessage());
             }
         }
         $user->properties()->whereIn('key', [self::PROP_DISCORD_ID, self::PROP_DISCORD_NAME, self::PROP_DISCORD_ROLES])->delete();
@@ -250,7 +250,7 @@ trait Discord
         try {
             return $isMember($discordId) ? 'allow' : 'join';
         } catch (DiscordException $e) {
-            Log::warning('Wizarr: Discord membership check for the shop failed: ' . $e->getMessage());
+            Log::warning('Paywarr: Discord membership check for the shop failed: ' . $e->getMessage());
 
             return 'unavailable';
         }
@@ -337,7 +337,7 @@ trait Discord
                 $discord->addRole($guild, $discordId, $role);
                 $granted[] = $role;
             } catch (DiscordException $e) {
-                Log::warning('Wizarr: could not give Discord role ' . $role . ': ' . $e->getMessage());
+                Log::warning('Paywarr: could not give Discord role ' . $role . ': ' . $e->getMessage());
             }
         }
 
@@ -349,7 +349,7 @@ trait Discord
                 $discord->removeRole($guild, $discordId, $role);
             } catch (DiscordException $e) {
                 $granted[] = $role; // still there; try again next hour
-                Log::warning('Wizarr: could not take back Discord role ' . $role . ': ' . $e->getMessage());
+                Log::warning('Paywarr: could not take back Discord role ' . $role . ': ' . $e->getMessage());
             }
         }
 
@@ -398,7 +398,7 @@ trait Discord
                 $this->syncRolesForUser($service->user, $service, $active);
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: Discord roles for service ' . $service->id . ' not updated, will retry: ' . $e->getMessage());
+            Log::warning('Paywarr: Discord roles for service ' . $service->id . ' not updated, will retry: ' . $e->getMessage());
         }
     }
 
@@ -451,7 +451,7 @@ trait Discord
             try {
                 $member = $known[$key] ??= (bool) $isMember($serverSettings, $discordId);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: Discord membership of service ' . $service->id . ' not checked: ' . $e->getMessage());
+                Log::warning('Paywarr: Discord membership of service ' . $service->id . ' not checked: ' . $e->getMessage());
 
                 continue;
             }
@@ -471,7 +471,7 @@ trait Discord
                     if ($service->status === 'suspended' && !$this->hasOverdueInvoice($service)) {
                         $unsuspend($service);
                         $notify($service->user, 'reopened', $replace);
-                        Log::info('Wizarr: service ' . $service->id . ' opened again: the customer is back on the Discord.');
+                        Log::info('Paywarr: service ' . $service->id . ' opened again: the customer is back on the Discord.');
                         $done[$service->id] = 'reopened';
                     }
                 }
@@ -486,7 +486,7 @@ trait Discord
             if (!$leftAt && $grace > 0) {
                 $this->setProperty($service, self::PROP_DISCORD_LEFT, 'Discord: left at', (string) $now);
                 $notify($service->user, 'warning', $replace);
-                Log::info('Wizarr: service ' . $service->id . ': the customer left the Discord; warned.');
+                Log::info('Paywarr: service ' . $service->id . ': the customer left the Discord; warned.');
                 $done[$service->id] = 'warned';
 
                 continue;
@@ -496,7 +496,7 @@ trait Discord
                 $this->setProperty($service, self::PROP_DISCORD_SUSPENDED, 'Discord: suspended for leaving', '1');
                 $suspend($service);
                 $notify($service->user, 'suspended', $replace);
-                Log::info('Wizarr: service ' . $service->id . ' suspended: the customer left the Discord.');
+                Log::info('Paywarr: service ' . $service->id . ' suspended: the customer left the Discord.');
                 $done[$service->id] = 'suspended';
             }
         }
@@ -537,12 +537,12 @@ trait Discord
         try {
             \App\Models\Notification::create(['user_id' => $user->id, 'title' => $title, 'body' => $body, 'url' => $url]);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: notification for user ' . $user->id . ' not created: ' . $e->getMessage());
+            Log::warning('Paywarr: notification for user ' . $user->id . ' not created: ' . $e->getMessage());
         }
         try {
             $this->sendMail((string) $user->email, $title, $this->mailLayout($title, $this->paragraphs($body), $url ? [$parts['button'], $url] : null), (int) $user->id, 'essential', $id);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: mail to user ' . $user->id . ' not sent: ' . $e->getMessage());
+            Log::warning('Paywarr: mail to user ' . $user->id . ' not sent: ' . $e->getMessage());
         }
     }
 
@@ -561,7 +561,7 @@ trait Discord
             try {
                 $this->syncRolesForUser($user);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: Discord roles for user ' . $user->id . ' not updated: ' . $e->getMessage());
+                Log::warning('Paywarr: Discord roles for user ' . $user->id . ' not updated: ' . $e->getMessage());
             }
         }
     }
@@ -650,11 +650,11 @@ trait Discord
             $user->forceFill(['email_verified_at' => now()])->save();
             $user->properties()->updateOrCreate(['key' => self::PROP_DISCORD_ID], ['name' => 'Discord ID', 'value' => $discordId]);
             $user->properties()->updateOrCreate(['key' => self::PROP_DISCORD_NAME], ['name' => 'Discord', 'value' => (string) ($account->getNickname() ?: $discordId)]);
-            Log::info('Wizarr: created Paymenter user ' . $user->id . ' from Discord account ' . $discordId . '.');
+            Log::info('Paywarr: created Paymenter user ' . $user->id . ' from Discord account ' . $discordId . '.');
             try {
                 $this->syncRolesForUser($user);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: Discord roles for new user ' . $user->id . ' not updated, will retry: ' . $e->getMessage());
+                Log::warning('Paywarr: Discord roles for new user ' . $user->id . ' not updated, will retry: ' . $e->getMessage());
             }
         }
 
