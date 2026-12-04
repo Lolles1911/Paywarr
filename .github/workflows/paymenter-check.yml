@@ -16,7 +16,9 @@ on:
         required: false
   push:
     branches: [main]
-    paths: ['docker/**', '.github/workflows/paymenter-check.yml']
+    paths: ['docker/**', 'tools/**', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
+  pull_request:
+    paths: ['docker/**', 'tools/**', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
 
 permissions:
   contents: write
@@ -40,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
-          if [ "${{ github.event_name }}" = push ]; then
+          if [ "${{ github.event_name }}" = push ] || [ "${{ github.event_name }}" = pull_request ]; then
             version="$pinned"
           else
             version="${IN_PAYMENTER:-$(git ls-remote --tags --sort=-v:refname https://github.com/Paymenter/Paymenter 'v*' | grep -v '\^{}' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)}"
@@ -92,9 +94,11 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.49.1 >/dev/null
           npx playwright install --with-deps chromium >/dev/null
           bash docker/smoke-test.sh paywarr:check 2>&1 | tee smoke.log
+          bash docker/auth-test.sh paywarr:check sqlite 2>&1 | tee -a smoke.log
+          bash docker/auth-test.sh paywarr:check mariadb 2>&1 | tee -a smoke.log
 
       - name: 'Passed: remember the version'
-        if: steps.which.outputs.skip == 'false' && success() && github.event_name != 'push'
+        if: steps.which.outputs.skip == 'false' && success() && github.event_name != 'push' && github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           v="${{ steps.which.outputs.version }}"; v="${v#v}"
@@ -109,7 +113,7 @@ jobs:
           echo "Paymenter $v passed." >> "$GITHUB_STEP_SUMMARY"
 
       - name: 'Failed: say so in an issue'
-        if: failure() && steps.which.outputs.skip == 'false'
+        if: failure() && steps.which.outputs.skip == 'false' && github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           v="${{ steps.which.outputs.version }}"

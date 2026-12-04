@@ -972,6 +972,16 @@ trait Admin
         $add = function (string $level, string $what, string $detail, string $where = '') use (&$rows) {
             $rows[] = compact('level', 'what', 'detail', 'where');
         };
+        // Accounts sharing an email address apart from case (sign-ins with them are refused).
+        try {
+            foreach (\Paymenter\Extensions\Servers\Wizarr\Security\Emails::conflicts() as $address => $rows) {
+                $add('error', 'Several accounts share the email address ' . $address,
+                    'Accounts ' . implode(', ', array_map(fn ($r) => '#' . $r['id'] . ' (' . $r['email'] . ')', $rows)) . '. A sign-in with another case than the stored one is refused, so nobody lands in the wrong account. Give one of them another address under Users; nothing is merged or deleted by itself.', 'page:users');
+            }
+        } catch (\Throwable $e) {
+            // No users table to read.
+        }
+
         $byServer = [];
         foreach ($inventory as $backend) {
             foreach ($backend['paymenter'] as $id => $name) {

@@ -103,6 +103,11 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.49.1
           npx playwright install --with-deps chromium
           bash src/docker/smoke-test.sh paywarr:release-candidate
+          # Sign-in and session regression tests (2.11.1+), on SQLite and MariaDB.
+          if [ -f src/docker/auth-test.sh ]; then
+            bash src/docker/auth-test.sh paywarr:release-candidate sqlite
+            bash src/docker/auth-test.sh paywarr:release-candidate mariadb
+          fi
           docker pull ghcr.io/lolles1911/paywarr:latest
           bash docker/upgrade-test.sh ghcr.io/lolles1911/paywarr:latest paywarr:release-candidate
 

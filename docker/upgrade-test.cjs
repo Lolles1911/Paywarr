@@ -14,6 +14,9 @@ const { chromium } = require('playwright');
     await page.waitForURL(url => url.pathname !== '/login');
     assert.equal((await page.goto(base + '/admin')).status(), 200);
     assert.equal(new URL(page.url()).pathname, '/admin');
+    // Images with the sign-in fixes (2.11.1+) say who is signed in when started with PAYWARR_TEST_WHOAMI=1.
+    const who = await page.request.get(base + '/paywarr-test/whoami');
+    if (who.status() === 200) assert.equal((await who.json()).user, 1, 'signed in as the admin (user 1)');
   } finally {
     await browser.close();
   }

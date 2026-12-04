@@ -3,6 +3,31 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.11.1 (2026-12-04)
+
+Security fix. See [Sign-in and session security](docs/sign-in-security.md).
+
+- **An admin could end up signed in as another account.** When a sign-in had
+  been idle for 2 hours, Paymenter took the browser's "remember me" cookie
+  instead, even when it belonged to another account (for example a customer
+  account with the same email address in another case), and switched to that
+  account: the Admin link disappeared and `/admin` answered 403. A session or
+  cookie of another account now signs the browser out instead of switching.
+  Signing in replaces an older "remember me" of the browser, and signing out
+  deletes it.
+- **One account per email address.** Addresses are trimmed and kept in lower
+  case, and an address can't be registered or changed to one another account
+  has in another case. Sign-in, "forgot password", registration and the
+  account page ignore case on SQLite and MariaDB alike.
+- **Existing accounts that share an address** apart from case are kept as
+  they are (nothing is merged, deleted or changed) and listed under
+  **Paywarr → Checks** and by `php artisan paywarr:emails`. A sign-in that
+  can't tell them apart is refused.
+- Impersonation now also ends on `/admin` itself.
+- Docker: the container trims and lower-cases the other addresses at start.
+  New sign-in and session tests run on SQLite and MariaDB, including a
+  container restart, before an image is published.
+
 ## 2.11.0 (2026-12-02)
 
 - Media operations shows Sonarr and Radarr queue issues, disk space and a capacity forecast based on daily measurements.

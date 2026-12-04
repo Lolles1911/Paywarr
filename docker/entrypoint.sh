@@ -52,6 +52,8 @@ chmod 700 /app/var
 run() { su-exec nginx:nginx php artisan "$@"; }
 run migrate --seed --force
 run optimize:clear >/dev/null
+# Email addresses: trimmed and in lower case; accounts that share one apart from case are only reported.
+run paywarr:emails --fix || echo "Paywarr: the email address check did not run." >&2
 # APP_URL: Paymenter's name and address (as "php artisan app:init" would), while
 # Paymenter still has its own default address (http://localhost) or none.
 if [ -n "$APP_URL" ]; then
