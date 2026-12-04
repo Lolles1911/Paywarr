@@ -62,7 +62,7 @@ class PlexClient
     /**
      * The accepted shares of the server with $machine: who it is shared with.
      *
-     * @return list<array{share_id: string, user_id: string, username: string, email: string, all_libraries: bool, libraries: int}>
+     * @return list<array{share_id: string, user_id: string, username: string, email: string, all_libraries: bool, libraries: int, library_ids: list<int>}>
      */
     public function shares(string $machine): array
     {
@@ -79,6 +79,7 @@ class PlexClient
                 'email' => mb_strtolower(mb_substr((string) ($invited['email'] ?? $share['invitedEmail'] ?? ''), 0, 190)),
                 'all_libraries' => !empty($share['allLibraries']),
                 'libraries' => is_array($share['libraries'] ?? null) ? count($share['libraries']) : 0,
+                'library_ids' => array_values(array_filter(array_map(fn ($l) => is_array($l) ? (int) ($l['id'] ?? 0) : 0, is_array($share['libraries'] ?? null) ? $share['libraries'] : []))),
             ];
         }
 

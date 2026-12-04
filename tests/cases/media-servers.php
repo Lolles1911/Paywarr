@@ -637,6 +637,80 @@ test('own Plex: Paywarr invites, revokes and reopens only the subscription share
     same([501, 502, 503], $shareIds(), 'only Paywarr access is removed');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/')), 'no Wizarr requests');
 });
+test('own Plex: friends shared outside Paywarr are taken in, can be linked, paused and removed', function () {
+    \App\Models\Property::$rows = [];
+    $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
+    $ext = ext($config);
+    $server = (object) ['id' => 7, 'name' => 'Plex', 'settings' => $config];
+    $users = fn () => array_column($ext->adminInventory([$server], [])[0]['users'], null, 'username');
+    $found = $users();
+    same(['anna', 'freeloader'], array_keys($found), 'the friends of this server, not of another, never the owner');
+    same([null, null], [$found['anna']['owner'], $found['freeloader']['owner']], 'without a subscription');
+    ok(strtotime((string) $found['anna']['created']) > time() - 60, 'taken in now: the free-access grace starts today');
+    $before = count(\App\Models\Property::$rows);
+    $again = $users();
+    same([$found['anna']['id'], $found['freeloader']['id']], [$again['anna']['id'], $again['freeloader']['id']], 'the same IDs next time');
+    $service = service();
+    $settings = ownSettings(['library_ids' => ['202']]);
+    same('anna (Plex)', $ext->adminLinkUser($service, (int) $found['anna']['id'], [$service]), 'linked to a subscription');
+    $ext->suspendServer($service, $settings, props($service));
+    ok(!in_array(501, array_column(state()['plex']['shares'], 'id'), true), 'unpaid: the old share is removed');
+    $ext->unsuspendServer($service, $settings, props($service));
+    $invite = array_values(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite'))[0]['body']['shared_server'] ?? [];
+    same('anna@example.com', $invite['invited_email'] ?? null, 'paid again: shared again with the same Plex account');
+    ok(($invite['library_section_ids'] ?? []) !== [], 'with libraries (all, as Plex did not say which)');
+    $ext->adminUserAction((int) $found['freeloader']['id'], 'delete');
+    same([], array_values(array_filter(state()['plex']['shares'], fn ($s) => $s['id'] === 502)), 'a friend without a subscription can be removed');
+    ok(!isset($users()['freeloader']), 'and is gone from the list');
+});
+test('Media server users: invite to the shop; a purchase with the same confirmed address takes over the user', function () {
+    \App\Models\Property::$rows = [];
+    \Illuminate\Support\Facades\Mail::$sent = [];
+    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('shop_invites', []);
+    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('cleanup_keep', []);
+    $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
+    $ext = ext($config);
+    $backend = $ext->adminInventory([(object) ['id' => 7, 'name' => 'Plex', 'settings' => $config]], [])[0];
+    $rows = [];
+    foreach ($backend['users'] as $user) {
+        $rows[$user['username']] = $user + ['backend_key' => $backend['key'], 'server_id' => 7];
+    }
+    $owned = ['username' => 'paid', 'id' => 999, 'email' => 'paid@example.com', 'server' => 'Plex', 'owner' => ['service' => 1]] + $rows['anna'];
+    $noMail = ['username' => 'nomail', 'id' => 998, 'email' => ''] + $rows['anna'];
+    [$sent, $skipped] = $ext->inviteToShop([$rows['anna'], $owned, $noMail], keep: true);
+    same(['anna'], $sent, 'mailed: the user without a subscription');
+    same(['paid: has a subscription', 'nomail: no mail address'], $skipped, 'never a user with a subscription, nor one without an address');
+    same(1, count(mailsTo('anna@example.com')), 'one mail');
+    ok(str_contains(mailsTo('anna@example.com')[0]['html'] ?? json_encode(mailsTo('anna@example.com')[0]), 'anna@example.com'), 'it names the address to buy with');
+    ok(isset(\Paymenter\Extensions\Servers\Wizarr\Wizarr::cleanupKeep()[$backend['key'] . '|' . $rows['anna']['id']]), 'kept until they buy');
+    same([[], ['anna: invited already']], $ext->inviteToShop([$rows['anna']]), 'not mailed twice');
+
+    $settings = ownSettings(['library_ids' => ['202']]);
+    $product = (object) ['server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Wizarr'], 'settings' => []];
+    $stranger = service(2, 'anna@example.com');
+    $stranger->product = $product;
+    $ext->createServer($stranger, $settings, $stranger->propertyArray());
+    same(null, grantProp($stranger, 'wizarr_users'), 'an unconfirmed address: not given the user (a normal invitation instead)');
+    ok(isset(\Paymenter\Extensions\Servers\Wizarr\Wizarr::shopInvites()[$backend['key'] . '|' . $rows['anna']['id']]), 'the invitation stays');
+
+    $anna = service(3, 'Anna@Example.com');
+    $anna->product = $product;
+    $anna->user->email_verified_at = '2026-12-01 10:00:00';
+    $before = count(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite'));
+    $ext->createServer($anna, $settings, $anna->propertyArray());
+    same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::shopInvites(), 'confirmed address: the invitation is used');
+    same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::cleanupKeep(), 'and no longer kept: the subscription has it now');
+    same($rows['anna']['id'] . ':anna:plex', grantProp($anna, 'wizarr_users'), 'anna\'s user belongs to the new subscription');
+    same($before, count(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite')), 'no new Plex invitation: the same share');
+});
+test('Silo: an administrator or the owner is never listed', function () {
+    same([true, true, true, false], [
+        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'admin']),
+        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'Owner']),
+        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'user', 'is_owner' => true]),
+        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'user', 'is_owner' => false]),
+    ], 'role admin or owner, or the owner flag');
+});
 test('own: payment makes an invitation that opens in the client area, for that customer only', function () {
     \App\Models\Property::$rows = [];
     $service = service();

@@ -70,7 +70,7 @@ const { chromium } = require('playwright');
   await signIn(page, 'smoke@example.com');
   const paths = fresh ? ['/admin'] : ['/', '/admin', '/admin/extensions', '/admin/settings', '/admin/servers', '/admin/products',
     '/admin/paywarr-overview', '/admin/paywarr-settings', '/admin/paywarr-customers', '/admin/paywarr-invitations', '/admin/paywarr-libraries',
-    '/admin/paywarr-plex', '/admin/paywarr-media-operations', '/admin/paywarr-updates', '/admin/paywarr-checks', '/admin/paywarr-notices'];
+    '/admin/paywarr-plex', '/admin/paywarr-users', '/admin/paywarr-media-operations', '/admin/paywarr-updates', '/admin/paywarr-checks', '/admin/paywarr-notices'];
   for (const path of paths) {
     const r = await page.goto(base + path, { waitUntil: 'networkidle' });
     const status = r ? r.status() : 0;

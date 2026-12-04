@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.16.0',
+    version: '2.17.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -126,6 +126,7 @@ class Wizarr extends Server
     use Concerns\CartReminder;
     use Concerns\Satisfaction;
     use Concerns\Plex;
+    use Concerns\ShopInvites;
 
     /** Wizarr only accepts these lifetimes (in days) for an invitation link. */
     private const LINK_LIFETIMES = [1, 7, 30];
@@ -1359,6 +1360,10 @@ class Wizarr extends Server
         // Bought after a trial: keep the same media server user(s) instead of
         // inviting them again, so their history and "continue watching" stay.
         if (!$this->hasGrants($properties) && !$this->isTrial($settings) && $this->adoptTrialUserQuietly($service)) {
+            $properties = ExtensionHelper::getServiceProperties($service);
+        }
+        // Invited to the shop from Media server users: they keep the user they have.
+        if (!$this->hasGrants($properties) && !$this->isTrial($settings) && $this->adoptInvitedUserQuietly($service, $settings, $properties)) {
             $properties = ExtensionHelper::getServiceProperties($service);
         }
 

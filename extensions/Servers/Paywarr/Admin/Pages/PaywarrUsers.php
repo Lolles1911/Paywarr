@@ -5,7 +5,9 @@ namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
 use App\Exceptions\DisplayException;
 use App\Models\Service;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -16,6 +18,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
@@ -61,7 +64,8 @@ class PaywarrUsers extends Page implements HasTable
                 TextColumn::make('server')->label('Media server')->description(fn (array $record) => $record['backend']),
                 TextColumn::make('owner')->label('Subscription')
                     ->state(fn (array $record) => $record['owner'] ? $record['owner']['customer'] . ' · ' . $record['owner']['product'] . ' #' . $record['owner']['service'] : 'No subscription')
-                    ->description(fn (array $record) => $record['owner'] ? ucfirst($record['owner']['status']) : null)
+                    ->description(fn (array $record) => $record['owner'] ? ucfirst($record['owner']['status'])
+                        : (isset(Wizarr::shopInvites()[$record['backend_key'] . '|' . $record['id']]) ? 'Invited to the shop ' . date('M j', (int) Wizarr::shopInvites()[$record['backend_key'] . '|' . $record['id']]['at']) : null))
                     ->badge(fn (array $record) => !$record['owner'])
                     ->color(fn (array $record) => $record['owner'] ? null : 'warning'),
                 TextColumn::make('state')->label('Status')
@@ -113,6 +117,45 @@ class PaywarrUsers extends Page implements HasTable
                     ->visible(fn () => self::canChange())
                     ->action(fn (array $record) => $this->run(fn () => PaywarrInventory::wizarrFor($this->backend($record))->adminUserAction((int) $record['id'], 'delete'))),
             ])
+            ->toolbarActions([
+                BulkAction::make('bulkInvite')->label('Invite to the shop')->icon('ri-mail-send-line')->visible(fn () => self::canChange())
+                    ->modalHeading('Invite the chosen users to the shop')->modalSubmitActionLabel('Send')
+                    ->modalDescription(fn (Collection $records) => self::count($records) . ' get a mail with the shop. Nothing ends: no deadline, and they keep watching. '
+                        . 'When one buys a subscription for the same media server with the same, confirmed mail address, the subscription takes over their user, with history and settings. '
+                        . 'Users without a mail address, and those invited already, are skipped.'
+                        . (config('settings.mail_must_verify') ? '' : ' Tip: turn on "Must verify email" under Settings → Mail, so customers confirm their address before they buy.'))
+                    ->schema([Toggle::make('keep')->label('Keep them (the clean-up leaves them alone until they buy)')->default(true)])
+                    ->action(function (Collection $records, array $data) {
+                        [$sent, $skipped] = (new Wizarr([]))->inviteToShop($records->all(), (bool) ($data['keep'] ?? false));
+                        Notification::make()->title(count($sent) . ' invited' . ($skipped ? ', ' . count($skipped) . ' skipped' : ''))
+                            ->body($skipped ? implode("\n", array_slice($skipped, 0, 15)) . (count($skipped) > 15 ? "\n…" : '') : null)
+                            ->status($sent ? 'success' : 'warning')->send();
+                        $this->resetTable();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('bulkKeep')->label('Keep')->icon('ri-shield-user-line')->visible(fn () => self::canChange())
+                    ->requiresConfirmation()->modalDescription(fn (Collection $records) => self::count($records) . ' are kept: the clean-up never switches them off or deletes them.')
+                    ->action(fn (Collection $records) => $this->bulkRun($records, 'kept', function (array $record) {
+                        Wizarr::setCleanupKeep($record['backend_key'] . '|' . $record['id'], true);
+                    }))
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('bulkDisable')->label('Disable')->icon('ri-forbid-line')->visible(fn () => self::canChange())
+                    ->requiresConfirmation()->modalDescription(fn (Collection $records) => self::count($records) . ' are switched off. Plex: the share is removed. Kept users are switched off too.')
+                    ->action(fn (Collection $records) => $this->bulkRun($records, 'switched off', fn (array $record) => $record['disabled'] === true ? null
+                        : PaywarrInventory::wizarrFor($this->backend($record))->adminUserAction((int) $record['id'], 'disable')))
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('bulkDelete')->label('Delete')->icon('ri-delete-bin-line')->color('danger')->visible(fn () => self::canChange())
+                    ->requiresConfirmation()->modalHeading('Delete the chosen users')
+                    ->modalDescription(fn (Collection $records) => self::count($records) . ' are deleted on the media servers: ' . self::names($records) . '. Watch history there is lost, and this cannot be undone.')
+                    ->modalSubmitActionLabel('Delete')
+                    ->action(fn (Collection $records) => $this->bulkRun($records, 'deleted', function (array $record) {
+                        PaywarrInventory::wizarrFor($this->backend($record))->adminUserAction((int) $record['id'], 'delete');
+                        Wizarr::forgetShopInvite($record['backend_key'] . '|' . $record['id']);
+                    }))
+                    ->deselectRecordsAfterCompletion(),
+            ])
+            // Users with a subscription are changed on the subscription, one by one.
+            ->checkIfRecordIsSelectableUsing(fn (array $record) => !$record['owner'] && self::canChange())
             ->emptyStateHeading('No users here')
             ->emptyStateDescription('With the filter "Without a subscription", every user on your media servers belongs to a subscription.');
     }
@@ -153,6 +196,45 @@ class PaywarrUsers extends Page implements HasTable
         return $off > 0 ? 'Switched off ' . date('M j', (int) $row['first_seen'] + $off * 86400) : '';
     }
 
+    private static function count(Collection $records): string
+    {
+        return $records->count() === 1 ? '1 user' : $records->count() . ' users';
+    }
+
+    /** "anna, bo, carl", the first 20 names. */
+    private static function names(Collection $records): string
+    {
+        $names = $records->pluck('username')->all();
+
+        return implode(', ', array_slice($names, 0, 20)) . (count($names) > 20 ? ' and ' . (count($names) - 20) . ' more' : '');
+    }
+
+    /** Runs $fn on each chosen user without a subscription; one that fails does not stop the rest. */
+    private function bulkRun(Collection $records, string $done, callable $fn): void
+    {
+        $ok = 0;
+        $failed = [];
+        foreach ($records as $record) {
+            if ($record['owner']) {
+                continue; // never a user that belongs to a subscription
+            }
+            try {
+                $fn($record);
+                $ok++;
+            } catch (Throwable $e) {
+                if (!$e instanceof DisplayException) {
+                    report($e);
+                }
+                $failed[] = $record['username'] . ': ' . $e->getMessage();
+            }
+        }
+        Notification::make()->title($ok . ' ' . $done . ($failed ? ', ' . count($failed) . ' not' : ''))
+            ->body($failed ? implode("\n", array_slice($failed, 0, 15)) . (count($failed) > 15 ? "\n…" : '') : null)
+            ->status($failed ? 'warning' : 'success')->send();
+        PaywarrInventory::forget();
+        $this->resetTable();
+    }
+
     private static function canChange(): bool
     {
         return (bool) Auth::user()?->hasPermission('admin.services.update');
@@ -175,7 +257,7 @@ class PaywarrUsers extends Page implements HasTable
                 if ($search && !str_contains($haystack, strtolower($search))) {
                     continue;
                 }
-                $rows[$backend['key'] . '|' . $user['id']] = $user + ['backend_key' => $backend['key'], 'backend' => PaywarrInventory::label($backend)];
+                $rows[$backend['key'] . '|' . $user['id']] = $user + ['backend_key' => $backend['key'], 'server_id' => (int) $backend['server_id'], 'backend' => PaywarrInventory::label($backend)];
             }
         }
 

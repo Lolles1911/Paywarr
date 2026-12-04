@@ -39,17 +39,78 @@ class PlexAccessClient extends OwnClient
         return $this->plex->shareLibraries($this->machine());
     }
 
+    /**
+     * The Plex accounts on this server: those Paywarr shared with, and the
+     * friends the server was shared with outside Paywarr (before it, or by
+     * hand), which are taken in here so they can be linked to a subscription,
+     * cleaned up or removed like any other user. The owner is never a share.
+     * Without plex.tv, only what Paywarr knows.
+     */
     public function users(): array
     {
+        try {
+            $this->adoptShares($this->plex->shares($this->machine()));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::info('Paywarr: Plex friends from outside Paywarr not read: ' . $e->getMessage());
+        }
         $rows = [];
         foreach ($this->state()['plex_access'] ?? [] as $id => $access) {
             $rows[] = [
-                'id' => (int) $id, 'username' => $access['email'], 'email' => $access['email'],
+                'id' => (int) $id, 'username' => (string) ($access['username'] ?? '') ?: $access['email'], 'email' => $access['email'],
                 'server' => 'Plex', 'server_type' => 'plex', 'enabled' => $access['share'] !== null,
-            ];
+            ] + (isset($access['adopted_at']) ? ['created_at' => date('c', (int) $access['adopted_at'])] : []);
         }
 
         return $rows;
+    }
+
+    /**
+     * Takes in accepted shares Paywarr doesn't know (by share or account),
+     * with the libraries they have (null: all, or Plex didn't say); forgets
+     * taken-in ones that are no longer shared.
+     *
+     * @param  list<array>  $shares  PlexClient::shares()
+     */
+    private function adoptShares(array $shares): void
+    {
+        $machine = $this->machine();
+        $state = $this->state();
+        if ($this->withShares($state, $shares, $machine) === $state) {
+            return; // nothing new: no write
+        }
+        $this->locally(fn (array $state) => [$this->withShares($state, $shares, $machine), null]);
+    }
+
+    /** $state with $shares taken in (see adoptShares). */
+    private function withShares(array $state, array $shares, string $machine): array
+    {
+        $byShare = array_column($shares, null, 'share_id');
+        $knownShares = [];
+        $knownAccounts = [];
+        foreach ($state['plex_access'] ?? [] as $id => $access) {
+            if (isset($access['adopted_at']) && $access['share'] !== null && !isset($byShare[$access['share']])) {
+                unset($state['plex_access'][$id]); // removed on Plex itself
+
+                continue;
+            }
+            if ($access['share'] !== null) {
+                $knownShares[$access['share']] = true;
+            }
+            $knownAccounts[mb_strtolower((string) $access['email'])] = true;
+        }
+        foreach ($shares as $share) {
+            $account = $share['email'] !== '' ? $share['email'] : mb_strtolower($share['username']);
+            if ($account === '' || isset($knownShares[$share['share_id']]) || isset($knownAccounts[$account])) {
+                continue;
+            }
+            $id = (int) ($state['next_invitation'] ?? 1);
+            $state['next_invitation'] = $id + 1;
+            $state['plex_access'][$id] = ['machine' => $machine, 'email' => $account, 'username' => $share['username'], 'share' => $share['share_id'],
+                'libraries' => !$share['all_libraries'] && $share['library_ids'] ? $share['library_ids'] : null, 'adopted_at' => time()];
+            $knownAccounts[$account] = true;
+        }
+
+        return $state;
     }
 
     /** Status of shares issued by Paywarr, including ones yet to be accepted. */
@@ -96,7 +157,9 @@ class PlexAccessClient extends OwnClient
             }
             foreach ($state['plex_access'] ?? [] as $access) {
                 if ($access['email'] === $email) {
-                    throw new WizarrException('This Plex account already has a Paywarr subscription on this server.', 409);
+                    throw new WizarrException(isset($access['adopted_at'])
+                        ? 'This Plex account has this server shared already. Contact us, and we link it to your subscription.'
+                        : 'This Plex account already has a Paywarr subscription on this server.', 409);
                 }
             }
             $machine = $this->machine();
@@ -154,7 +217,9 @@ class PlexAccessClient extends OwnClient
                 if ($access['machine'] !== $this->machine()) {
                     throw new WizarrException('The configured Plex server has changed. Restore the original connection before restoring access.');
                 }
-                $access['share'] = $this->plex->inviteShare($access['machine'], $access['email'], $access['libraries']);
+                // A friend taken in from outside Paywarr without known libraries gets all of them again.
+                $libraries = $access['libraries'] ?? null ?: array_column($this->libraries(), 'id');
+                $access['share'] = $this->plex->inviteShare($access['machine'], $access['email'], $libraries);
             }
             if ($action !== 'enable' && $access['share'] !== null) {
                 $this->plex->revokeShare($access['share']);

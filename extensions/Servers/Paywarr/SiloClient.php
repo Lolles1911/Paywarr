@@ -114,7 +114,7 @@ class SiloClient implements MediaAccessClient
     {
         $rows = [];
         foreach ($this->pages('/api/v2/admin/users') as $account) {
-            if (($account['role'] ?? '') === 'admin') {
+            if (self::isAdmin($account)) {
                 continue;
             }
             $rows[] = [
@@ -471,12 +471,12 @@ class SiloClient implements MediaAccessClient
         for ($attempt = 1; ; $attempt++) {
             if ($account !== null && $path !== '/api/v2/admin/users/' . $account) {
                 [$owner] = $this->requestWithEtag('/api/v2/admin/users/' . $account);
-                if (($owner['role'] ?? '') === 'admin') {
+                if (self::isAdmin($owner)) {
                     throw new WizarrException('Paywarr does not change Silo administrators (account ' . $account . ').', 403);
                 }
             }
             [$current, $etag] = $this->requestWithEtag($path);
-            if ($path === '/api/v2/admin/users/' . $account && ($current['role'] ?? '') === 'admin') {
+            if ($path === '/api/v2/admin/users/' . $account && self::isAdmin($current)) {
                 throw new WizarrException('Paywarr does not change Silo administrators (account ' . $account . ').', 403);
             }
             try {
@@ -489,6 +489,12 @@ class SiloClient implements MediaAccessClient
                 }
             }
         }
+    }
+
+    /** An administrator or the owner: Paywarr never lists, changes or deletes them. */
+    public static function isAdmin(array $account): bool
+    {
+        return in_array(strtolower((string) ($account['role'] ?? '')), ['admin', 'owner'], true) || !empty($account['is_owner']);
     }
 
     /** @return array{0: array, 1: string} the account and its ETag */

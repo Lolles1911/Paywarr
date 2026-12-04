@@ -3,6 +3,26 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.17.0 (2026-12-04)
+
+- **Plex friends you shared with yourself show up.** Under Paywarr → Media
+  server users, Plex friends that have the server shared outside Paywarr are
+  listed like Jellyfin and Silo users: link them to a subscription, keep,
+  disable (removes the share) or delete them.
+  **Note:** from now on they also count for the clean-up and for free access,
+  from the day you update. If you have those turned on and want to keep some
+  friends without a subscription, mark them **Keep** before the clean-up's
+  days have passed.
+- **Several users at once.** Tick users without a subscription on Media server
+  users and choose **Invite to the shop**, **Keep**, **Disable** or
+  **Delete**. Users with a subscription can never be ticked.
+- **Invite to the shop.** A mail with the shop, without a deadline: they keep
+  watching. When one buys with the same, confirmed mail address, the
+  subscription takes over their user with history and settings. See
+  [docs/admin.md](docs/admin.md).
+- **Silo owners are never listed**, like admins, so Paywarr can never switch
+  the owner off or delete them.
+
 ## 2.16.0 (2026-12-04)
 
 - **Christmas calendar: no code needed for discounts, said clearly.** A door
