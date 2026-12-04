@@ -321,7 +321,10 @@ again.
 - **Friend pass**: tick **Friend pass** under Paywarr → Settings. Paying customers
   then have **Friend pass** in their menu: a free week for a friend, once a
   month, and once per friend. After the week the friend's user is deleted
-  unless they bought a subscription with the same mail address.
+  unless they bought a subscription with the same mail address. With
+  Paywarr's own Jellyfin, Emby or Plex connection the friend signs in (or
+  creates an account) with the mail address the pass was sent to before the
+  link opens.
 
 ## Settings
 

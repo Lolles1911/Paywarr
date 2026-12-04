@@ -104,6 +104,9 @@ trait FriendPass
         $title = self::t(':name gave you a week of movies and shows', ['name' => $giver]);
         $body = self::t('Hi :friend! :name gave you a free week on our media server. Create your user with the button; the week starts then. The link works for :days days.', [
             'friend' => $name !== '' ? $name : self::t('there'), 'name' => $giver, 'days' => self::PASS_DAYS]);
+        if ($ext->client() instanceof \Paymenter\Extensions\Servers\Wizarr\OwnClient) { // the client-area link (not Wizarr's own page)
+            $body .= "\n\n" . self::t('First sign in, or create an account, with this mail address (:email): the link opens only for it.', ['email' => $email]);
+        }
         $this->sendMail($email, $title, $this->mailLayout($title, $this->paragraphs($body), [self::t('Create your user'), $url]));
         self::logAdmin($user, (int) $service->id, 'Friend pass given to ' . $email, 'customer');
 

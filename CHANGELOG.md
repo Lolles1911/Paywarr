@@ -3,6 +3,18 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.17.1 (2026-12-04)
+
+- **Fixed: a friend pass link gave "Page not found"** with Paywarr's own
+  Jellyfin, Emby or Plex connection. The link only opened for the owner of the
+  subscription, not for the friend. Now it opens for the friend signed in with
+  the mail address the pass was sent to; without an account they are sent to
+  sign in or create one first, and come back to the link. The friend's user is
+  never put on the giver's subscription. Passes given before the update work
+  too.
+- A link that does not open (used, expired, or another account) says so
+  instead of "Page not found".
+
 ## 2.17.0 (2026-12-04)
 
 - **Plex friends you shared with yourself show up.** Under Paywarr → Media
