@@ -54,6 +54,18 @@ Ending the subscription removes its share.
 
 Use **Paywarr → Plex share audit** to compare Plex shares with subscriptions.
 
+**Friends you shared with yourself.** Plex friends that already have this
+server shared, outside Paywarr, show under **Paywarr → Media server users**
+like Jellyfin and Silo users. Link one to a subscription, keep, disable
+(removes the share) or delete them there. A friend linked to a subscription
+gets the same libraries again after an unpaid period; when Plex did not say
+which libraries they had, they get all of the server's. A friend whose share
+you remove in Plex disappears from the list.
+
+**Administrators and owners are never listed** on any media server (the Plex
+server owner, a Jellyfin or Emby administrator, a Silo admin or owner), so
+Paywarr can never switch them off or delete them.
+
 ## Several direct servers on one subscription
 
 Create a Paywarr connection in **Admin → Servers** for each media server.

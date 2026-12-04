@@ -188,6 +188,11 @@ class TestWizarr extends Wizarr
         return $GLOBALS['STUB'] . '/discord/api/v10';
     }
 
+    protected function wizarrServices(): iterable
+    {
+        return $GLOBALS['TEST_SERVICES'] ?? [];
+    }
+
     protected function plexUrls(): array
     {
         return ['plex_tv' => $GLOBALS['STUB'] . '/plextv', 'clients' => $GLOBALS['STUB'] . '/plexclients'];

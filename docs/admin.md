@@ -79,7 +79,26 @@ when (links are left out).
   for that saved connection.
 - **Media server users:** every user on your media servers with the
   subscription it belongs to; by default those **without one**. Link one to a
-  subscription, disable, enable or delete it.
+  subscription, disable, enable or delete it. Plex friends you shared with
+  yourself are here too. Tick several users (or the box at the top for all on
+  the page) for:
+  - **Invite to the shop:** a mail with the shop. Nothing ends: no deadline,
+    and they keep watching. When one buys a subscription for the same media
+    server with the same mail address, the subscription takes over their user,
+    with history and settings, instead of a new invitation. Only when the
+    customer has **confirmed** that address in Paymenter (or signed up with
+    Discord): anyone can type someone else's address. Otherwise they get a
+    normal invitation, and the customer's log says so; link the user under
+    Customers → Access if it is theirs. Turn on **Must verify email** under
+    Settings → Mail so customers confirm before they buy. **Keep them** (on by
+    default) stops the clean-up until they buy. Users without a mail address,
+    and those invited already, are skipped; the list shows "Invited to the
+    shop" and the date.
+  - **Keep**, **Disable** (Plex: removes the share) and **Delete** (watch
+    history on the server is lost).
+
+  Users with a subscription can never be ticked: change them on their
+  subscription. Administrators and server owners are never listed.
 - **Invitations:** search by customer, product, subscription ID or code.
   **New invitation** lets you select one or more active subscriptions and
   choose whether to email their new links. **Resend email** and **Resend selected**

@@ -155,6 +155,9 @@ namespace App\Models {
 
         public ?int $role_id = null;
 
+        /** Paymenter: set when the customer confirmed their mail address. */
+        public $email_verified_at = null;
+
         /** Paymenter: a role makes an admin. */
         public ?object $role = null;
 
