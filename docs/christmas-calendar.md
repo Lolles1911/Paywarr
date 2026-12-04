@@ -30,7 +30,9 @@ door this year.
   them count. Request top-ups never count.
 - Other customers see the calendar, but its doors stay closed.
 - Door N opens on **December N**. A missed door can still be opened until
-  **December 31**. Dates follow the shop's time zone.
+  **December 31**. Turn off **Missed doors can be opened until December 31**
+  (under Who and which gifts) and a door opens only on its own day; after that
+  it shows as **Missed**, gone for good. Dates follow the shop's time zone.
 - Each door opens once per customer and year. Doors open one at a time per
   customer (a lock), so clicking twice doesn't give twice.
 - Customers find it at `/christmas-calendar`, in the dashboard menu and as a
@@ -48,14 +50,42 @@ door this year.
 | **A surprise** | 2 to 6 of the gifts above, each with a weight; one is drawn each time a customer opens the door (weights 70, 25 and 5 give them 70%, 25% and 5% of the time). |
 | **A greeting** | Only the text. |
 
+## Rarity and the odds
+
+Every gift has a rarity: **Common, Uncommon, Rare, Epic or Legendary**. By
+default it follows the gift's size:
+
+| Gift | Common | Uncommon | Rare | Epic | Legendary |
+|---|---|---|---|---|---|
+| Extra days | 1 | 2-3 | 4-6 | 7-13 | 14+ |
+| Free requests | 1-2 | 3-4 | 5-9 | 10-19 | 20+ |
+| Discount or code (%) | 1-14 | 15-24 | 25-39 | 40-59 | 60+ |
+| A greeting | always | | | | |
+
+**Edit** on a door (or on each gift of a surprise) can choose a rarity
+instead. The customer's page shows **The odds**: the chance of each rarity per
+door, from the plan, the surprises' weights and the gifts that are off. The
+admin page shows the same numbers at the top.
+
+**Door 24 draws only Rare or better** (under Who and which gifts): when door
+24 is a surprise, it draws only its Rare, Epic and Legendary gifts (if it has
+any).
+
+## The page
+
+The customer's page shows how many doors they opened, how many they missed (or
+how many are ready), today's door, a countdown to the next door, **Your
+winnings** (each opened door with what it gave, its rarity, a code, picture
+and link) and The odds. Door 24 is the big Christmas Eve door.
+
 **Gifts that are off** (under Who and which gifts) are never given: a door
 with one gives its greeting and tells the customer the gift is not part of the
 calendar right now, and a surprise never draws it.
 
 **Picture and link:** a picture (PNG, JPEG, GIF or WebP, at most 2 MB) is
 uploaded to Paymenter's public storage (`seasons-calendar/`), and the link must
-start with `http://` or `https://`. Both show in the door once it is opened,
-the link in a new tab.
+start with `http://` or `https://`. Both show under Your winnings once the door
+is opened, the link in a new tab.
 
 The door's text is what the customer sees when the door opens. What a customer
 got is stored on the customer, in their properties: `seasons_calendar_<year>`

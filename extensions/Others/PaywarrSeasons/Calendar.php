@@ -10,7 +10,9 @@ use DateTimeImmutable;
  * CalendarGifts do the reading, writing and giving.
  *
  * Door N opens on December N (the shop's time zone); a door not opened yet
- * can still be opened until December 31. Each door once per customer.
+ * can still be opened until December 31, unless missed doors are off
+ * (rules: catch_up), then only on its own day. Each door once per customer.
+ * Every gift has a rarity, chosen or from its size (rarity()).
  */
 class Calendar
 {
@@ -25,6 +27,9 @@ class Calendar
         'note' => 'A greeting only (no gift)',
     ];
 
+    /** How rare a gift is, from the most common. */
+    public const RARITIES = ['common' => 'Common', 'uncommon' => 'Uncommon', 'rare' => 'Rare', 'epic' => 'Epic', 'legendary' => 'Legendary'];
+
     /** Gifts that go onto a subscription: someone without one gets the greeting. */
     public const NEEDS_SUBSCRIPTION = ['days', 'requests'];
 
@@ -35,7 +40,7 @@ class Calendar
     public const IMAGE_DIR = 'seasons-calendar';
 
     /** Who opens doors when nothing is chosen: paying customers only, every product, every gift. */
-    public const DEFAULT_RULES = ['trial' => false, 'free' => false, 'everyone' => false, 'products' => [], 'off' => []];
+    public const DEFAULT_RULES = ['trial' => false, 'free' => false, 'everyone' => false, 'products' => [], 'off' => [], 'catch_up' => true, 'eve_rare' => false];
 
     /** The ready plan: small gifts most days, a bigger one on the 24th. */
     public const READY_PLAN = [
@@ -92,7 +97,7 @@ class Calendar
     public static function valid(array $door): bool
     {
         $type = (string) ($door['type'] ?? '');
-        if (!isset(self::TYPES[$type]) || !self::validExtras($door)) {
+        if (!isset(self::TYPES[$type]) || !self::validExtras($door) || !self::validRarity($door)) {
             return false;
         }
         if ($type === 'surprise') {
@@ -119,11 +124,23 @@ class Calendar
         $type = (string) ($gift['type'] ?? '');
         $amount = (int) ($gift['amount'] ?? 0);
 
+        if (!self::validRarity($gift)) {
+            return false;
+        }
+
         return isset(self::TYPES[$type]) && $type !== 'surprise' && match (true) {
             $type === 'note' => true,
             in_array($type, self::PERCENT, true) => $amount >= 1 && $amount <= 100,
             default => $amount >= 1 && $amount <= 365,
         };
+    }
+
+    /** A rarity is optional: empty (from the gift's size) or one of RARITIES. */
+    private static function validRarity(array $gift): bool
+    {
+        $rarity = (string) ($gift['rarity'] ?? '');
+
+        return $rarity === '' || isset(self::RARITIES[$rarity]);
     }
 
     /** A picture (an upload in IMAGE_DIR) and a link (http or https) are optional on every door. */
@@ -159,7 +176,10 @@ class Calendar
             'text' => mb_substr(trim((string) ($door['text'] ?? '')), 0, 300)];
         if ($type === 'surprise') {
             $clean['choices'] = array_values(array_map(fn (array $c) => ['type' => (string) $c['type'],
-                'amount' => $c['type'] === 'note' ? 0 : (int) $c['amount'], 'weight' => (int) $c['weight']], $door['choices']));
+                'amount' => $c['type'] === 'note' ? 0 : (int) $c['amount'], 'weight' => (int) $c['weight']]
+                + (isset(self::RARITIES[(string) ($c['rarity'] ?? '')]) ? ['rarity' => (string) $c['rarity']] : []), $door['choices']));
+        } elseif (isset(self::RARITIES[(string) ($door['rarity'] ?? '')])) {
+            $clean['rarity'] = (string) $door['rarity'];
         }
         foreach (['image' => self::imagePath(trim((string) ($door['image'] ?? ''))), 'link' => self::safeLink((string) ($door['link'] ?? ''))] as $key => $value) {
             if ($value !== null) {
@@ -173,7 +193,7 @@ class Calendar
         return $clean;
     }
 
-    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[]} */
+    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool} */
     public static function rules(?array $stored): array
     {
         $stored ??= [];
@@ -182,7 +202,7 @@ class Calendar
 
         return ['trial' => (bool) ($stored['trial'] ?? false), 'free' => (bool) ($stored['free'] ?? false), 'everyone' => (bool) ($stored['everyone'] ?? false),
             'products' => array_values(array_unique(array_filter(array_map('intval', (array) ($stored['products'] ?? [])), fn ($id) => $id > 0))),
-            'off' => $off];
+            'off' => $off, 'catch_up' => (bool) ($stored['catch_up'] ?? true), 'eve_rare' => (bool) ($stored['eve_rare'] ?? false)];
     }
 
     /**
@@ -207,15 +227,16 @@ class Calendar
      * What a door gives this time: a surprise draws one of its gifts
      * ($random(1, total weight)), and a gift that is turned off, or that
      * needs a subscription the customer doesn't have, becomes a greeting.
+     * $rareOnly (door 24 with "eve_rare"): a surprise draws only its Rare or
+     * rarer gifts, when it has any. A chosen rarity comes along.
      *
-     * @return array{type: string, amount: int}
+     * @return array{type: string, amount: int, rarity?: string}
      */
-    public static function pick(array $door, array $off, bool $subscriber, callable $random): array
+    public static function pick(array $door, array $off, bool $subscriber, callable $random, bool $rareOnly = false): array
     {
-        $gift = ['type' => (string) $door['type'], 'amount' => (int) ($door['amount'] ?? 0)];
+        $gift = ['type' => (string) $door['type'], 'amount' => (int) ($door['amount'] ?? 0)] + (isset($door['rarity']) ? ['rarity' => (string) $door['rarity']] : []);
         if ($gift['type'] === 'surprise') {
-            $choices = array_values(array_filter($door['choices'] ?? [], fn ($c) => !in_array($c['type'], $off, true)
-                && ($subscriber || !in_array($c['type'], self::NEEDS_SUBSCRIPTION, true))));
+            $choices = self::drawable($door, $off, $subscriber, $rareOnly);
             $total = array_sum(array_column($choices, 'weight'));
             if ($total < 1) {
                 return ['type' => 'note', 'amount' => 0];
@@ -223,7 +244,7 @@ class Calendar
             $roll = $random(1, $total);
             foreach ($choices as $choice) {
                 if (($roll -= (int) $choice['weight']) <= 0) {
-                    return ['type' => (string) $choice['type'], 'amount' => (int) $choice['amount']];
+                    return ['type' => (string) $choice['type'], 'amount' => (int) $choice['amount']] + (isset($choice['rarity']) ? ['rarity' => (string) $choice['rarity']] : []);
                 }
             }
         }
@@ -234,16 +255,106 @@ class Calendar
         return $gift;
     }
 
+    /** A surprise's gifts that can be drawn: not off, for subscribers or not, and only the rare ones when asked (if it has any). */
+    private static function drawable(array $door, array $off, bool $subscriber, bool $rareOnly): array
+    {
+        $choices = array_values(array_filter($door['choices'] ?? [], fn ($c) => !in_array($c['type'], $off, true)
+            && ($subscriber || !in_array($c['type'], self::NEEDS_SUBSCRIPTION, true))));
+        if ($rareOnly) {
+            $rare = array_values(array_filter($choices, fn ($c) => self::rank(self::rarity($c)) >= self::rank('rare')));
+            $choices = $rare ?: $choices;
+        }
+
+        return $choices;
+    }
+
+    /**
+     * How rare a gift is: the one chosen, else from its size. A greeting is
+     * common; days, requests and percent go up with the amount.
+     */
+    public static function rarity(array $gift): string
+    {
+        $chosen = (string) ($gift['rarity'] ?? '');
+        if (isset(self::RARITIES[$chosen])) {
+            return $chosen;
+        }
+        $amount = (int) ($gift['amount'] ?? 0);
+        $steps = match ((string) ($gift['type'] ?? '')) {
+            'days' => [2, 4, 7, 14],
+            'requests' => [3, 5, 10, 20],
+            'discount', 'friend', 'code' => [15, 25, 40, 60],
+            default => null,
+        };
+        if ($steps === null) {
+            return 'common';
+        }
+        $tiers = array_keys(self::RARITIES);
+        $tier = 0;
+        foreach ($steps as $i => $from) {
+            if ($amount >= $from) {
+                $tier = $i + 1;
+            }
+        }
+
+        return $tiers[$tier];
+    }
+
+    /** 0 for common up to 4 for legendary. */
+    public static function rank(string $rarity): int
+    {
+        return (int) array_search($rarity, array_keys(self::RARITIES), true);
+    }
+
+    /**
+     * The chance of each rarity for one door of the calendar, in percent: the
+     * 24 doors alike, a surprise by its weights, a gift that is off as a
+     * greeting (common). For a subscriber.
+     *
+     * @return array<string, float>
+     */
+    public static function odds(array $plan, array $rules): array
+    {
+        $odds = array_fill_keys(array_keys(self::RARITIES), 0.0);
+        foreach ($plan as $day => $door) {
+            if ($door['type'] === 'surprise') {
+                $choices = self::drawable($door, $rules['off'] ?? [], true, (int) $day === 24 && !empty($rules['eve_rare']));
+                $total = array_sum(array_column($choices, 'weight'));
+                if ($total < 1) {
+                    $odds['common'] += 1;
+
+                    continue;
+                }
+                foreach ($choices as $choice) {
+                    $odds[self::rarity($choice)] += (int) $choice['weight'] / $total;
+                }
+
+                continue;
+            }
+            $odds[in_array($door['type'], $rules['off'] ?? [], true) ? 'common' : self::rarity($door)] += 1;
+        }
+        $doors = max(1, count($plan));
+
+        return array_map(fn ($n) => round($n * 100 / $doors, 1), $odds);
+    }
+
     /** Whether the calendar is open on a day: December. */
     public static function isOpen(DateTimeImmutable $now): bool
     {
         return (int) $now->format('n') === 12;
     }
 
-    /** Whether door $day can be opened now: from December $day until December 31. */
-    public static function canOpen(int $day, DateTimeImmutable $now): bool
+    /** Whether door $day can be opened now: from December $day until December 31, or only on its day without $catchUp. */
+    public static function canOpen(int $day, DateTimeImmutable $now, bool $catchUp = true): bool
     {
-        return $day >= 1 && $day <= 24 && self::isOpen($now) && (int) $now->format('j') >= $day;
+        $today = (int) $now->format('j');
+
+        return $day >= 1 && $day <= 24 && self::isOpen($now) && ($catchUp ? $today >= $day : $today === $day);
+    }
+
+    /** Whether door $day is gone: its day has passed and missed doors are off. */
+    public static function missed(int $day, DateTimeImmutable $now, bool $catchUp): bool
+    {
+        return !$catchUp && $day >= 1 && $day <= 24 && self::isOpen($now) && (int) $now->format('j') > $day;
     }
 
     /** The doors on the page, in a mixed order that is the same all year. */
