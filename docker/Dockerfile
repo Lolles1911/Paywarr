@@ -9,6 +9,22 @@
 ARG PAYMENTER_VERSION=v1.5.9
 FROM ghcr.io/paymenter/paymenter:${PAYMENTER_VERSION}
 
+# Security fixes first: Alpine's packages, and the PHP packages in
+# docker/php-security-updates.txt within the versions Paymenter allows.
+# docker.yml passes the week as SECURITY_REFRESH, so this is done again weekly.
+ARG SECURITY_REFRESH=none
+COPY docker/php-security-updates.txt /tmp/php-security-updates.txt
+RUN echo "Security fixes of ${SECURITY_REFRESH}" \
+ && apk upgrade --no-cache \
+ && packages="$(grep -v '^#' /tmp/php-security-updates.txt | xargs)" \
+ && if [ -n "$packages" ]; then \
+      cd /app && export COMPOSER_ALLOW_SUPERUSER=1 \
+      && composer update $packages --with-all-dependencies --no-dev --no-interaction --no-progress --no-scripts \
+      && composer dump-autoload --no-dev --optimize --no-scripts \
+      && composer clear-cache; \
+    fi \
+ && rm /tmp/php-security-updates.txt
+
 ARG PAYMENTER_VERSION
 ARG PAYWARR_VERSION=dev
 ARG STATS_VERSION=dev

@@ -3,7 +3,10 @@ name: Docker
 # The public image ghcr.io/lolles1911/paywarr: Paymenter with Paywarr and
 # Paywarr Stats (docker/Dockerfile). Built on a release, and once a day when
 # something in it has a newer release: Paywarr Stats, or a Paymenter that the
-# weekly check (paymenter-check.yml) passed. Run it by hand to build again.
+# weekly check (paymenter-check.yml) passed. Also once a week for the newest
+# security fixes (SECURITY_REFRESH). Run it by hand to build again.
+# Every image is scanned (Trivy) and not published with a critical,
+# fixable vulnerability.
 on:
   workflow_call:
     inputs:
@@ -53,7 +56,8 @@ jobs:
             echo "Paywarr $paywarr is older than v1.44.0: no image for it." >> "$GITHUB_STEP_SUMMARY"
             echo "key=too-old" >> "$GITHUB_OUTPUT"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          { echo "paywarr=$paywarr"; echo "stats=$stats"; echo "paymenter=$paymenter"; echo "key=image-$paywarr-$stats-$paymenter"; echo "skip=false"; } >> "$GITHUB_OUTPUT"
+          week="$(date -u +%G-W%V)"
+          { echo "paywarr=$paywarr"; echo "stats=$stats"; echo "paymenter=$paymenter"; echo "week=$week"; echo "key=image-$paywarr-$stats-$paymenter-$week"; echo "skip=false"; } >> "$GITHUB_OUTPUT"
           echo "Paywarr $paywarr · Paywarr Stats $stats · Paymenter $paymenter" >> "$GITHUB_STEP_SUMMARY"
 
       # Once a day: only when one of them changed since the last image.
@@ -88,9 +92,23 @@ jobs:
             PAYMENTER_VERSION=${{ steps.parts.outputs.paymenter }}
             PAYWARR_VERSION=${{ steps.parts.outputs.paywarr }}
             STATS_VERSION=${{ steps.parts.outputs.stats }}
+            SECURITY_REFRESH=${{ steps.parts.outputs.week }}
           tags: paywarr:release-candidate
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Known vulnerabilities with a fix: critical ones stop the image, high ones are listed.
+      - name: Scan the image
+        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/root/.cache" aquasec/trivy:0.58.1 image --quiet --scanners vuln --ignore-unfixed "$@" paywarr:release-candidate; }
+          { echo "### Known vulnerabilities with a fix (high and critical)"; echo '```'; trivy --severity HIGH,CRITICAL --format table; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if ! trivy --severity CRITICAL --exit-code 1 --format table; then
+            echo "A critical vulnerability with a fix is in the image (above). Alpine packages are upgraded at build;" >&2
+            echo "for a PHP package, add it to docker/php-security-updates.txt." >&2
+            exit 1
+          fi
 
       - uses: actions/setup-node@v4
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'

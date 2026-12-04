@@ -1,0 +1,6 @@
+# PHP packages updated in the image for security fixes, within the versions
+# Paymenter's composer.json allows (Paymenter's own lock file is older).
+# One per line. The image scan (docker.yml) names what is missing here.
+laravel/framework
+league/commonmark
+symfony/http-foundation

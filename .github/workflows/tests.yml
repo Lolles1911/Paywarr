@@ -40,3 +40,17 @@ jobs:
           bash -n tools/backup-paymenter.sh
           php -l tools/discord-check.php
           php -l tools/seerr-check.php
+
+  # Static analysis (PHPStan with Larastan), inside the Paymenter image the
+  # Docker image is built on. New findings fail; old ones are in phpstan-baseline.neon.
+  phpstan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHPStan
+        run: |
+          set -euo pipefail
+          v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+          [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$v" /src/tools/phpstan.sh --error-format=github

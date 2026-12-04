@@ -61,6 +61,9 @@ To use MariaDB instead of the built-in database, add `DB_HOST`, `DB_PORT`
 
 Every Paywarr release gets a new image by itself, and so does a new Paywarr
 Stats, and a new Paymenter once Paywarr has been checked with it (below).
+Once a week the image is also built again with the newest security fixes of
+its system packages and of the PHP packages in `docker/php-security-updates.txt`;
+an image with a known critical vulnerability that has a fix is not published.
 **Paywarr → Updates** shows when there is one.
 
 - Unraid: **Docker → Check for Updates → apply update**.

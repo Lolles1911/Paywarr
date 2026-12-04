@@ -14,6 +14,14 @@ release on GitHub (`.github/release-notes.sh` puts it there).
   the container as unhealthy while the front page answers an error (before,
   a working `/status` page made it look healthy). Maintenance mode counts as
   healthy.
+- **Security fixes in the image every week.** The image is built again once a
+  week with Alpine's newest packages, and Laravel and a few other PHP packages
+  are updated within the versions Paymenter allows
+  (`docker/php-security-updates.txt`): Laravel 12.65 → 12.75 fixes a critical
+  sign-in bypass with API tokens on MariaDB. Every image is scanned (Trivy) and
+  not published with a critical vulnerability that has a fix. Today's image:
+  none high or critical (before: 7 critical, 56 high).
+- **Static analysis** (PHPStan with Larastan) runs on every pull request.
 - **Fix:** Paywarr → Checks lost its other rows when accounts shared an email
   address.
 - **Wizarr left-overs:** log lines start with "Paywarr:", and service details

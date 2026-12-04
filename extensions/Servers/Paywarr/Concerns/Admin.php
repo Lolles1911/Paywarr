@@ -517,13 +517,20 @@ trait Admin
         return $user['username'] . ' (' . $user['server'] . ')';
     }
 
+    private function adminDeleteUser(int $userId): string
+    {
+        $this->deleteUserQuietly($userId);
+
+        return 'Deleted.';
+    }
+
     /** Media server users: switch off, back on, or delete (Paywarr → Users). */
     public function adminUserAction(int $userId, string $action): string
     {
         return match ($action) {
             'disable' => $this->client()->disableUser($userId),
             'enable' => $this->client()->enableUser($userId),
-            'delete' => ($this->deleteUserQuietly($userId) ?? 'Deleted.'),
+            'delete' => $this->adminDeleteUser($userId),
             default => throw new DisplayException('Unknown action.'),
         };
     }

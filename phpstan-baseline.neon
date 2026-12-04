@@ -1,0 +1,499 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\ConnectPlexServer\:\:getDefaultName\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/ConnectPlexServer.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>value" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrAtRisk.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between mixed and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrCapacity.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrCapacity.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrCustomers.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
+			identifier: property.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrCustomers.php
+
+		-
+			message: '#^Parameter \#1 \$service of method Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr\:\:adminNewInvitation\(\) expects App\\Models\\Service, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrCustomers.php
+
+		-
+			message: '#^Parameter \#1 \$service of method Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr\:\:forService\(\) expects App\\Models\\Service, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrCustomers.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>value" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrCustomers.php
+
+		-
+			message: '#^Method Filament\\Notifications\\Notification\:\:persistent\(\) invoked with 1 parameter, 0 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrFree.php
+
+		-
+			message: '#^Access to an undefined property Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrHelp\:\:\$form\.$#'
+			identifier: property.notFound
+			count: 3
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrHelp.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrInvitations.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:mapWithKeys\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<int, string\>, Closure\(App\\Models\\Service\)\: non\-empty\-array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrInvitations.php
+
+		-
+			message: '#^Parameter \#1 \$service of method Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr\:\:adminNewInvitation\(\) expects App\\Models\\Service, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrInvitations.php
+
+		-
+			message: '#^Parameter \#1 \$service of method Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr\:\:forService\(\) expects App\\Models\\Service, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrInvitations.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrInvitations.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrInvitations.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed~\(0\|0\.0\|''''\|''0''\|array\{\}\|false\|null\) and ''0'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrLibraries.php
+
+		-
+			message: '#^Access to an undefined property Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrMailDesign\:\:\$form\.$#'
+			identifier: property.notFound
+			count: 2
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrMailDesign.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrMailRecipients.php
+
+		-
+			message: '#^Parameter \#1 \$array \(array\{0\: Filament\\Forms\\Components\\Toggle, 1\: Filament\\Forms\\Components\\TextInput, 2\?\: Filament\\Forms\\Components\\Textarea\}\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrMails.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrMessages.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrNotices.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrPaid.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrPaid.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>email" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrSatisfaction.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrSatisfaction.php
+
+		-
+			message: '#^Access to an undefined property Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrSettings\:\:\$form\.$#'
+			identifier: property.notFound
+			count: 2
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrSettings.php
+
+		-
+			message: '#^Offset ''Alerts and clean\-up''\|''Connections''\|''Discord''\|''Loyalty''\|''Reminders''\|''Shop'' on array\{Shop\: ''ri\-store\-2\-line'', Reminders\: ''ri\-alarm\-line'', Loyalty\: ''ri\-heart\-line'', Discord\: ''ri\-discord\-line'', Connections\: ''ri\-plug\-line'', ''Alerts and clean\-up''\: ''ri\-notification\-3…''\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrSettings.php
+
+		-
+			message: '#^Offset ''Alerts and clean\-up''\|''Discord''\|''Loyalty''\|''Reminders''\|''Shop'' on array\{Shop\: array\{Storefront\: array\{''showcase'', ''coming_soon'', ''app_icon''\}, ''Requests and support''\: array\{''requests_page_for'', ''more_requests_url'', ''request_refund_days'', ''report_department''\}, ''Subscriptions and refunds''\: array\{''refund_action'', ''streams_over_limit''\}, ''Welcome email''\: array\{''welcome_mail'', ''welcome_text''\}\}, Reminders\: array\{''Invitations and renewals''\: array\{''remind_link'', ''remind_trial'', ''remind_renewal''\}, ''Abandoned carts''\: array\{''cart_reminder_hours'', ''cart_reminder_again…''\}, ''New titles and surveys''\: array\{''new_episodes'', ''news_day'', ''news_mail'', ''survey''\}\}, Loyalty\: array\{''Subscription pauses''\: array\{''pause_per_year'', ''pause_max_days''\}, ''Referral rewards and friend passes''\: array\{''referral_percent'', ''referral_products'', ''referral_reward…'', ''friend_pass''\}, ''Returning customers''\: array\{''winback_days'', ''winback_percent'', ''winback_valid_days''\}, ''Anniversary rewards''\: array\{''anniversary_months'', ''anniversary_reward'', ''anniversary_amount''\}\}, Discord\: array\{''Community and sign\-in''\: array\{''discord_invite_url'', ''discord_guild_id'', ''discord_client_id'', ''discord_client…''\}, ''Bot and announcements''\: array\{''discord_bot_token'', ''discord_public_key'', ''announce_channel_id''\}, ''Membership rules''\: array\{''discord_gate_shop'', ''discord_suspend…'', ''discord_grace_hours''\}\}, ''Alerts and clean\-up''\: array\{''Alerts and heartbeat''\: array\{''alert_webhook'', ''heartbeat_url''\}, ''Unused media accounts''\: array\{''cleanup_disable_days'', ''cleanup_delete_days''\}\}\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrSettings.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrUpdates.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>settings" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrUsers.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/Pages/PaywarrWaitlist.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$children\.$#'
+			identifier: property.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/ProductServerFields.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/ProductServerFields.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: mixed$#'
+			identifier: match.unhandled
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Admin/RequestOptionFields.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\Service and ''save'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 3
+			path: /app/extensions/Servers/Wizarr/Concerns/Admin.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Admin.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Admin.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>settings" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Admin.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Campaigns.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\Service and ''invoices'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/CartReminder.php
+
+		-
+			message: '#^Offset ''grant'' on array\{state\: string, key\: string, inviteUrl\: string\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/ClientArea.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''Paymenter…'' and ''statsFor'' will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Commands.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>settings" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/DirectRequests.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\Service and ''invoices'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Discord.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/FreeAccess.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''App\\\\Models\\\\Service'' and ''query'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Gifts.php
+
+		-
+			message: '#^Offset ''type'' on array\{id\: int, username\: string, type\: string, server\?\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Grants.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Http\\Client\\Response and ''failed'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Health.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Help.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\Service and ''save'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Loyalty.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Loyalty.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: /app/extensions/Servers/Wizarr/Concerns/Loyalty.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Loyalty.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\Service and ''invoices'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Reminders.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Reminders.php
+
+		-
+			message: '#^Call to function abort_unless\(\) with bool and 404 will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Requests.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Satisfaction.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>settings" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Seerr.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-empty\-string and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Settings.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/SwitchServer.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\Service and ''save'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Trials.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Trials.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>server_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Concerns/Trials.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Exceptions\\ErrorHandler and ''reportable'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Security/PageErrors.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Security/Security.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between Paymenter\\Extensions\\Servers\\Wizarr\\SeerrException and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: /app/extensions/Servers/Wizarr/SeerrClient.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between Paymenter\\Extensions\\Servers\\Wizarr\\WizarrException and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: /app/extensions/Servers/Wizarr/SiloClient.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
+			identifier: property.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Call to an undefined method Paymenter\\Extensions\\Servers\\Wizarr\\MediaAccessClient\:\:catalogLibraryIds\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Call to an undefined method Paymenter\\Extensions\\Servers\\Wizarr\\MediaAccessClient\:\:poster\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Call to an undefined method Paymenter\\Extensions\\Servers\\Wizarr\\MediaAccessClient\:\:recordInvitationOpening\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Call to an undefined method Paymenter\\Extensions\\Servers\\Wizarr\\MediaAccessClient\:\:setRequestLimit\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Call to an undefined method Paymenter\\Extensions\\Servers\\Wizarr\\MediaAccessClient\:\:setRequestsAllowed\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Call to an undefined method Paymenter\\Extensions\\Servers\\Wizarr\\MediaAccessClient\:\:watchHistory\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Call to function method_exists\(\) with App\\Models\\Service and ''unsetRelation'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Cannot access property \$invoice on class\-string\|object\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Property App\\Models\\Coupon\:\:\$expires_at \(Carbon\\Carbon\|null\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Property App\\Models\\Service\:\:\$expires_at \(Carbon\\Carbon\|null\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 4
+			path: /app/extensions/Servers/Wizarr/Wizarr.php
+
+		-
+			message: '#^Property App\\Models\\Service\:\:\$price \(float\) does not accept string\.$#'
+			identifier: assign.propertyType
+			count: 2
+			path: /app/extensions/Servers/Wizarr/Wizarr.php

@@ -1792,7 +1792,7 @@ class Wizarr extends Server
      * Client area for a customer who has a user. Built from what is stored on
      * the service, so it costs no call to Wizarr.
      *
-     * @param  array<int, array{id: int, username: string, type: string}>  $users
+     * @param  array<int, array{id: int, username: string, type: string, server?: string}>  $users
      */
     private function activeActions(array $users, array $watch, array $properties = [], ?array $resetButtons = null): array
     {
