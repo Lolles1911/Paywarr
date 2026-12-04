@@ -312,8 +312,8 @@ trait Gifts
         }
     }
 
-    /** Products a gift code works on: subscriptions of the Paywarr servers. */
-    private function giftableProductIds(): array
+    /** Products a gift code works on: subscriptions of the Paywarr servers. Public for Paywarr Seasons' Christmas calendar. */
+    public function giftableProductIds(): array
     {
         $ids = [];
         try {

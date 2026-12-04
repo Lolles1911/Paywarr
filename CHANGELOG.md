@@ -24,7 +24,8 @@ release on GitHub (`.github/release-notes.sh` puts it there).
 - **Static analysis** (PHPStan with Larastan) runs on every pull request.
 - **Free extra requests as a gift** (`giftExtraRequests()`), for Paywarr Seasons'
   Christmas calendar: added to the customer's request package for a number of
-  days, like a top-up.
+  days, like a top-up. The products a gift code works on can be read by it too
+  (`giftableProductIds()`).
 - **Fix:** Paywarr → Checks lost its other rows when accounts shared an email
   address.
 - **Wizarr left-overs:** log lines start with "Paywarr:", and service details
