@@ -271,7 +271,7 @@ trait FreeAccess
                     \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services());
                 $lastPlays = $this->lastPlays($members, max(90, $rules['days'] + $rules['warn_days'] + 7));
             } catch (Throwable $e) {
-                Log::warning('Wizarr: free access not checked: ' . $e->getMessage());
+                Log::warning('Paywarr: free access not checked: ' . $e->getMessage());
 
                 return [];
             }
@@ -309,7 +309,7 @@ trait FreeAccess
                     unset($state[$key]); // watched again
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: free access of ' . $row['name'] . ' not handled: ' . $e->getMessage());
+                Log::warning('Paywarr: free access of ' . $row['name'] . ' not handled: ' . $e->getMessage());
             }
         }
         self::storePut('free_state', array_intersect_key($state, $members));

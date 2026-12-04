@@ -376,7 +376,7 @@ trait Seerr
                 $ext->syncRequestAccount($service, $settings, $view, $sourceState, $scope, $pinned,
                     fn (bool $resolve) => $this->additionalRequestUsers($properties, $scope, $resolve, $service));
             } catch (Throwable $e) {
-                Log::warning('Wizarr: Requests for service ' . $service->id . ' on server ' . $scope . ' not updated, will retry: ' . $e->getMessage());
+                Log::warning('Paywarr: Requests for service ' . $service->id . ' on server ' . $scope . ' not updated, will retry: ' . $e->getMessage());
             }
         }
     }
@@ -434,7 +434,7 @@ trait Seerr
             if ($target !== null && $target[0] !== $instance) {
                 $this->seerr($instance)->deleteUser($managed);
                 $managed = 0;
-                Log::info('Wizarr: service ' . $service->id . ' moves to another Seerr (its media servers changed).');
+                Log::info('Paywarr: service ' . $service->id . ' moves to another Seerr (its media servers changed).');
             }
         }
         if (!$managed && (int) ($properties[self::PROP_SEERR_USER] ?? 0)) {
@@ -515,7 +515,7 @@ trait Seerr
             throw new SeerrException('Seerr does not list a user called "' . $usernames[0] . '". Is Seerr connected to the same Jellyfin or Emby?');
         }
         if ($seerr->userIdForJellyfinUser($match['id']) !== null) {
-            Log::info('Wizarr: ' . $match['username'] . ' already had a Seerr account; it is left as it is and not managed by Paymenter.');
+            Log::info('Paywarr: ' . $match['username'] . ' already had a Seerr account; it is left as it is and not managed by Paymenter.');
 
             return null;
         }
@@ -542,7 +542,7 @@ trait Seerr
                 return $seerr->importPlexUser($candidate['id']);
             }
         }
-        Log::info('Wizarr: Seerr has no Plex user to import for ' . ($users[0]['username'] ?? '?') . ' (they already have an account, or have not accepted the share yet).');
+        Log::info('Paywarr: Seerr has no Plex user to import for ' . ($users[0]['username'] ?? '?') . ' (they already have an account, or have not accepted the share yet).');
 
         return null;
     }
@@ -612,7 +612,7 @@ trait Seerr
                 $state,
             ));
         } catch (Throwable $e) {
-            Log::warning('Wizarr: Seerr for service ' . $service->id . ' not updated, will retry: ' . $e->getMessage());
+            Log::warning('Paywarr: Seerr for service ' . $service->id . ' not updated, will retry: ' . $e->getMessage());
         }
     }
 
@@ -743,7 +743,7 @@ trait Seerr
             }
             $types = array_map(fn ($id) => $this->serverInfo()[$id]['type'] ?? '', $this->chosenServerIds($productSettings, $properties));
         } catch (Throwable $e) {
-            Log::warning('Wizarr: could not check that Requests fit the chosen media server; the purchase goes ahead: ' . $e->getMessage());
+            Log::warning('Paywarr: could not check that Requests fit the chosen media server; the purchase goes ahead: ' . $e->getMessage());
 
             return;
         }

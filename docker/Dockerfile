@@ -54,12 +54,13 @@ RUN apk add --no-cache su-exec \
 COPY docker/entrypoint.sh /usr/local/bin/paywarr-entrypoint
 COPY docker/paywarr-admin.sh /usr/local/bin/paywarr-admin
 COPY docker/paywarr-env.sh /usr/local/bin/paywarr-env
-RUN chmod 755 /usr/local/bin/paywarr-entrypoint /usr/local/bin/paywarr-admin /usr/local/bin/paywarr-env
+COPY docker/healthcheck.sh /usr/local/bin/paywarr-healthcheck
+RUN chmod 755 /usr/local/bin/paywarr-entrypoint /usr/local/bin/paywarr-admin /usr/local/bin/paywarr-env /usr/local/bin/paywarr-healthcheck
 
 # Sessions in the database (kept over updates); no Redis needed (set REDIS_HOST, CACHE_STORE=redis and SESSION_DRIVER=redis to use one).
 ENV APP_ENV=production PAYMENTER_SKIP_DEFAULT=true SESSION_DRIVER=database CACHE_STORE=file QUEUE_CONNECTION=database
 VOLUME ["/app/var", "/app/storage/app/public", "/app/storage/logs"]
 EXPOSE 80
-HEALTHCHECK --interval=60s --timeout=10s --start-period=120s CMD wget -q -O /dev/null http://127.0.0.1/ || wget -q -O /dev/null http://127.0.0.1/status || exit 1
+HEALTHCHECK --interval=60s --timeout=10s --start-period=120s CMD ["paywarr-healthcheck"]
 ENTRYPOINT ["/bin/ash", "/usr/local/bin/paywarr-entrypoint"]
 CMD ["supervisord", "-n", "-c", "/etc/supervisord.conf"]

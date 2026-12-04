@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Starts the Wizarr stub, runs the scenarios against it, stops the stub.
+# Starts the test media server, runs the scenarios against it, stops the stub.
 set -euo pipefail
 cd "$(dirname "$0")"
 PORT="${PORT:-8766}"
 
-python3 stub_wizarr.py "$PORT" &
+python3 stub_server.py "$PORT" &
 STUB_PID=$!
 trap 'kill "$STUB_PID" 2>/dev/null || true' EXIT
 

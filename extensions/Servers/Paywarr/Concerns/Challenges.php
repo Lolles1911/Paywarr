@@ -172,7 +172,7 @@ trait Challenges
             [$byAccount, $silo] = $this->challengeAccounts();
             $plays = $this->challengePlays(min(array_column($busy, 'starts')), $silo);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: challenges not updated: ' . $e->getMessage());
+            Log::warning('Paywarr: challenges not updated: ' . $e->getMessage());
 
             return [];
         }
@@ -228,7 +228,7 @@ trait Challenges
                 self::logAdmin($service->user, (int) $service->id, 'Challenge "' . $c['title'] . '" won: ' . implode(', ', $given), 'Paywarr');
                 $this->forServiceServer($service)->notifyMail($service, 'challenge_won', ['title' => $c['title'], 'prize' => implode(', ', $given) ?: $this->prizeText($c)], $this->challengeUrl());
             } catch (Throwable $e) {
-                Log::warning('Wizarr: challenge prize for user ' . $userId . ' not (all) given: ' . $e->getMessage());
+                Log::warning('Paywarr: challenge prize for user ' . $userId . ' not (all) given: ' . $e->getMessage());
             }
         }
 

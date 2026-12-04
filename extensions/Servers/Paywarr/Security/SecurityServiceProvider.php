@@ -14,6 +14,7 @@ class SecurityServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Security::register();
+        PageErrors::register();
         if ($this->app->runningInConsole()) {
             $this->commands([EmailsCommand::class, ThemeCheck::class]);
         }

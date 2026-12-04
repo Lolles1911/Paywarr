@@ -49,7 +49,7 @@ trait MailList
             ]);
             Cache::forever('paywarr:mail-list-field', true);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: the mail list field was not made: ' . $e->getMessage());
+            Log::warning('Paywarr: the mail list field was not made: ' . $e->getMessage());
         }
     }
 

@@ -195,11 +195,11 @@ trait Settings
             }
             self::saveGlobalSettings($values, self::secretKeys());
             Cache::forever('paywarr:settings-moved', true);
-            Log::info('Wizarr: ' . count($values) . ' settings moved from the Wizarr server(s) to Paywarr -> Settings.');
+            Log::info('Paywarr: ' . count($values) . ' settings moved from the Wizarr server(s) to Paywarr -> Settings.');
 
             return $values;
         } catch (Throwable $e) {
-            Log::warning('Wizarr: settings not moved to Paywarr -> Settings yet: ' . $e->getMessage());
+            Log::warning('Paywarr: settings not moved to Paywarr -> Settings yet: ' . $e->getMessage());
 
             return null;
         }

@@ -82,7 +82,7 @@ trait Devices
             try {
                 $streams = self::streamsFor($tracearr->streams(), $accounts);
             } catch (Throwable $e) {
-                Log::info('Wizarr: streams for user ' . $user->id . ' not read: ' . $e->getMessage());
+                Log::info('Paywarr: streams for user ' . $user->id . ' not read: ' . $e->getMessage());
             }
         }
 
@@ -127,7 +127,7 @@ trait Devices
                 $history = Cache::remember('paywarr:devices:' . $user->id, 300, fn () => $tracearr->history(time() - 30 * 86400, 1500));
                 $devices = self::devicesFrom($history, $accounts);
             } catch (Throwable $e) {
-                Log::info('Wizarr: devices for user ' . $user->id . ' not read: ' . $e->getMessage());
+                Log::info('Paywarr: devices for user ' . $user->id . ' not read: ' . $e->getMessage());
             }
         }
 

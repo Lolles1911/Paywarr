@@ -102,7 +102,7 @@ trait Broadcast
         $log = self::storeGet('broadcasts', []);
         array_unshift($log, ['at' => time(), 'subject' => $subject, 'to' => $to, 'by' => $by] + $result);
         self::storePut('broadcasts', array_slice($log, 0, 30));
-        Log::info('Wizarr: message "' . $subject . '" sent to ' . $result['recipients'] . ' customer(s).');
+        Log::info('Paywarr: message "' . $subject . '" sent to ' . $result['recipients'] . ' customer(s).');
 
         return $result;
     }

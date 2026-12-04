@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.12.1',
+    version: '2.13.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -387,7 +387,7 @@ class Wizarr extends Server
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'Optional. Paywarr posts here when something needs you: suspensions that keep failing, unreachable media servers, invitations stuck in the queue. Discord: channel settings -> Integrations -> Webhooks.',
+                'description' => 'Optional. Paywarr posts here when something needs you: suspensions that keep failing, unreachable media servers, invitations stuck in the queue, pages answering errors. Discord: channel settings -> Integrations -> Webhooks.',
             ],
             [
                 'name' => 'requests_page_for',
@@ -1128,7 +1128,7 @@ class Wizarr extends Server
                 try {
                     $this->rewardReferrals($event->invoice);
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: referral rewards for invoice ' . ($event->invoice->id ?? '?') . ' not given: ' . $e->getMessage());
+                    Log::warning('Paywarr: referral rewards for invoice ' . ($event->invoice->id ?? '?') . ' not given: ' . $e->getMessage());
                 }
             });
         }
@@ -1143,7 +1143,7 @@ class Wizarr extends Server
                 try {
                     $this->campaignForItem($event->invoiceItem);
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: campaign discount not given: ' . $e->getMessage());
+                    Log::warning('Paywarr: campaign discount not given: ' . $e->getMessage());
                 }
             });
             Event::listen(ServiceUpgradeUpdated::class, fn (ServiceUpgradeUpdated $event) => $this->guardSeerrForUpgrade($event->serviceUpgrade));
@@ -1318,6 +1318,7 @@ class Wizarr extends Server
             // Max streams at once (products with a limit, through Tracearr).
             $schedule->call(function () {
                 $this->enforceStreamLimits();
+                $this->reportPageErrors();
                 $this->maintenanceTick();
                 $this->monitorStatus();
                 $this->remindWatchParties();
@@ -1427,7 +1428,7 @@ class Wizarr extends Server
             return true;
         }
         // Left in place if anything below throws, so retryPending() tries again.
-        $this->setProperty($service, self::PROP_PENDING, 'Wizarr: unfinished action', 'suspend');
+        $this->setProperty($service, self::PROP_PENDING, 'Paywarr: unfinished action', 'suspend');
         $result = $this->suspendNow($service, $settings, $properties);
         $this->setProperty($service, self::PROP_PENDING, '', null);
         $this->syncRolesQuietly($service, active: false);
@@ -1441,7 +1442,7 @@ class Wizarr extends Server
         // An unused link is withdrawn below; remember its server, so paying
         // again brings back that server and no other.
         if (trim((string) ($properties[self::PROP_SERVERS] ?? '')) === '' && $this->hasGrants($properties)) {
-            $this->setProperty($service, self::PROP_SERVERS, 'Wizarr media servers', implode(',', array_keys($this->coveredServers($settings, $properties))));
+            $this->setProperty($service, self::PROP_SERVERS, 'Media servers', implode(',', array_keys($this->coveredServers($settings, $properties))));
         }
 
         foreach ($this->grantKeys($properties) as $grant) {
@@ -1577,7 +1578,7 @@ class Wizarr extends Server
 
             return true;
         }
-        $this->setProperty($service, self::PROP_PENDING, 'Wizarr: unfinished action', 'terminate');
+        $this->setProperty($service, self::PROP_PENDING, 'Paywarr: unfinished action', 'terminate');
         $result = $this->terminateNow($service, $properties);
         $this->setProperty($service, self::PROP_SERVERS, '', null);
         $this->setProperty($service, self::PROP_PENDING, '', null);
@@ -1722,7 +1723,7 @@ class Wizarr extends Server
             }
             NotificationHelper::serverCreatedNotification($service->user, $service, $data);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: new invitation for service ' . $service->id . ' could not be mailed: ' . $e->getMessage());
+            Log::warning('Paywarr: new invitation for service ' . $service->id . ' could not be mailed: ' . $e->getMessage());
         }
     }
 

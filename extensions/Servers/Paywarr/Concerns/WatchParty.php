@@ -67,7 +67,7 @@ trait WatchParty
                         $party['invited']++;
                     }
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: movie night invitation to service ' . $service->id . ' not sent: ' . $e->getMessage());
+                    Log::warning('Paywarr: movie night invitation to service ' . $service->id . ' not sent: ' . $e->getMessage());
                 }
             }
             $party['thread'] = $this->partyThread($party);
@@ -106,7 +106,7 @@ trait WatchParty
 
             return $this->discord()->startThread($channel, (string) ($message['id'] ?? ''), $party['title']);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: movie night not posted in Discord: ' . $e->getMessage());
+            Log::warning('Paywarr: movie night not posted in Discord: ' . $e->getMessage());
 
             return '';
         }
@@ -164,7 +164,7 @@ trait WatchParty
                     $this->forServiceServer($service)->notifyMail($service, 'party_reminder', ['title' => $party['title'], 'time' => date('H:i', $party['at'])], $this->partyUrl());
                     $sent[] = $userId;
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: movie night reminder to user ' . $userId . ' not sent: ' . $e->getMessage());
+                    Log::warning('Paywarr: movie night reminder to user ' . $userId . ' not sent: ' . $e->getMessage());
                 }
             }
         }

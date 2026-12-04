@@ -69,7 +69,7 @@ trait Satisfaction
                 $user->properties()->updateOrCreate(['key' => 'paywarr_nps_asked'], ['name' => 'Asked how happy', 'value' => (string) $now]);
                 $result['nps'][] = (int) $userId;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: survey to user ' . $userId . ' not sent: ' . $e->getMessage());
+                Log::warning('Paywarr: survey to user ' . $userId . ' not sent: ' . $e->getMessage());
             }
         }
 
@@ -91,7 +91,7 @@ trait Satisfaction
                 $askedWhy[$cancellation->id] = $now;
                 $result['why'][] = (int) $cancellation->id;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: cancellation ' . $cancellation->id . ' not asked why: ' . $e->getMessage());
+                Log::warning('Paywarr: cancellation ' . $cancellation->id . ' not asked why: ' . $e->getMessage());
             }
         }
         self::storePut('survey_why_asked', array_filter($askedWhy, fn ($at) => $at > $now - 60 * 86400));

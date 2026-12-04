@@ -40,7 +40,7 @@ trait Notifications
             \App\Models\Notification::create(['user_id' => $user->id, 'title' => $title, 'body' => $text, 'url' => $button[1] ?? null]);
             $used[] = 'app';
         } catch (Throwable $e) {
-            Log::warning('Wizarr: notification for user ' . $user->id . ' not created: ' . $e->getMessage());
+            Log::warning('Paywarr: notification for user ' . $user->id . ' not created: ' . $e->getMessage());
         }
         if ($this->sendMail((string) $user->email, $title, $this->mailLayout($title, $html ?? $this->paragraphs($text), $button), $user, $kind ?: ($marketing ? 'news' : 'essential'), $mail)) {
             $used[] = 'mail';
@@ -104,7 +104,7 @@ trait Notifications
 
             return true;
         } catch (Throwable $e) {
-            Log::warning('Wizarr: mail "' . $subject . '" to ' . $to . ' not sent: ' . $e->getMessage());
+            Log::warning('Paywarr: mail "' . $subject . '" to ' . $to . ' not sent: ' . $e->getMessage());
 
             return false;
         }
@@ -123,7 +123,7 @@ trait Notifications
             return true;
         } catch (DiscordException $e) {
             // Closed DMs, or not on the server any more: the mail still reached them.
-            Log::info('Wizarr: Discord message to user ' . $user->id . ' not sent: ' . $e->getMessage());
+            Log::info('Paywarr: Discord message to user ' . $user->id . ' not sent: ' . $e->getMessage());
 
             return false;
         }

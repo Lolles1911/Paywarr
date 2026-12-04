@@ -68,7 +68,7 @@ trait Join
                     }
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: could not check an invitation for service ' . $service->id . ': ' . $e->getMessage());
+                Log::warning('Paywarr: could not check an invitation for service ' . $service->id . ': ' . $e->getMessage());
             }
         }
 

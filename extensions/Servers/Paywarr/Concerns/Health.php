@@ -91,11 +91,11 @@ trait Health
             try {
                 $run($pending, $service);
                 $retried++;
-                Log::info('Wizarr: finished the ' . $pending . ' of service ' . $service->id . ' on retry.');
+                Log::info('Paywarr: finished the ' . $pending . ' of service ' . $service->id . ' on retry.');
             } catch (Throwable $e) {
                 $failed++;
                 $errors[$service->id] = $e->getMessage();
-                Log::warning('Wizarr: ' . $pending . ' of service ' . $service->id . ' still fails, will retry: ' . $e->getMessage());
+                Log::warning('Paywarr: ' . $pending . ' of service ' . $service->id . ' still fails, will retry: ' . $e->getMessage());
             }
         }
 
@@ -130,7 +130,7 @@ trait Health
         try {
             $this->client()->status();
         } catch (Throwable $e) {
-            $problems[] = 'Wizarr cannot be reached: ' . $this->shorten($e->getMessage());
+            $problems[] = 'The media server cannot be reached: ' . $this->shorten($e->getMessage());
         }
 
         $active ??= Service::where('status', Service::STATUS_ACTIVE)->with(['properties', 'product.server'])->get();
@@ -171,13 +171,7 @@ trait Health
     public function reportHealth(array $retry, ?iterable $active = null, ?callable $send = null, ?int $now = null): ?string
     {
         $now ??= time();
-        $send ??= function (string $method, string $url, array $body = []) {
-            $request = \Illuminate\Support\Facades\Http::withHeaders(['User-Agent' => 'Paywarr'])->timeout(10);
-            $response = $method === 'post' ? $request->post($url, $body) : $request->get($url);
-            if (method_exists($response, 'failed') && $response->failed()) {
-                throw new \RuntimeException('HTTP ' . $response->status());
-            }
-        };
+        $send ??= $this->alertSender();
         $posted = null;
 
         try {
@@ -199,7 +193,7 @@ trait Health
                 $send('post', $webhook, ['content' => $posted, 'username' => 'Paywarr', 'allowed_mentions' => ['parse' => []]]);
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: could not send the alert: ' . $e->getMessage());
+            Log::warning('Paywarr: could not send the alert: ' . $e->getMessage());
         }
 
         $heartbeat = trim((string) $this->config('heartbeat_url'));
@@ -207,11 +201,59 @@ trait Health
             try {
                 $send('get', $heartbeat, []);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: heartbeat URL did not answer: ' . $e->getMessage());
+                Log::warning('Paywarr: heartbeat URL did not answer: ' . $e->getMessage());
             }
         }
 
         return $posted;
+    }
+
+    /**
+     * Runs every minute. Pages answering 500 (Security\PageErrors): one
+     * Discord alert when 5 or more failed within 10 minutes (again after 6
+     * hours if it goes on), and one more when none has failed for 30 minutes.
+     *
+     * @param  callable|null  $send  for tests: fn (string $method, string $url, array $body)
+     * @return string|null  what was posted, if anything
+     */
+    public function reportPageErrors(?callable $send = null, ?int $now = null): ?string
+    {
+        $now ??= time();
+        $posted = null;
+        try {
+            $errors = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(600, $now);
+            $alerted = Cache::get('wizarr:page-errors-alert');
+            if (count($errors) >= 5 && (!is_array($alerted) || $now - (int) $alerted['at'] >= 6 * 3600)) {
+                $last = end($errors);
+                $posted = '**Paywarr: the shop is answering errors.** ' . count($errors) . ' pages answered 500 in the last 10 minutes. The last: '
+                    . $last['method'] . ' ' . $last['path'] . ' (' . $last['error'] . '). The full error is in Paymenter\'s log; Paywarr -> Checks has a summary.';
+                Cache::put('wizarr:page-errors-alert', ['at' => $now], 2 * 86400);
+            } elseif (is_array($alerted) && \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(1800, $now) === []) {
+                $posted = '**Paywarr: pages answer normally again.** No page has failed for 30 minutes.';
+                Cache::forget('wizarr:page-errors-alert');
+            }
+
+            $webhook = trim((string) $this->config('alert_webhook'));
+            if ($posted !== null && $webhook !== '') {
+                ($send ?? $this->alertSender())('post', $webhook, ['content' => $posted, 'username' => 'Paywarr', 'allowed_mentions' => ['parse' => []]]);
+            }
+        } catch (Throwable $e) {
+            Log::warning('Paywarr: could not send the page error alert: ' . $e->getMessage());
+        }
+
+        return $posted;
+    }
+
+    /** Posts to the alert webhook or opens the heartbeat URL. */
+    private function alertSender(): callable
+    {
+        return function (string $method, string $url, array $body = []) {
+            $request = \Illuminate\Support\Facades\Http::withHeaders(['User-Agent' => 'Paywarr'])->timeout(10);
+            $response = $method === 'post' ? $request->post($url, $body) : $request->get($url);
+            if (method_exists($response, 'failed') && $response->failed()) {
+                throw new \RuntimeException('HTTP ' . $response->status());
+            }
+        };
     }
 
     /** "#3, #7, #9 and 2 more" */

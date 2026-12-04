@@ -69,7 +69,7 @@ trait Cleanup
                 $inventory = $this->adminInventory(Server::where('extension', 'Wizarr')->with('settings')->get(),
                     \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services());
             } catch (Throwable $e) {
-                Log::warning('Wizarr: clean-up skipped: ' . $e->getMessage());
+                Log::warning('Paywarr: clean-up skipped: ' . $e->getMessage());
 
                 return [];
             }
@@ -120,7 +120,7 @@ trait Cleanup
                         continue;
                     }
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: clean-up of ' . $label . ' not done: ' . $e->getMessage());
+                    Log::warning('Paywarr: clean-up of ' . $label . ' not done: ' . $e->getMessage());
                 }
                 $state[$key] = $row;
             }
@@ -131,7 +131,7 @@ trait Cleanup
                         $act($backend, 'invitation', (int) $invitation['id']);
                         $done[] = 'Removed expired invitation ' . $invitation['code'];
                     } catch (Throwable $e) {
-                        Log::info('Wizarr: expired invitation ' . $invitation['code'] . ' not removed: ' . $e->getMessage());
+                        Log::info('Paywarr: expired invitation ' . $invitation['code'] . ' not removed: ' . $e->getMessage());
                     }
                 }
             }
@@ -143,7 +143,7 @@ trait Cleanup
             self::logCleanup($what);
         }
         if ($done) {
-            Log::info('Wizarr: clean-up: ' . implode('; ', $done) . '.');
+            Log::info('Paywarr: clean-up: ' . implode('; ', $done) . '.');
         }
 
         return $done;

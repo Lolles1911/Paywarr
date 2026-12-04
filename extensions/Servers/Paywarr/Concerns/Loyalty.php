@@ -271,7 +271,7 @@ trait Loyalty
                 self::logAdmin($user, (int) $last[0]->id, 'Come-back code ' . $code . ' sent (' . $percent . '% off)', 'Paywarr');
                 $sent[] = $userId;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: come-back code for user ' . $userId . ' not sent, will retry tomorrow: ' . $e->getMessage());
+                Log::warning('Paywarr: come-back code for user ' . $userId . ' not sent, will retry tomorrow: ' . $e->getMessage());
             }
         }
 
@@ -416,7 +416,7 @@ trait Loyalty
                     $rewarded[] = $referrer;
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: the referrer of service ' . $service->id . ' was not rewarded: ' . $e->getMessage());
+                Log::warning('Paywarr: the referrer of service ' . $service->id . ' was not rewarded: ' . $e->getMessage());
             }
         }
 
@@ -439,7 +439,7 @@ trait Loyalty
         usort($candidates, fn ($a, $b) => strtotime((string) $a->expires_at) <=> strtotime((string) $b->expires_at));
         $target = $candidates[0] ?? null;
         if (!$target) {
-            Log::info('Wizarr: user ' . $userId . ' brought a friend but has no active subscription to add months to.');
+            Log::info('Paywarr: user ' . $userId . ' brought a friend but has no active subscription to add months to.');
 
             return 0;
         }
@@ -628,7 +628,7 @@ trait Loyalty
         if (!$this->sendMail($email, $title, $this->mailLayout($title, $body, [self::t('Choose a subscription'), $this->referralUrl($code)]))) {
             throw new DisplayException(self::t('The email couldn\'t be sent right now. Please try again shortly.'));
         }
-        Log::info('Wizarr: user ' . $user->id . ' sent their code for friends.');
+        Log::info('Paywarr: user ' . $user->id . ' sent their code for friends.');
     }
 
     private function referralPageUrl(): string

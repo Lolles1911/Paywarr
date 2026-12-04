@@ -239,11 +239,11 @@ trait Trials
                     }
                     $label = (string) ($this->grantView($props)[self::PROP_SERVER_LABEL] ?? '');
                     if ($this->grant !== '' && $label !== '') {
-                        $this->setProperty($service, $this->key(self::PROP_SERVER_LABEL), 'Wizarr media server (' . $label . ')', $label);
+                        $this->setProperty($service, $this->key(self::PROP_SERVER_LABEL), 'Media server (' . $label . ')', $label);
                     }
                     $address = (string) ($this->grantView($props)[self::PROP_SERVER_URL] ?? '');
                     if ($this->grant !== '' && $address !== '') {
-                        $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Wizarr media server address (' . $label . ')', $address);
+                        $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Media server address (' . $label . ')', $address);
                     }
                     $this->rememberUsers($other, []); // never delete them from the trial again
                 });
@@ -264,7 +264,7 @@ trait Trials
         try {
             return $this->adoptTrialUser($service);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: could not move the trial user to service ' . $service->id . ', inviting instead: ' . $e->getMessage());
+            Log::warning('Paywarr: could not move the trial user to service ' . $service->id . ', inviting instead: ' . $e->getMessage());
 
             return false;
         }
@@ -307,7 +307,7 @@ trait Trials
             try {
                 $this->forServiceServer($service)->processTrial($service, $productSettings, $properties);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: trial ' . $service->id . ' not processed, will retry: ' . $e->getMessage());
+                Log::warning('Paywarr: trial ' . $service->id . ' not processed, will retry: ' . $e->getMessage());
             }
         }
     }
@@ -324,7 +324,7 @@ trait Trials
                 $this->processTrial($service, $productSettings, $properties);
             }
         } catch (Throwable $e) {
-            Log::warning('Wizarr: trial ' . $service->id . ' not processed, will retry: ' . $e->getMessage());
+            Log::warning('Paywarr: trial ' . $service->id . ' not processed, will retry: ' . $e->getMessage());
         }
     }
 

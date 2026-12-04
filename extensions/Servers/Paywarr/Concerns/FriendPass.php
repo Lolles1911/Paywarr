@@ -154,7 +154,7 @@ trait FriendPass
                         try {
                             $this->forServiceServer($bought)->adminLinkUser($bought, (int) $pass['user'], \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services());
                         } catch (Throwable $e) {
-                            Log::info('Wizarr: friend pass user not moved onto the new subscription (it keeps its own): ' . $e->getMessage());
+                            Log::info('Paywarr: friend pass user not moved onto the new subscription (it keeps its own): ' . $e->getMessage());
                         }
                         $all[$id] = ['done' => $now, 'outcome' => 'bought'] + $all[$id];
                     } else {
@@ -165,7 +165,7 @@ trait FriendPass
                     $done[] = $all[$id]['outcome'] . ' ' . $pass['email'];
                 }
             } catch (Throwable $e) {
-                Log::warning('Wizarr: friend pass ' . $id . ' not handled: ' . $e->getMessage());
+                Log::warning('Paywarr: friend pass ' . $id . ' not handled: ' . $e->getMessage());
             }
         }
         // Kept a year, for "once per friend" and the monthly limit.

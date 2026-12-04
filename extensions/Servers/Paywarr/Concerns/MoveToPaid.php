@@ -194,7 +194,7 @@ trait MoveToPaid
         try {
             $this->forServiceServer($service)->notifyMail($service, 'moved_to_paid', $vars, $url);
         } catch (Throwable $e) {
-            Log::warning('Wizarr: customer of service ' . $service->id . ' not told about the move to paid: ' . $e->getMessage());
+            Log::warning('Paywarr: customer of service ' . $service->id . ' not told about the move to paid: ' . $e->getMessage());
         }
         $moves = self::storeGet('paid_moves', []);
         $moves[(int) $service->id] = ['at' => $now, 'due' => $now + $days * 86400, 'invoice' => (int) $invoice->id, 'name' => (string) $row['name'], 'discount' => $discount, 'from' => $from, 'reminded' => null];
@@ -254,7 +254,7 @@ trait MoveToPaid
                 $services = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services();
                 $rows = $this->freeMembers($this->adminInventory(\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get(), $services), []);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: offers to pay not checked: ' . $e->getMessage());
+                Log::warning('Paywarr: offers to pay not checked: ' . $e->getMessage());
 
                 return [];
             }
@@ -275,7 +275,7 @@ trait MoveToPaid
                 $done[] = 'Removed ' . $rows[$key]['name'] . ' (no subscription bought by the deadline)';
                 unset($offers[$key]);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: ' . $rows[$key]['name'] . ' not removed after the offer: ' . $e->getMessage());
+                Log::warning('Paywarr: ' . $rows[$key]['name'] . ' not removed after the offer: ' . $e->getMessage());
             }
         }
         self::storePut('paid_offers', $offers);
@@ -338,7 +338,7 @@ trait MoveToPaid
                 $this->forServiceServer($service)->notifyMail($service, 'pay_soon', ['product' => (string) $service->product->name, 'count' => (string) $left], $url);
                 $sent[] = $serviceId;
             } catch (Throwable $e) {
-                Log::warning('Wizarr: reminder to pay for service ' . $serviceId . ' not sent: ' . $e->getMessage());
+                Log::warning('Paywarr: reminder to pay for service ' . $serviceId . ' not sent: ' . $e->getMessage());
             }
         }
         self::storePut('paid_moves', $moves);

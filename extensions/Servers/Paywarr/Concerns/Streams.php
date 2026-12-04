@@ -139,7 +139,7 @@ trait Streams
         try {
             $streams ??= $tracearr->streams();
         } catch (Throwable $e) {
-            Log::info('Wizarr: stream limits not checked, Tracearr: ' . $e->getMessage());
+            Log::info('Paywarr: stream limits not checked, Tracearr: ' . $e->getMessage());
 
             return [];
         }
@@ -160,7 +160,7 @@ trait Streams
             try {
                 $over[(int) $group['service']->id] = ($over[(int) $group['service']->id] ?? 0) + $this->forServiceServer($group['service'])->handleOverLimit($group['service'], $group['streams'], $group['max'], $now, $tracearr);
             } catch (Throwable $e) {
-                Log::warning('Wizarr: service ' . $id . ' is over its stream limit, not handled: ' . $e->getMessage());
+                Log::warning('Paywarr: service ' . $id . ' is over its stream limit, not handled: ' . $e->getMessage());
             }
         }
 
@@ -181,7 +181,7 @@ trait Streams
                 try {
                     $tracearr->terminate((string) $stream['id'], $reason);
                 } catch (Throwable $e) {
-                    Log::warning('Wizarr: stream ' . ($stream['id'] ?? '?') . ' of service ' . $service->id . ' not stopped: ' . $e->getMessage());
+                    Log::warning('Paywarr: stream ' . ($stream['id'] ?? '?') . ' of service ' . $service->id . ' not stopped: ' . $e->getMessage());
 
                     continue;
                 }
@@ -218,7 +218,7 @@ trait Streams
             try {
                 return $tracearr->violations(time() - $days * 86400);
             } catch (Throwable $e) {
-                Log::info('Wizarr: Tracearr\'s violations could not be read: ' . $e->getMessage());
+                Log::info('Paywarr: Tracearr\'s violations could not be read: ' . $e->getMessage());
 
                 return [];
             }

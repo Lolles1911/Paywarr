@@ -288,7 +288,7 @@ trait Grants
         try {
             $url = $this->serverUrls()[(int) $this->grant] ?? '';
             if ($url !== '' && $url !== $stored && $service) {
-                $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Wizarr media server address (' . $this->grantServerName() . ')', $url);
+                $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Media server address (' . $this->grantServerName() . ')', $url);
             }
         } catch (Throwable $e) {
             $url = $stored === '-' ? '' : $this->webAddress($stored);
@@ -368,7 +368,7 @@ trait Grants
         foreach ($additional as $grantId) {
             $this->additionalConnection((string) $grantId);
         }
-        $this->setProperty($service, self::PROP_SERVERS, 'Wizarr media servers', implode(',', $wanted));
+        $this->setProperty($service, self::PROP_SERVERS, 'Media servers', implode(',', $wanted));
         // Moving to another server (SwitchServer): the old one stays until the new user exists.
         $keep = (string) ($properties[self::PROP_SWITCH_KEEP] ?? '');
         if ($keep !== '') {
@@ -388,7 +388,7 @@ trait Grants
                     $this->removeServerFromGrant($service, $properties, $id);
                 }
             });
-            Log::info('Wizarr: service ' . $service->id . ' no longer has media server ' . $id . '; its user there was removed.');
+            Log::info('Paywarr: service ' . $service->id . ' no longer has media server ' . $id . '; its user there was removed.');
         }
 
         // Servers chosen: an invitation for each that has none, or the one it has.
@@ -417,7 +417,7 @@ trait Grants
         foreach ($this->grantKeys($properties) as $grant) {
             if (self::seatOf($grant) > 1 && (!in_array((int) $grant, $wanted, true) || self::seatOf($grant) > $extra + 1)) {
                 $this->withGrant($grant, fn () => $this->terminateNow($service, $properties));
-                Log::info('Wizarr: service ' . $service->id . ' no longer has extra user ' . $grant . '; its user there was removed.');
+                Log::info('Paywarr: service ' . $service->id . ' no longer has extra user ' . $grant . '; its user there was removed.');
             }
         }
         foreach ($wanted as $id) {
@@ -551,14 +551,14 @@ trait Grants
         $this->setProperty($service, self::PROP_LINK_FAILED, '', null);
 
         $suffix = $this->grant === '' ? '' : ' (' . $this->grantServerName() . ')';
-        $this->setProperty($service, $this->key(self::PROP_INVITATION_ID), 'Wizarr invitation ID' . $suffix, (string) ($invitation['id'] ?? ''));
-        $this->setProperty($service, $this->key(self::PROP_INVITE_CODE), 'Wizarr invite code' . $suffix, (string) $invitation['code']);
-        $this->setProperty($service, $this->key(self::PROP_INVITE_URL), 'Wizarr invite link' . $suffix, $invitation['url']);
-        $this->setProperty($service, $this->key(self::PROP_INVITE_EXPIRES), 'Wizarr invite link expires' . $suffix, $invitation['expires'] ?? null);
+        $this->setProperty($service, $this->key(self::PROP_INVITATION_ID), 'Paywarr invitation ID' . $suffix, (string) ($invitation['id'] ?? ''));
+        $this->setProperty($service, $this->key(self::PROP_INVITE_CODE), 'Paywarr invite code' . $suffix, (string) $invitation['code']);
+        $this->setProperty($service, $this->key(self::PROP_INVITE_URL), 'Paywarr invite link' . $suffix, $invitation['url']);
+        $this->setProperty($service, $this->key(self::PROP_INVITE_EXPIRES), 'Paywarr invite link expires' . $suffix, $invitation['expires'] ?? null);
         if ($this->grant !== '') {
-            $this->setProperty($service, $this->key(self::PROP_SERVER_LABEL), 'Wizarr media server' . $suffix, $this->grantServerName());
+            $this->setProperty($service, $this->key(self::PROP_SERVER_LABEL), 'Media server' . $suffix, $this->grantServerName());
             $url = $additional ? (string) $this->grantConnection()->config('public_url') : ($this->serverInfo()[(int) $this->grant]['url'] ?? '');
-            $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Wizarr media server address' . $suffix, $url ?: '-');
+            $this->setProperty($service, $this->key(self::PROP_SERVER_URL), 'Media server address' . $suffix, $url ?: '-');
             if ($additional) {
                 $this->setProperty($service, $this->key(self::PROP_SERVER_CONNECTION), 'Paywarr connection', hash('sha256', $this->grantConnection()->connectionIdentity()));
             }
@@ -744,7 +744,7 @@ trait Grants
             $users,
         ));
 
-        $label = $this->grant === '' ? 'Wizarr users' : 'Wizarr users (' . $this->grantServerName() . ')';
+        $label = $this->grant === '' ? 'Media server users' : 'Media server users (' . $this->grantServerName() . ')';
         $this->setProperty($service, $this->key(self::PROP_USERS), $label, $encoded === '' ? null : $encoded);
         if ($encoded !== '' && !empty(ExtensionHelper::getServiceProperties($service)[self::PROP_LINK_FAILED])) {
             $this->setProperty($service, self::PROP_LINK_FAILED, '', null);
