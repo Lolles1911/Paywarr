@@ -64,14 +64,14 @@ class PaywarrHelp extends Page
         return $schema->statePath('data')->components([
             Section::make('Introduction')->schema([Textarea::make('intro')->hiddenLabel()->rows(2)->placeholder('Optional: a few words on top of the page.')]),
             Section::make('Guides')->schema([
-                Repeater::make('guides')->hiddenLabel()->reorderable()->collapsible()->itemLabel(fn (array $state) => $state['title'] ?? null)->schema([
+                Repeater::make('guides')->hiddenLabel()->reorderable()->itemLabel(fn (array $state) => $state['title'] ?? null)->schema([
                     TextInput::make('title')->label('Title')->required(),
                     CheckboxList::make('types')->label('For customers on')->options($types)->columns(4),
                     Textarea::make('text')->label('Steps')->rows(5)->required(),
                 ]),
             ]),
             Section::make('Frequently asked questions')->schema([
-                Repeater::make('faq')->hiddenLabel()->reorderable()->collapsible()->itemLabel(fn (array $state) => $state['question'] ?? null)->schema([
+                Repeater::make('faq')->hiddenLabel()->reorderable()->itemLabel(fn (array $state) => $state['question'] ?? null)->schema([
                     TextInput::make('question')->label('Question')->required(),
                     Textarea::make('answer')->label('Answer')->rows(3)->required(),
                 ]),

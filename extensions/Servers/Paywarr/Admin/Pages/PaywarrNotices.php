@@ -117,7 +117,7 @@ class PaywarrNotices extends Page implements HasTable
                 ->modalDescription('Maintenance at a fixed time every week (for example Sunday 03:00 for 2 hours). Its notice is made a week ahead and shows under "Planned maintenance" on /status; the reminders tell the customers. Delete a notice to skip that week.')
                 ->fillForm(fn () => ['schedules' => Wizarr::maintenanceSchedules()])
                 ->schema([
-                    Repeater::make('schedules')->label('')->addActionLabel('Add a fixed time')->defaultItems(0)->collapsible()
+                    Repeater::make('schedules')->label('')->addActionLabel('Add a fixed time')->defaultItems(0)
                         ->itemLabel(fn (array $state) => ($state['title'] ?? '') !== '' ? $state['title'] : null)
                         ->schema([
                             Hidden::make('id'),
@@ -175,7 +175,7 @@ class PaywarrNotices extends Page implements HasTable
         }
 
         return $schema->components([
-            \Filament\Schemas\Components\Section::make('Uptime')->description('Checked every minute; each bar is a day.')->collapsible()
+            \Filament\Schemas\Components\Section::make('Uptime')->description('Checked every minute; each bar is a day.')
                 ->schema([\Filament\Schemas\Components\Html::make(new \Illuminate\Support\HtmlString($rows ?: '<p style="opacity:.7">No checks yet. Configure Tracearr or a Silo connection.</p>'))]),
             EmbeddedTable::make(),
         ]);

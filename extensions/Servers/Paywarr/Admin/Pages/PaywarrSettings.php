@@ -160,7 +160,6 @@ class PaywarrSettings extends Page
             $group = array_intersect($names, $group);
             $sections[] = Section::make($title)
                 ->compact()
-                ->collapsed()
                 ->columns(['md' => 2])
                 ->columnSpanFull()
                 ->schema($this->inputs($fields, $group));
@@ -197,7 +196,6 @@ class PaywarrSettings extends Page
             $sections[] = Section::make($title)
                 ->description($description)
                 ->compact()
-                ->collapsed()
                 ->columns(['md' => 2])
                 ->columnSpanFull()
                 ->schema($this->inputs($connectionFields, $integration));

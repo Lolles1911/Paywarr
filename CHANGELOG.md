@@ -3,6 +3,13 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.11.2 (2026-12-04)
+
+- **Nothing folded away in admin.** Paywarr → Settings (every group and
+  connection), Paywarr's settings on a product (including **Advanced
+  settings**), the Paywarr overview, the uptime on Service status, the shared
+  invitation links, and the Help and fixed-time lists are always open.
+
 ## 2.11.1 (2026-12-04)
 
 Security fix. See [Sign-in and session security](docs/sign-in-security.md).

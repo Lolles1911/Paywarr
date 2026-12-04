@@ -84,7 +84,7 @@ class PaywarrOverview extends Page
             }
             if ($links) {
                 $sections[] = Section::make($title)->description($description)
-                    ->compact()->collapsed()->schema([Actions::make($links)]);
+                    ->compact()->schema([Actions::make($links)]);
             }
         }
 

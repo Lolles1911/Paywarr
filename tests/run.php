@@ -2349,6 +2349,17 @@ function inLocale(string $locale, callable $fn)
     }
 }
 
+test('admin: nothing is folded away; sections and lists are always open', function () {
+    $folded = [];
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../extensions/Servers/Paywarr', FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $file) {
+        if ($file->getExtension() === 'php' && preg_match('/->(collapsed|collapsible|persistCollapsed)\(/', (string) file_get_contents($file->getPathname()))) {
+            $folded[] = basename($file->getPathname());
+        }
+    }
+    same([], $folded, 'files with folded or foldable sections');
+});
+
 test('languages: English by default, Danish when Paymenter is set to Danish', function () {
     same('Reset password', Wizarr::t('Reset password'), 'English');
     same('Nulstil adgangskode', inLocale('da', fn () => Wizarr::t('Reset password')), 'Danish');
