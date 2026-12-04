@@ -62,8 +62,15 @@ two extra things:
 ## Tests
 
 ```bash
-tests/run.sh      # requires php 8.3+, python3, curl
+tests/run.sh           # requires php 8.3+, python3, curl
+tests/run.sh discord   # only the topic files whose name contains "discord"
 ```
+
+The tests are one file per topic in `tests/cases/` (subscriptions, media
+servers, requests, Discord, customer pages, admin). `tests/bootstrap.php` loads
+the stand-ins and the extension and defines the test kit; `tests/support.php`
+holds helpers several topics use. Each test starts from a clean state, so a
+new test goes in the file of its topic.
 
 The PHP scenario suite covers provisioning, invitation redemption,
 password resets, subscription changes, and failed-job recovery. It uses a
@@ -130,7 +137,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `install.sh` | Copies the extension into Paymenter and reloads it |
 | `docker/` | The image (Dockerfile, start script, `paywarr-admin`), the Unraid template `paywarr.xml`, and a smoke test that starts it and clicks through the pages |
 | `paymenter-compat.json` | The Paymenter versions Paywarr was checked with (Paywarr → Updates and the image read it) |
-| `tests/` | Stubs (Wizarr, Discord, Seerr, Silo), stand-ins and scenarios |
+| `tests/` | The test media server (`stub_server.py`, with Jellyfin and Silo), stand-ins and the cases per topic |
 | `.github/workflows/` | Tests on every push, releases from tags, the image (`docker.yml`) and the weekly Paymenter check |
 | `assets/` | Logo, banner and the picture GitHub shows when the project is shared |
 

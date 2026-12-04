@@ -13,4 +13,4 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 
-php run.php "$PORT"
+php run.php "$PORT" "$@"
