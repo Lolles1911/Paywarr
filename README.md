@@ -83,6 +83,7 @@ connection details. Then create a product. See the
 | [Trials, gift cards and refunds](docs/subscriptions.md) | Trials, gift cards, refunds, deleting a customer |
 | [Requests, reports and statistics](docs/requests.md) | Seerr, Silo or Sonarr/Radarr, request packages, "Report a problem", Paywarr Stats |
 | [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |
+| [Sign-in and session security](docs/sign-in-security.md) | The 2.11.1 fix: cause, upgrade, going back |
 | [For theme authors and developers](docs/development.md) | Themes, security, tests, files |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 

@@ -27,7 +27,7 @@ create_volumes() {
 
 start() {
   local image=$1 data=$2 code=000
-  docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Upgrade test' \
+  docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Upgrade test' -e PAYWARR_TEST_WHOAMI=1 \
     -v "$NAME-$data-var:/app/var" -v "$NAME-$data-uploads:/app/storage/app/public" \
     -v "$NAME-$data-theme:/app/themes/paywarr-upgrade" -v "$NAME-$data-assets:/app/public/paywarr-upgrade" "$image" >/dev/null
   for _ in $(seq 1 60); do
@@ -50,8 +50,10 @@ verify() {
   grep -Fq 'paywarr-upgrade-theme-marker' "$WORK/home.html"
   test "$(curl --noproxy '*' -fsS "$BASE/storage/upgrade-fixture.txt")" = 'paywarr-upload'
   test "$(artisan tinker --execute='echo \Illuminate\Support\Facades\Crypt::decryptString(\App\Models\Setting::whereNull("settingable_type")->where("key", "upgrade_fixture")->value("value"));')" = 'paywarr-secret'
+  # Accounts that share an address apart from case (possible on SQLite before 2.11.1) stay exactly as they were.
+  test "$(artisan tinker --execute='echo \App\Models\User::where("first_name", "Pair")->orderBy("id")->pluck("email")->implode(",");')" = 'pair@example.com,Pair@Example.com'
   BASE="$BASE" node "$(dirname "$0")/upgrade-test.cjs"
-  echo "$phase: admin login, decryption key, upload and custom theme verified."
+  echo "$phase: admin login (as the admin), decryption key, upload, custom theme and existing accounts verified."
 }
 
 create_volumes live
@@ -68,6 +70,7 @@ docker exec "$NAME" sh -ec '
 artisan tinker --execute='
 \App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "paywarr-upgrade"]);
 \App\Models\Setting::updateOrCreate(["key" => "upgrade_fixture", "settingable_type" => null], ["value" => \Illuminate\Support\Facades\Crypt::encryptString("paywarr-secret")]);
+foreach (["pair@example.com", "Pair@Example.com"] as $e) { \Illuminate\Support\Facades\DB::table("users")->insert(["first_name" => "Pair", "last_name" => "X", "email" => $e, "password" => \Illuminate\Support\Facades\Hash::make("Pair-pass-12345"), "created_at" => now(), "updated_at" => now()]); }
 \Illuminate\Support\Facades\Cache::forget("settings");'
 verify Baseline
 

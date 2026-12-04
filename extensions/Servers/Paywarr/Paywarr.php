@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.11.0',
+    version: '2.11.1',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -1083,6 +1083,8 @@ class Wizarr extends Server
      */
     public function boot()
     {
+        // Sign-in and session fixes for Paymenter (also from Paymenter's providers in the image and install.sh).
+        Security\Security::register();
         require __DIR__ . '/routes.php';
         View::addNamespace('wizarr', __DIR__ . '/resources/views');
         // Once: the shop-wide settings from the server(s) to Paywarr → Settings.

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 require __DIR__ . '/shims.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/WizarrException.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Security/Emails.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Security/Security.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaAccessClient.php';
 require __DIR__ . '/WizarrStubClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';

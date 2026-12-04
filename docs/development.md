@@ -111,6 +111,9 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Servers/Paywarr/DiscordException.php` | Error type |
 | `extensions/Servers/Paywarr/ShopGate.php` | The gatekeeper in front of the shop |
 | `extensions/Servers/Paywarr/MaintenanceGate.php` | Maintenance mode: the "We are back at …" page (only on the web group while a notice with it is planned or on) |
+| `extensions/Servers/Paywarr/Security/` | Sign-in and session fixes for Paymenter (2.11.1): safer `ResolveUserSession`, `Logout` and `ImpersonateMiddleware`, one account per email address, `php artisan paywarr:emails`; see [Sign-in and session security](sign-in-security.md) |
+| `tools/paymenter-auth-security.sh` | Adds the fixes' service provider to Paymenter's `bootstrap/providers.php` (Docker image and `install.sh`) |
+| `docker/auth-test.sh`, `docker/auth-test.cjs` | Sign-in and session tests against an image, on SQLite or MariaDB |
 | `extensions/Servers/Paywarr/SiloClient.php` | The calls to Silo |
 | `extensions/Servers/Paywarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
 | `extensions/Servers/Paywarr/TracearrClient.php` | The calls to Tracearr (streams, stopping one, rule breaks, recently added) |
