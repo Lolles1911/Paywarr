@@ -1,0 +1,21 @@
+# Static analysis of Paywarr: tools/phpstan.sh runs it inside Paymenter's image
+# (GitHub: tests.yml). Findings that were there when it was added are in
+# phpstan-baseline.neon; anything new fails the check.
+includes:
+    - /app/vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    paths:
+        - /app/extensions/Servers/Wizarr
+    tmpDir: /tmp/phpstan
+    ignoreErrors:
+        # Paymenter's models declare their relations without return types, so
+        # Larastan can't see them (nor the properties they give).
+        - identifier: larastan.relationExistence
+        - message: '#^Access to an undefined property App\\Models\\#'
+        # Paywarr is one class built from traits; new static() is intended.
+        - identifier: new.static
+        # Paymenter's views are found at runtime (themes), not by Larastan.
+        - message: '#^Parameter \#1 \$view of function view expects view-string\|null, string given\.$#'

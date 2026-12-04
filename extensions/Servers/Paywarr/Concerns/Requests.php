@@ -181,7 +181,7 @@ trait Requests
      * user isn't made yet, each once, for the top bar. Kept a minute, so it
      * turns into "Open" soon after.
      *
-     * @return array<int, array{label: string, url: string}>
+     * @return array<int, array{label: string, url: string, product?: string}>
      */
     public function navInviteLinks($user): array
     {

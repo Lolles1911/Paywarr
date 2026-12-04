@@ -97,7 +97,7 @@ class PageErrors
     public static function describe(Throwable $e): string
     {
         $class = (new \ReflectionClass($e))->getShortName();
-        if ($e instanceof \PDOException || is_a($e, 'Illuminate\Database\QueryException')) {
+        if ($e instanceof \PDOException) { // Laravel's QueryException is one too
             return $class . ': a database error (the details are in the log)';
         }
         $message = trim((string) preg_replace('/\s+/', ' ', $e->getMessage()));

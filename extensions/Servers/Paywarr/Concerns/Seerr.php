@@ -718,7 +718,7 @@ trait Seerr
      * the customer would pay for something they cannot use. If Seerr or
      * Wizarr cannot be asked, the purchase goes ahead (and is logged).
      *
-     * @param  string|null  $seerrType  for tests; asked from Seerr otherwise
+     * @param  string|array|null  $seerrTypes  for tests; asked from Seerr otherwise
      */
     public function checkSeerrServer(array $productSettings, array $properties, string|array|null $seerrTypes = null): void
     {

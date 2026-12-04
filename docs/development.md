@@ -66,6 +66,16 @@ tests/run.sh           # requires php 8.3+, python3, curl
 tests/run.sh discord   # only the topic files whose name contains "discord"
 ```
 
+Static analysis (PHPStan with Larastan, `phpstan.neon`) runs inside the
+Paymenter image, so Paymenter's classes are known:
+
+```bash
+docker run --rm -v "$PWD:/src" --entrypoint sh ghcr.io/paymenter/paymenter:v1.5.9 /src/tools/phpstan.sh
+```
+
+Findings from before it was added are in `phpstan-baseline.neon`; a new one
+fails the pull request. Fix it rather than adding it to the baseline.
+
 The tests are one file per topic in `tests/cases/` (subscriptions, media
 servers, requests, Discord, customer pages, admin). `tests/bootstrap.php` loads
 the stand-ins and the extension and defines the test kit; `tests/support.php`

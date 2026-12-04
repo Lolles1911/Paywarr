@@ -468,7 +468,7 @@ trait Grants
     /**
      * Every user of the service, all grants together.
      *
-     * @return array<int, array{id: int, username: string, type: string}>
+     * @return array<int, array{id: int, username: string, type: string, server?: string}>
      */
     private function allUsers(array $properties, bool $resolve = true, bool $primaryOnly = false): array
     {
@@ -639,7 +639,7 @@ trait Grants
      * before subscribing, and disabling the wrong person is worse than
      * leaving one alone.
      *
-     * @return array<int, array{id: int, username: string, type: string}>
+     * @return array<int, array{id: int, username: string, type: string, server?: string}>
      */
     private function resolveUsers(array $properties, ?array $invitation): array
     {
@@ -719,7 +719,7 @@ trait Grants
         return $found;
     }
 
-    /** @return array{id: int, username: string, type: string} */
+    /** @return array{id: int, username: string, type: string, server: string} */
     private function userRow(array $wizarrUser): array
     {
         return [
@@ -735,7 +735,7 @@ trait Grants
      * Stored as "id:username:type,..." on the service. Records written by
      * version 1.0.0 have no type; that reads back as "" (unknown).
      *
-     * @param  array<int, array{id: int, username: string, type: string}>  $users
+     * @param  array<int, array{id: int, username: string, type: string, server?: string}>  $users
      */
     private function rememberUsers(Service $service, array $users): void
     {
@@ -751,7 +751,7 @@ trait Grants
         }
     }
 
-    /** @return array<int, array{id: int, username: string, type: string}> */
+    /** @return array<int, array{id: int, username: string, type: string, server?: string}> */
     private function parseUsers(string $encoded): array
     {
         $users = [];
