@@ -20,7 +20,7 @@ LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
 
 COPY --chown=nginx:nginx extensions/Servers/Paywarr /app/extensions/Servers/Wizarr
-COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh /tmp/
+COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh /tmp/
 RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr/Wizarr.php \
  && sh /tmp/paymenter-server-label.sh /app \
  && sh /tmp/paymenter-dashboard-hook.sh /app \
@@ -28,7 +28,8 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
  && sh /tmp/paymenter-config-options.sh /app \
  && sh /tmp/paymenter-customer-theme.sh /app \
  && sh /tmp/paymenter-auth-security.sh /app \
- && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh
+ && sh /tmp/paymenter-open-plans.sh /app \
+ && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh
 COPY --chown=nginx:nginx build/stats/extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 # Extras only when they are there (a bind mount, so a missing folder is no error).
 RUN --mount=type=bind,source=build,target=/build \

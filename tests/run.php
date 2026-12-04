@@ -11,6 +11,7 @@ require __DIR__ . '/shims.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/WizarrException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Security/Emails.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Security/Security.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Admin/PaywarrMenu.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaAccessClient.php';
 require __DIR__ . '/WizarrStubClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';
@@ -2348,6 +2349,28 @@ function inLocale(string $locale, callable $fn)
         app()->setLocale('en');
     }
 }
+
+test('admin: the sidebar and the dashboard use the same groups, and every Paywarr page is in one', function () {
+    $M = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrMenu::class;
+    $listed = [];
+    foreach ($M::GROUPS as [, $pages]) {
+        $listed = array_merge($listed, $pages);
+    }
+    same(count($listed), count(array_unique($listed)), 'each page once');
+    $files = [];
+    foreach (glob(__DIR__ . '/../extensions/Servers/Paywarr/Admin/Pages/Paywarr*.php') as $file) {
+        $name = basename($file, '.php');
+        if ($name !== 'PaywarrOverview') {
+            $files[] = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\' . $name;
+            ok(str_contains((string) file_get_contents($file), 'use \\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\InPaywarrMenu;'), $name . ' takes its place from the menu');
+        }
+    }
+    same([], array_values(array_diff($files, $listed)), 'pages missing from the menu');
+    same('Paywarr: Customers', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrCustomers'), 'a group');
+    same('Paywarr: Status and maintenance', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrStatus'), 'another');
+    ok($M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrPrices') < $M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrSettings'), 'groups in order');
+    same(null, $M::groupOf('Nobody'), 'not ours');
+});
 
 test('admin: nothing is folded away; sections and lists are always open', function () {
     $folded = [];

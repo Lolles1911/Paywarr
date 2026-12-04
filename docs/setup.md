@@ -88,7 +88,7 @@ wrong links. `APP_URL` must be the public `https://` address.
 
 ## Set up in Paymenter
 
-**Paywarr overview** groups the admin pages by task, including invitations, requests, email and maintenance.
+The admin dashboard lists Paywarr's pages by task, in the same five groups as the sidebar: customers, servers and products, mail and help, offers and events, status and maintenance.
 
 After adding the first server, choose **Open setup checks** on the admin
 dashboard. **Paywarr → Checks → Setup guide** links to the connection test,
@@ -116,7 +116,7 @@ Save and use **Test Connection**. See [Media servers](media-servers.md) for
 the credentials and URLs each connection needs. The Paywarr menu appears
 after you add your first server. Optional shop-wide settings for Discord,
 Seerr, Tracearr, Sonarr/Radarr and reminders live under
-**Admin → Paywarr: Operations → Settings**.
+**Admin → Paywarr: Servers and products → Paywarr settings**.
 
 ### 7. Create the product
 

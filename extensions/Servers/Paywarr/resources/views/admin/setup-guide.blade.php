@@ -1,7 +1,7 @@
 <ol class="list-decimal space-y-4 ps-5 text-sm">
     <li>
         <p><strong>Verify the server.</strong> Use <em>Test connection</em> to check the server response, API credentials and libraries.</p>
-        <x-filament::link :href="$statusUrl">Open Server status</x-filament::link>
+        <x-filament::link :href="$statusUrl">Open Connection status</x-filament::link>
     </li>
     @if ($productsUrl)
         <li>

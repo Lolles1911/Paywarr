@@ -24,13 +24,11 @@ use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
  */
 class PaywarrLibraries extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-film-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
-
-    protected static ?int $navigationSort = 304;
 
     protected static ?string $navigationLabel = 'Libraries per product';
 

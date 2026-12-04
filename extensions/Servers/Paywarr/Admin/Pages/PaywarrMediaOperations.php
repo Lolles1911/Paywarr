@@ -19,11 +19,9 @@ use Throwable;
 
 class PaywarrMediaOperations extends Page
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     protected static string|\BackedEnum|null $navigationIcon = 'ri-hard-drive-3-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
-
-    protected static ?int $navigationSort = 308;
 
     protected static ?string $navigationLabel = 'Media operations';
 

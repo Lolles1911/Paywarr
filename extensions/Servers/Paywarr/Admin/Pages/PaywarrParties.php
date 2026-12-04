@@ -27,13 +27,11 @@ use Throwable;
  */
 class PaywarrParties extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-movie-2-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Events';
-
-    protected static ?int $navigationSort = 202;
 
     protected static ?string $navigationLabel = 'Movie nights';
 

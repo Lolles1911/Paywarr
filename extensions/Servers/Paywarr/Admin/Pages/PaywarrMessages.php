@@ -28,13 +28,11 @@ use Throwable;
  */
 class PaywarrMessages extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-megaphone-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Mail';
-
-    protected static ?int $navigationSort = 353;
 
     protected static ?string $navigationLabel = 'Message customers';
 

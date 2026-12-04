@@ -21,13 +21,11 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrWaitlist extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-time-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Customers';
-
-    protected static ?int $navigationSort = 107;
 
     protected static ?string $navigationLabel = 'Waiting list';
 

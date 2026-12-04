@@ -27,13 +27,11 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrCodes extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-coupon-3-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Events';
-
-    protected static ?int $navigationSort = 207;
 
     protected static ?string $navigationLabel = 'Discount codes';
 

@@ -73,11 +73,12 @@ const { chromium } = require('playwright');
       await page.getByText('Send a test invitation.', { exact: true }).waitFor();
       await page.getByRole('link', { name: 'Open Invitations' }).waitFor();
     }
-    if (path === '/admin/paywarr-overview' && status === 200) {
-      const task = page.getByRole('heading', { name: 'Customers and subscriptions', exact: true });
-      const section = page.locator('section.fi-section').filter({ has: task });
-      await task.click();
+    if ((path === '/admin/paywarr-overview' || path === '/admin') && status === 200 && !fresh) {
+      // The Paywarr groups as open sections of links (also on the dashboard), the same groups as the sidebar.
+      const section = page.locator('section.fi-section').filter({ has: page.getByRole('heading', { name: 'Paywarr: Customers', exact: true }) });
       await section.getByRole('link', { name: 'Invitations', exact: true }).waitFor({ state: 'visible' });
+      const group = page.locator('.fi-sidebar-group').filter({ hasText: 'Paywarr: Status and maintenance' });
+      await group.getByRole('link', { name: 'Connection status' }).waitFor({ state: 'visible' });
     }
     if (path === '/admin/paywarr-settings' && status === 200) {
       for (const [tab, help] of [
@@ -94,11 +95,9 @@ const { chromium } = require('playwright');
       await page.getByRole('tab', { name: 'Connections', exact: true }).click();
       for (const [title, label] of [['Sonarr', 'Sonarr URL (internal)'], ['Radarr', 'Root folder for movie requests']]) {
         const section = page.locator('section.fi-section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-        const toggle = section.locator('button[aria-expanded]');
-        await toggle.waitFor({ state: 'visible' });
-        if (await toggle.getAttribute('aria-expanded') !== 'false') errors.push(`${title} must start collapsed`);
-        await toggle.click();
+        // Open from the start: nothing is folded away (CLAUDE.md).
         await section.getByLabel(label, { exact: true }).waitFor({ state: 'visible' });
+        if (await section.locator('button[aria-expanded]').count()) errors.push(`${title} must not be foldable`);
       }
     }
   }

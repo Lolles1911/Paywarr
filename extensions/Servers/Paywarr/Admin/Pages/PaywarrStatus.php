@@ -16,23 +16,21 @@ use Illuminate\Support\Facades\Auth;
 use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
 
 /**
- * Paywarr → Server status: every Wizarr and Silo behind your Paymenter
+ * Paywarr → Connection status: every Wizarr and Silo behind your Paymenter
  * servers, whether it answers, and its media servers with users and
  * libraries.
  */
 class PaywarrStatus extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-pulse-line';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
+    protected static ?string $navigationLabel = 'Connection status';
 
-    protected static ?int $navigationSort = 301;
-
-    protected static ?string $navigationLabel = 'Server status';
-
-    protected static ?string $title = 'Server status';
+    protected static ?string $title = 'Connection status';
 
     protected static ?string $slug = 'paywarr-status';
 

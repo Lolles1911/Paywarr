@@ -20,11 +20,9 @@ use Throwable;
  */
 class PaywarrReports extends Page
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     protected static string|\BackedEnum|null $navigationIcon = 'ri-file-chart-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
-
-    protected static ?int $navigationSort = 306;
 
     protected static ?string $navigationLabel = 'Monthly reports';
 
