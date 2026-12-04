@@ -972,6 +972,16 @@ trait Admin
         $add = function (string $level, string $what, string $detail, string $where = '') use (&$rows) {
             $rows[] = compact('level', 'what', 'detail', 'where');
         };
+        try {
+            $missingTheme = class_exists(\Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::missing() : null;
+        } catch (\Throwable $e) {
+            $missingTheme = null;
+        }
+        if ($missingTheme !== null) {
+            $add('error', 'The theme "' . $missingTheme . '" is not installed',
+                'The shop shows Paymenter\'s default theme until it is; then it is chosen again by itself at the next start. For WaffleHub: use the Paywarr complete image.', 'page:settings');
+        }
+
         // Accounts sharing an email address apart from case (sign-ins with them are refused).
         try {
             foreach (\Paymenter\Extensions\Servers\Wizarr\Security\Emails::conflicts() as $address => $rows) {

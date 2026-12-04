@@ -3,6 +3,15 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.12.1 (2026-12-04)
+
+- **A missing theme no longer takes the shop down.** When the theme chosen
+  under Settings → Theme isn't in the image (for example WaffleHub on the
+  public `paywarr` image, which doesn't have it), every page answered 500.
+  At start the container now switches to Paymenter's default theme and
+  remembers the chosen one; on an image that has it (Paywarr complete), it is
+  chosen again by itself. **Paywarr → Checks** says so meanwhile.
+
 ## 2.12.0 (2026-12-04)
 
 - **One admin menu.** The sidebar and the admin dashboard show the same five
