@@ -135,10 +135,60 @@ ok(str_contains($html, '<code>XMAS-AB12-CD34</code>') && str_contains($html, 'xc
 ok(!str_contains($html, 'action="/christmas-calendar/open/3"'), 'an opened door is not a button');
 $html = ChristmasCalendar::doors($ready, [], $day('2026-12-04'), false, null, $url, 't');
 same(0, substr_count($html, '<form'), 'not a subscriber: no door opens');
-ok(str_contains($html, 'active, paid subscription'), 'and it says why');
+ok(str_contains($html, 'active subscription'), 'and it says why');
 same(0, substr_count(ChristmasCalendar::doors($ready, [], $day('2026-11-30'), true, null, $url, 't'), '<form'), 'November: all closed');
 same(['Door 5 opens on December 5.', 'You opened this door already.', 'The door is stuck. Try again in a moment; if it stays stuck, contact us.'],
     [ChristmasCalendar::refusal('later', 5), ChristmasCalendar::refusal('opened', 5), ChristmasCalendar::refusal('<script>', 5)], 'why a door did not open: a fixed text, never what the address says');
+// What a door can hold: surprises, pictures and links.
+$surprise = ['type' => 'surprise', 'text' => 'Luck', 'choices' => [['type' => 'days', 'amount' => 1, 'weight' => 70], ['type' => 'code', 'amount' => 20, 'weight' => 30]]];
+ok(Calendar::valid($surprise), 'a surprise with two gifts is valid');
+same([false, false, false, false], [
+    Calendar::valid(['type' => 'surprise', 'choices' => [['type' => 'days', 'amount' => 1, 'weight' => 5]]]),
+    Calendar::valid(['type' => 'surprise', 'choices' => [['type' => 'surprise', 'weight' => 5], ['type' => 'note', 'weight' => 5]]]),
+    Calendar::valid(['type' => 'surprise', 'choices' => [['type' => 'days', 'amount' => 1, 'weight' => 0], ['type' => 'note', 'weight' => 5]]]),
+    Calendar::valid(['type' => 'surprise', 'choices' => ['x', 'y']]),
+], 'a surprise needs 2-6 gifts with a weight, and no surprise inside');
+same(['type' => 'surprise', 'amount' => 0, 'text' => 'Luck', 'choices' => [['type' => 'days', 'amount' => 1, 'weight' => 70], ['type' => 'code', 'amount' => 20, 'weight' => 30]]],
+    Calendar::clean($surprise + ['amount' => 9]), 'a surprise is kept with its gifts');
+same([true, true, false, false, false, false], array_map(fn ($link) => Calendar::valid(['type' => 'note', 'link' => $link]),
+    ['https://example.com/film', 'http://example.com', 'javascript:alert(1)', 'data:text/html,x', 'https://', '//example.com']), 'a link is http or https only');
+same([true, true, false, false, false], array_map(fn ($image) => Calendar::valid(['type' => 'note', 'image' => $image]),
+    ['seasons-calendar/01JD9X.png', 'seasons-calendar/a.webp', 'seasons-calendar/../.env.png', 'seasons-calendar/x.svg', 'https://example.com/x.png']), 'a picture is an upload of a safe kind');
+same(['type' => 'note', 'amount' => 0, 'text' => 'Hi', 'image' => 'seasons-calendar/a.png', 'link' => 'https://example.com', 'link_text' => 'Watch'],
+    Calendar::clean(['type' => 'note', 'text' => 'Hi', 'image' => 'seasons-calendar/a.png', 'link' => 'https://example.com', 'link_text' => 'Watch']), 'a picture and a link are kept');
+same(['type' => 'note', 'amount' => 0, 'text' => 'Hi'], Calendar::clean(['type' => 'note', 'text' => 'Hi', 'image' => '', 'link' => '', 'link_text' => 'Watch']), 'no link: no link text');
+
+// Who opens doors.
+$rules = Calendar::rules(null);
+same(Calendar::DEFAULT_RULES, $rules, 'by default: paying customers, every product, every gift');
+same([true, false, false, false], [Calendar::allows($rules, 'paid', 3), Calendar::allows($rules, 'trial', 3), Calendar::allows($rules, 'free', 3), Calendar::allows($rules, 'gift', 3)], 'by default only paid subscriptions');
+$rules = Calendar::rules(['trial' => '1', 'free' => true, 'products' => ['4', 0, 'x', 4], 'off' => ['discount', 'note', 'surprise', 'bogus']]);
+same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount']], $rules, 'the rules are cleaned');
+same([true, true, true, true, false], [Calendar::allows($rules, 'paid', 4), Calendar::allows($rules, 'trial', 4), Calendar::allows($rules, 'free', 4), Calendar::allows($rules, 'gift', 4), Calendar::allows($rules, 'paid', 5)], 'trials, free access and the chosen products');
+
+// What a door gives this time.
+$fixed = fn (int $roll) => fn (int $min, int $max) => $roll;
+same(['type' => 'days', 'amount' => 1], Calendar::pick($surprise, [], true, $fixed(70)), 'a surprise: a low roll draws the first gift');
+same(['type' => 'code', 'amount' => 20], Calendar::pick($surprise, [], true, $fixed(71)), 'a high roll the second');
+same(['type' => 'code', 'amount' => 20], Calendar::pick($surprise, [], false, $fixed(1)), 'without a subscription, a surprise never draws days');
+same(['type' => 'note', 'amount' => 0], Calendar::pick($surprise, ['days', 'code'], true, $fixed(1)), 'nothing left to draw: a greeting');
+same(['type' => 'note', 'amount' => 0], Calendar::pick(['type' => 'discount', 'amount' => 10], ['discount'], true, $fixed(1)), 'a gift that is off: a greeting');
+same(['type' => 'note', 'amount' => 0], Calendar::pick(['type' => 'days', 'amount' => 2], [], false, $fixed(1)), 'days without a subscription: a greeting');
+same(['type' => 'discount', 'amount' => 10], Calendar::pick(['type' => 'discount', 'amount' => 10], [], false, $fixed(1)), 'a discount works without a subscription (the first order)');
+$draws = array_count_values(array_map(fn ($i) => Calendar::pick($surprise, [], true, fn ($a, $b) => random_int($a, $b))['type'], range(1, 2000)));
+ok(($draws['days'] ?? 0) > 1200 && ($draws['code'] ?? 0) > 400, 'the weights decide how often');
+
+// An opened door shows what it gave, the picture and the link.
+$opened = [2 => ['type' => 'discount', 'amount' => 10, 'text' => '10% off', 'got' => 'No code needed: 10% is taken off your next invoice by itself.',
+    'image' => 'seasons-calendar/a.png', 'link' => 'https://example.com/?a=1&b="2"', 'link_text' => 'Watch <now>', 'surprise' => true],
+    3 => ['type' => 'note', 'text' => 'Hi', 'image' => '../../.env', 'link' => 'javascript:alert(1)']];
+$html = ChristmasCalendar::doors($ready, $opened, $day('2026-12-04'), true, null, $url, 't', fn ($p) => 'https://shop.test/storage/' . $p);
+ok(str_contains($html, 'xc-got">No code needed: 10% is taken off your next invoice by itself.'), 'the discount says no code is needed');
+ok(str_contains($html, 'src="https://shop.test/storage/seasons-calendar/a.png"'), 'the picture shows');
+ok(str_contains($html, 'href="https://example.com/?a=1&amp;b=&quot;2&quot;" target="_blank" rel="noopener noreferrer">Watch &lt;now&gt; ↗'), 'the link, escaped, in a new tab');
+ok(str_contains($html, '🎲'), 'a surprise is marked');
+ok(!str_contains($html, 'javascript:') && !str_contains($html, '.env'), 'a bad link or picture never shows');
+
 same('Door 7 opens on December 7.', PaywarrSeasons::t('Door :day opens on December :day.', ['day' => 7]), 'texts take values');
 same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the longer name is replaced first');
 
