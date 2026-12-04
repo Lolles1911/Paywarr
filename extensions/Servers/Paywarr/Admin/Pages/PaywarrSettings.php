@@ -20,13 +20,11 @@ use Throwable;
 /** Shop-wide settings. Media connections are managed under Servers. */
 class PaywarrSettings extends Page
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     protected static string|\BackedEnum|null $navigationIcon = 'ri-settings-3-line';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
-
-    protected static ?int $navigationSort = 300;
-
-    protected static ?string $navigationLabel = 'Settings';
+    protected static ?string $navigationLabel = 'Paywarr settings';
 
     protected static ?string $title = 'Paywarr settings';
 

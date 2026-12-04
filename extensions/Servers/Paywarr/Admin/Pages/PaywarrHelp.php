@@ -21,11 +21,9 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrHelp extends Page
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     protected static string|\BackedEnum|null $navigationIcon = 'ri-question-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
-
-    protected static ?int $navigationSort = 305;
 
     protected static ?string $navigationLabel = 'Help page';
 

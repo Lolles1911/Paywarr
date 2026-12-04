@@ -14,20 +14,18 @@ use Illuminate\Support\Str;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 
 /**
- * Paywarr → Updates: the installed versions, what's newer on GitHub, what
+ * Paywarr updates: the installed versions, what's newer on GitHub, what
  * it brings, and the commands to update.
  */
 class PaywarrUpdates extends Page
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     protected static string|\BackedEnum|null $navigationIcon = 'ri-download-cloud-2-line';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
+    protected static ?string $navigationLabel = 'Paywarr updates';
 
-    protected static ?int $navigationSort = 308;
-
-    protected static ?string $navigationLabel = 'Updates';
-
-    protected static ?string $title = 'Updates';
+    protected static ?string $title = 'Paywarr updates';
 
     protected static ?string $slug = 'paywarr-updates';
 

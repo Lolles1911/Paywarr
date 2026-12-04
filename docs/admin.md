@@ -1,13 +1,18 @@
 # Admin: the Paywarr pages
 
-Paymenter's admin gets four Paywarr groups: **Paywarr: Customers**
-(Customers, Media server users, Invitations, Free access, Moved to paid,
-Streams and sharing), **Paywarr: Events** (Campaigns, Movie nights,
-Challenges, Invite a friend, Satisfaction), **Paywarr: Operations** (Server
-status, Service status, Checks, Libraries per product, Help page, Monthly
-reports, and Paywarr Stats' pages) and **Paywarr: Mail** (Automatic mails,
-Recipients, Message customers, Sent, Design). Below, "Paywarr → X"
-is the page X in one of them. Staff who may view services see them; the
+Paymenter's admin gets five Paywarr groups, in the sidebar and as links on
+the admin dashboard (the same groups, always open):
+
+| Group | Pages |
+|---|---|
+| **Paywarr: Customers** | Customers, Invitations, Media server users, Free access, Moved to paid, Streams and sharing, Waiting list, At risk, Price changes |
+| **Paywarr: Servers and products** | Paywarr settings, Libraries per product, Checks, Plex share audit, Most wanted (and Paymenter's Servers and Products) |
+| **Paywarr: Mail and help** | Automatic mails, Recipients, Message customers, Sent, Design, Help page |
+| **Paywarr: Offers and events** | Campaigns, Discount codes, Invite a friend, Movie nights, Challenges, Satisfaction |
+| **Paywarr: Status and maintenance** | Connection status, Status page, Capacity, Media operations, Paywarr updates, Backup, Monthly reports |
+
+Below, "Paywarr → X" is the page X in one of them ("Paywarr → Settings" is
+**Paywarr settings**). Staff who may view services see them; the
 buttons need the right to edit services (products for the libraries). The
 pages query the media servers at most once a minute.
 
@@ -65,9 +70,9 @@ when (links are left out).
 
 ![A customer card](../screenshots/admin-customer-card.png)
 
-## Server status, users, invitations, libraries, checks
+## Connection status, users, invitations, libraries, checks
 
-- **Server status:** each configured media server: online or
+- **Connection status:** each configured media server: online or
   not verified, users, libraries, how fast it answered. One that doesn't answer
   shows the reason, a red badge in the menu and a line on the dashboard.
   **Test connection** checks the server response, API credentials and libraries
@@ -104,7 +109,7 @@ doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 
 ## Media operations
 
-Open **Paywarr → Operations → Media operations** to review Sonarr and Radarr
+Open **Paywarr → Media operations** (Status and maintenance) to review Sonarr and Radarr
 queue warnings, blocked imports, stalled downloads and disk space. Paywarr
 checks queue progress hourly and flags downloads with no measured progress
 across two hours of checks. The page uses the connections in
@@ -163,7 +168,7 @@ Silo is not in Tracearr, so Silo subscriptions have no stream limit.
   running), or one customer ("Send a message" on their card). By mail, private
   Discord message, under the bell and/or as a post in the announcements
   channel. The messages sent are listed.
-- **Service status:** the notices customers see (see What customers see):
+- **Status page:** the notices customers see (see What customers see):
   outages that came by themselves, and your own, e.g. planned maintenance from
   and until a time, for everyone or the customers of some servers, optionally
   mailed and posted. End or delete them here. See Planned maintenance below.
@@ -175,7 +180,7 @@ Silo is not in Tracearr, so Silo subscriptions have no stream limit.
 
 ## Planned maintenance
 
-On **Paywarr → Service status**, a **New notice** of the kind Maintenance has
+On **Paywarr → Status page**, a **New notice** of the kind Maintenance has
 three extras:
 
 - **Remind the customers** 3 days, 24 hours, 3 hours and/or 1 hour before it
@@ -439,7 +444,7 @@ go. What a customer turned off is the user property `paywarr_mail_off`.
 - **Help page**: the guides and questions customers see under Help.
 - **Export CSV** on Customers, Monthly reports, Satisfaction and Invite a
   friend (and Viewing per customer in Paywarr Stats), for Excel.
-- **Uptime**: Service status keeps each server's checks per day: percent over
+- **Uptime**: the Status page keeps each server's checks per day: percent over
   30 and 90 days, and a bar per day, also on `/status`.
 
 [← Paywarr](../README.md)

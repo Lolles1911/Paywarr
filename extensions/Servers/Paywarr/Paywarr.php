@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.11.2',
+    version: '2.12.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -1095,6 +1095,12 @@ class Wizarr extends Server
             \Filament\Support\Facades\FilamentView::registerRenderHook(
                 \Filament\View\PanelsRenderHook::PAGE_START,
                 fn () => $this->dashboardNotice(),
+                scopes: \App\Admin\Pages\Dashboard::class,
+            );
+            // The Paywarr menu groups as links on the dashboard (always open).
+            \Filament\Support\Facades\FilamentView::registerRenderHook(
+                \Filament\View\PanelsRenderHook::PAGE_END,
+                fn () => Admin\PaywarrMenu::dashboardLinks(),
                 scopes: \App\Admin\Pages\Dashboard::class,
             );
         }

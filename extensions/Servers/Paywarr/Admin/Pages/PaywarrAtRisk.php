@@ -23,13 +23,11 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrAtRisk extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-alarm-warning-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Customers';
-
-    protected static ?int $navigationSort = 108;
 
     protected static ?string $navigationLabel = 'At risk';
 

@@ -26,13 +26,11 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrMailRecipients extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-contacts-book-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Mail';
-
-    protected static ?int $navigationSort = 352;
 
     protected static ?string $navigationLabel = 'Recipients';
 

@@ -19,11 +19,9 @@ use Throwable;
  */
 class PaywarrBackup extends Page
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     protected static string|\BackedEnum|null $navigationIcon = 'ri-archive-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
-
-    protected static ?int $navigationSort = 309;
 
     protected static ?string $navigationLabel = 'Backup';
 

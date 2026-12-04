@@ -5,7 +5,7 @@ Seerr, Silo or direct Sonarr/Radarr for requests, request packages and top-ups, 
 ## Direct requests with Sonarr and Radarr
 
 Paywarr can accept requests from active subscribers and send them directly to
-Sonarr or Radarr. In **Admin → Paywarr: Operations → Settings → Connections**,
+Sonarr or Radarr. In **Admin → Paywarr: Servers and products → Paywarr settings → Connections**,
 open **Sonarr** or **Radarr** and enter the URL and API key. You can open and
 configure both. For Radarr, also enter the root
 folder path as Radarr sees it and the ID of the quality profile for new movies.

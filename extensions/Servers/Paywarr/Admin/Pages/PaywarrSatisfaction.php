@@ -24,13 +24,11 @@ use Throwable;
  */
 class PaywarrSatisfaction extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-emotion-happy-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Events';
-
-    protected static ?int $navigationSort = 206;
 
     protected static ?string $navigationLabel = 'Satisfaction';
 

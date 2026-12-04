@@ -22,11 +22,9 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrMailDesign extends Page
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     protected static string|\BackedEnum|null $navigationIcon = 'ri-palette-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Mail';
-
-    protected static ?int $navigationSort = 355;
 
     protected static ?string $navigationLabel = 'Design';
 

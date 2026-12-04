@@ -45,15 +45,13 @@ use Throwable;
  */
 class PaywarrCustomers extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-user-star-line';
 
     protected static string|\BackedEnum|null $activeNavigationIcon = 'ri-user-star-fill';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Customers';
-
-    protected static ?int $navigationSort = 101;
 
     protected static ?string $navigationLabel = 'Customers';
 

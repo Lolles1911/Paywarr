@@ -3,6 +3,21 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.12.0 (2026-12-04)
+
+- **One admin menu.** The sidebar and the admin dashboard show the same five
+  Paywarr groups, with the same pages in the same order: **Customers**,
+  **Servers and products**, **Mail and help**, **Offers and events** and
+  **Status and maintenance**. The links that were on the Paywarr overview are
+  on the dashboard now, always open (the overview's address still works).
+- **Clearer names.** **Paywarr settings** and **Paywarr updates** (next to
+  Paymenter's own Settings and Updates), **Connection status** (was Server
+  status: the media server connections) and **Status page** (was Service
+  status: the customers' `/status` page and maintenance). Addresses are
+  unchanged.
+- A product's price plans are open in the product form (Paymenter showed them
+  folded).
+
 ## 2.11.2 (2026-12-04)
 
 - **Nothing folded away in admin.** Paywarr → Settings (every group and

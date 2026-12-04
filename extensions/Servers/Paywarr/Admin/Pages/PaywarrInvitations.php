@@ -37,13 +37,11 @@ use Throwable;
  */
 class PaywarrInvitations extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-mail-send-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Customers';
-
-    protected static ?int $navigationSort = 103;
 
     protected static ?string $navigationLabel = 'Invitations';
 

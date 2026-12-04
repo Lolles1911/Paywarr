@@ -28,24 +28,22 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Throwable;
 
 /**
- * Paywarr → Service status: the notices customers see on top of the client
+ * Paywarr → Status page: the notices customers see on top of the client
  * area and on /status. Outages are added and ended by themselves; your own
  * (planned maintenance, news) are made here, with reminders and maintenance
  * mode, and "Fixed times" make planned maintenance by themselves.
  */
 class PaywarrNotices extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-broadcast-line';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Operations';
+    protected static ?string $navigationLabel = 'Status page';
 
-    protected static ?int $navigationSort = 302;
-
-    protected static ?string $navigationLabel = 'Service status';
-
-    protected static ?string $title = 'Service status';
+    protected static ?string $title = 'Status page';
 
     protected static ?string $slug = 'paywarr-notices';
 

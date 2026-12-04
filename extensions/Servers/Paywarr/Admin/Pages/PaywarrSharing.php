@@ -25,13 +25,11 @@ use Throwable;
  */
 class PaywarrSharing extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-share-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Customers';
-
-    protected static ?int $navigationSort = 106;
 
     protected static ?string $navigationLabel = 'Streams and sharing';
 

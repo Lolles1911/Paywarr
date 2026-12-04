@@ -22,13 +22,11 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrMailSent extends Page implements HasTable
 {
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-mail-check-line';
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Mail';
-
-    protected static ?int $navigationSort = 354;
 
     protected static ?string $navigationLabel = 'Sent';
 
