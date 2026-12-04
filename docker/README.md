@@ -1,8 +1,8 @@
 # Paywarr in Docker
 
 One container with **Paymenter**, **Paywarr**, **Paywarr Stats**,
-**[Paywarr Seasons](../docs/seasons.md)** and the
-**[Paywarr theme](../docs/theme.md)**. The web
+**[Paywarr Seasons](../docs/seasons.md)**, **[Paywarr Theme and Paywarr Admin
+Theme](../docs/theme.md)**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
@@ -128,7 +128,8 @@ To add more extensions or a theme, build `docker/Dockerfile` with them in
 `build/extras/` (as `extensions/…`, `themes/…`, `public/…`) and Paywarr Stats
 in `build/stats/`; `.github/workflows/docker.yml` shows how.
 
-For a theme maintained outside the image, keep the theme files mounted at
+Paywarr Theme and Paywarr Admin Theme are built into the image: nothing to
+mount or copy. For another theme maintained outside the image, keep the theme files mounted at
 `/app/themes/<name>` and its built assets mounted at `/app/public/<name>`
 across container updates. Keep the same name in Paymenter's theme setting.
 

@@ -64,6 +64,13 @@ if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
   chown -R --reference="$PAYMENTER/themes" "$PAYMENTER/themes/paywarr" "$PAYMENTER/public/paywarr"
   echo "Installed the Paywarr theme to $PAYMENTER/themes/paywarr."
 fi
+# Paywarr Admin Theme: the admin's look and scripts, the dashboard and the list tabs.
+if [ -d "$PAYMENTER/public" ]; then
+  rm -rf "$PAYMENTER/public/paywarr-admin"
+  cp -r "$SOURCE_ROOT/public/paywarr-admin" "$PAYMENTER/public/paywarr-admin"
+  chown -R --reference="$PAYMENTER/public" "$PAYMENTER/public/paywarr-admin"
+  sh "$SOURCE_ROOT/tools/paywarr-admin-theme.sh" "$PAYMENTER"
+fi
 sh "$SOURCE_ROOT/tools/paymenter-server-label.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-dashboard-hook.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-product-form.sh" "$PAYMENTER"

@@ -1,6 +1,6 @@
 {{-- Paywarr: a category page. The heading across the top, the categories as a menu on the left, the products as cards. Same data as the default theme's. --}}
-<div class="container mt-14">
-    <header class="max-w-3xl">
+<div class="hub wh-catalog hub-shop">
+    <header class="hub-shop-heading"><span class="hub-eyebrow">{{ app()->getLocale() === 'da' ? 'Abonnementer' : 'Subscriptions' }}</span>
         <h1 class="text-3xl md:text-4xl font-bold">{{ $category->name }}</h1>
         @if ($category->description)
         <article class="mt-3 prose dark:prose-invert max-w-none text-muted">
@@ -23,7 +23,7 @@
 
         <div class="flex flex-col gap-6 {{ count($categories) > 1 ? '' : 'md:col-span-2' }}">
             @if (count($childCategories) >= 1)
-            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div class="hub-plan-grid">
                 @foreach ($childCategories as $childCategory)
                 <a href="{{ route('category.show', ['category' => $childCategory->slug]) }}" wire:navigate
                     class="ag-card group glass rounded-2xl overflow-hidden flex flex-col">
@@ -45,9 +45,9 @@
             </div>
             @endif
 
-            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div class="hub-plan-grid">
                 @foreach ($products as $product)
-                <div class="ag-card glass rounded-2xl overflow-hidden flex flex-col">
+                <div class="hub-tile hub-plan hub-plan-v7">
                     @if ($product->image && !theme('small_images', false))
                     <img src="{{ Storage::url($product->image) }}" alt="{{ $product->name }}" class="w-full aspect-[16/9] object-cover">
                     @endif
@@ -56,11 +56,12 @@
                             @if ($product->image && theme('small_images', false))
                             <img src="{{ Storage::url($product->image) }}" alt="{{ $product->name }}" class="size-12 rounded-lg object-cover">
                             @endif
+                            @if (!$product->image)<span class="hub-product-icon" aria-hidden="true">▶</span>@endif
                             <h2 class="text-xl font-bold">{{ $product->name }}</h2>
                         </div>
-                        <p class="mt-1 text-2xl font-bold">{{ $product->price()->formatted->price }}</p>
+                        <p class="hub-plan-price">{{ $product->price()->formatted->price }}</p>
                         @if ($product->description)
-                        <article class="mt-3 prose prose-sm dark:prose-invert text-muted line-clamp-4">{!! $product->description !!}</article>
+                        <article class="hub-plan-description prose prose-sm dark:prose-invert text-muted">{!! $product->description !!}</article>
                         @endif
                         <div class="mt-auto pt-5 flex items-center gap-2">
                             @if ($product->stock !== 0 && $product->price()->available && theme('direct_checkout', false))

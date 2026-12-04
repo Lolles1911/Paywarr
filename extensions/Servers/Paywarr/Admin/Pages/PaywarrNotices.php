@@ -86,7 +86,7 @@ class PaywarrNotices extends Page implements HasTable
                 ->schema([
                     TextInput::make('title')->label('Title')->required()->maxLength(120)->placeholder('Planned maintenance Sunday night'),
                     Textarea::make('text')->label('Text')->required()->rows(4)->maxLength(1000),
-                    Select::make('kind')->label('Kind')->required()->default('maintenance')->live()->options(['maintenance' => 'Maintenance (orange)', 'outage' => 'Outage (red)', 'info' => 'Information (purple)']),
+                    Select::make('kind')->label('Kind')->required()->default('maintenance')->live()->options(['maintenance' => 'Maintenance (orange)', 'outage' => 'Outage (red)', 'info' => 'Information (blue)']),
                     Select::make('servers')->label('For customers on')->multiple()->placeholder('Everyone')
                         ->options(fn () => Server::where('extension', 'Wizarr')->pluck('name', 'id')->all()),
                     DateTimePicker::make('starts')->label('From')->default(now())->required(),

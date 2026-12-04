@@ -225,7 +225,7 @@ trait MoveToPaid
         }
         $title = self::t('Your free access becomes a subscription');
         $text = self::t('Your free access ends on :date. To keep watching, create an account with this mail address and buy a subscription in our shop before then.', ['date' => date(self::t('M j, Y'), $now + $days * 86400)]);
-        $html = $this->paragraphs($text) . '<p style="margin:16px 0 0"><a href="' . e($this->shopUrl()) . '" style="display:inline-block;padding:10px 16px;border-radius:10px;background:#7c3aed;color:#fff;text-decoration:none;font-weight:700">' . e(self::t('Go to the shop')) . '</a></p>';
+        $html = $this->paragraphs($text) . '<p style="margin:16px 0 0"><a href="' . e($this->shopUrl()) . '" style="display:inline-block;padding:10px 16px;border-radius:10px;background:' . self::mailAccent() . ';color:#fff;text-decoration:none;font-weight:700">' . e(self::t('Go to the shop')) . '</a></p>';
         if (!$this->sendMail($row['email'], $title, $this->mailLayout($title, $html))) {
             throw new DisplayException('The mail was not sent');
         }

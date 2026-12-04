@@ -355,7 +355,7 @@ trait Status
             return [];
         }
         $n = $notices[0] ?? $upcoming[0];
-        $colour = $n['kind'] === 'outage' ? '#b91c1c' : ($n['kind'] === 'maintenance' ? '#b45309' : '#6d28d9');
+        $colour = $n['kind'] === 'outage' ? '#b91c1c' : ($n['kind'] === 'maintenance' ? '#b45309' : '#1d4ed8');
         $id = 'paywarr-status-' . $n['id'] . ($notices ? '' : '-soon');
         if (!$notices) {
             // Coming: when, and a countdown instead of the text.

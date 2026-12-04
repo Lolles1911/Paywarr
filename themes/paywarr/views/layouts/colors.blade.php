@@ -9,21 +9,21 @@
 <style>
     :root, .dark {
         color-scheme: dark;
-        --color-primary: {{ $hsl('night-primary', '217 91% 70%') }};
-        --color-secondary: {{ $hsl('night-secondary', '199 89% 65%') }};
-        --color-tertiary: {{ $hsl('night-tertiary', '211 70% 62%') }};
-        --color-on-primary: {{ $hsl('night-on-primary', '215 60% 6%') }};
-        --color-neutral: {{ $hsl('night-neutral', '215 20% 19%') }};
-        --color-base: {{ $hsl('night-base', '210 30% 97%') }};
-        --color-muted: {{ $hsl('night-muted', '215 20% 72%') }};
-        --color-inverted: {{ $hsl('night-inverted', '215 30% 5%') }};
-        --color-background: {{ $hsl('night-background', '215 16% 7%') }};
-        --color-background-secondary: {{ $hsl('night-background-secondary', '215 18% 11%') }};
+        --color-primary: {{ $hsl('night-primary', '213 85% 65%') }};
+        --color-secondary: {{ $hsl('night-secondary', '200 65% 60%') }};
+        --color-tertiary: {{ $hsl('night-tertiary', '205 50% 50%') }};
+        --color-on-primary: {{ $hsl('night-on-primary', '210 40% 10%') }};
+        --color-neutral: {{ $hsl('night-neutral', '215 15% 23%') }};
+        --color-base: {{ $hsl('night-base', '210 20% 96%') }};
+        --color-muted: {{ $hsl('night-muted', '215 12% 72%') }};
+        --color-inverted: {{ $hsl('night-inverted', '220 15% 8%') }};
+        --color-background: {{ $hsl('night-background', '220 15% 8%') }};
+        --color-background-secondary: {{ $hsl('night-background-secondary', '215 15% 12%') }};
 
         --color-success: 152 65% 52%;
         --color-error: 355 85% 66%;
         --color-warning: 38 92% 60%;
-        --color-inactive: 250 10% 60%;
+        --color-inactive: 215 10% 60%;
         --color-info: 200 100% 64%;
     }
 </style>

@@ -1,6 +1,6 @@
 {
   "themes/paywarr/css/app.css": {
-    "file": "assets/app-zcYE5UFO.css",
+    "file": "assets/app-v_Ha3Io-.css",
     "name": "app",
     "names": [
       "app.css"
@@ -10,6 +10,15 @@
     "assets": [
       "assets/space-grotesk-latin-wght-normal-5PZORFv8.woff2"
     ]
+  },
+  "themes/paywarr/css/v2.css": {
+    "file": "assets/v2-Dp_Dn4yQ.css",
+    "name": "v2",
+    "names": [
+      "v2.css"
+    ],
+    "src": "themes/paywarr/css/v2.css",
+    "isEntry": true
   },
   "themes/paywarr/fonts/space-grotesk-latin-wght-normal.woff2": {
     "file": "assets/space-grotesk-latin-wght-normal-5PZORFv8.woff2",

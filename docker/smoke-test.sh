@@ -64,6 +64,17 @@ for path in / /login; do
   echo "$page" | grep -q '/paywarr/assets/app-' || { echo "The Paywarr theme's stylesheet is not on $path."; exit 1; }
 done
 curl -s --noproxy '*' -m 10 "http://127.0.0.1:$PORT/" | grep -q 'Moved headline' || { echo "The theme's settings did not move to the Paywarr theme."; exit 1; }
+
+# Old default colours (violet and pink) stored by an earlier Save are removed; a colour someone chose stays.
+artisan tinker --execute='foreach (["theme_paywarr_night-primary" => "hsl(266, 85%, 72%)", "theme_paywarr_night-secondary" => "hsl(325,80%,70%)", "theme_paywarr_night-muted" => "hsl(10, 20%, 50%)"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+artisan paywarr:theme-check
+colours="$(artisan tinker --execute='echo json_encode(\App\Models\Setting::whereNull("settingable_type")->where("key", "like", "theme_paywarr_night-%")->pluck("value", "key"));')"
+case "$colours" in *night-primary*|*night-secondary*) echo "Old default colours were kept: $colours"; exit 1 ;; esac
+case "$colours" in *'"theme_paywarr_night-muted":"hsl(10, 20%, 50%)"'*) ;; *) echo "A chosen colour was removed: $colours"; exit 1 ;; esac
+artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->where("key", "theme_paywarr_night-muted")->delete(); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+
+# The customer's pages with Paywarr Theme V2 (no violet or pink left), its files loading.
+BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
 # Paywarr Seasons is ready to install under Extensions.

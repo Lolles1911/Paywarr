@@ -137,7 +137,7 @@ trait Hub
             $pct = min(100, (int) round($mine / max(1, $challenge['goal']) * 100));
             $cards .= $this->hubCard('🏆', $challenge['title'],
                 '<p>' . $e($this->challengeGoalText($challenge)) . '</p><div style="display:flex;justify-content:space-between;font-weight:600;margin-top:.4rem"><span>' . $e(self::t('You: :value of :goal', ['value' => $mine, 'goal' => $challenge['goal']])) . '</span><span>' . $pct . '%</span></div>'
-                . '<div style="height:.55rem;border-radius:1rem;background:rgba(127,127,127,.25);margin-top:.3rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,#7c3aed,#db2777)"></div></div>',
+                . '<div style="height:.55rem;border-radius:1rem;background:rgba(127,127,127,.25);margin-top:.3rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,#2563eb,#0891b2)"></div></div>',
                 [self::t('See the challenge'), $this->challengeUrl()], 1, 'rgba(124,58,237,.45)');
         }
 

@@ -149,8 +149,10 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Servers/Paywarr/resources/views/report.blade.php` | The customer's "Report a problem" page |
 | `extensions/Servers/Paywarr/lang/da.json` | Danish translation of everything customers see |
 | `extensions/Others/PaywarrSeasons/` | Paywarr Seasons: settings and footer hook (`PaywarrSeasons.php`), the effects (`seasons.js`), the Christmas calendar's rules (`Calendar.php`), its pages and gifts (`ChristmasCalendar.php`) and admin page (`Admin/Pages/`) |
-| `themes/paywarr/`, `public/paywarr/` | The Paywarr theme and its prebuilt stylesheet; see [The Paywarr theme](theme.md) |
-| `install.sh` | Copies the extensions and the theme into Paymenter and reloads them |
+| `themes/paywarr/`, `public/paywarr/` | Paywarr Theme (`css/app.css`, and `css/v2.css` for the V2 pages) and its prebuilt files; see [Paywarr Theme](theme.md) |
+| `public/paywarr-admin/`, `admin-theme/`, `tools/paywarr-admin-theme.sh` | Paywarr Admin Theme: its files and vendored libraries, the Paymenter files it replaces (with the v1.5.9 checksums they must match), and the script that installs them; see [Paywarr Admin Theme](theme.md#paywarr-admin-theme) |
+| `extensions/Servers/Paywarr/Admin/AdminTheme.php` | The admin theme's tags in the admin's `<head>`, versioned by content |
+| `install.sh` | Copies the extensions and the themes into Paymenter and reloads them |
 | `docker/` | The image (Dockerfile, start script, `paywarr-admin`), the Unraid template `paywarr.xml`, and a smoke test that starts it and clicks through the pages |
 | `paymenter-compat.json` | The Paymenter versions Paywarr was checked with (Paywarr → Updates and the image read it) |
 | `tests/seasons/` | Paywarr Seasons' tests, with their own stand-ins |

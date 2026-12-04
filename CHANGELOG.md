@@ -3,6 +3,30 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.15.0 (2026-12-04)
+
+- **Paywarr Theme V2.** The shop and the client area have a new design in
+  graphite and blue: the front page, the shop, the checkout and the cart, the
+  dashboard, services, invoices, tickets, the account page and the sign-in
+  pages. Paywarr's own parts (requests, Discord, the access box and the other
+  sections) stay where they were. The poster wall is gone, and with it its
+  setting. See [docs/theme.md](docs/theme.md).
+- **No more violet and pink.** A theme colour that was saved as one of the old
+  violet or pink defaults is removed when the container starts, so the new
+  blue default shows; a colour you chose yourself is kept. Paywarr's banners,
+  progress bars, the "Information" notice and the default mail colour are blue
+  too (a mail colour you set under Mail → Design is kept).
+- **Paywarr Admin Theme.** The admin's dashboard becomes a Control Center
+  with Dashboard Studio: widgets you can move and resize, charts, and
+  Paywarr's cards for staff who may see services. The lists of invoices,
+  orders, products, services, tickets and users get tabs. Paymenter's
+  permissions decide what each staff member sees.
+- **Both are built into the image.** Nothing to mount, copy or install, and
+  they stay through restarts and updates. The files are versioned by their
+  content, so browsers fetch a new version at once. A Paymenter file is only
+  replaced where it is still Paymenter's own v1.5.9 file.
+- `install.sh` installs the admin theme too.
+
 ## 2.14.0 (2026-12-04)
 
 - **Paywarr Seasons is part of Paywarr.** The seasonal effects and the
