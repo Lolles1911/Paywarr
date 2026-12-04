@@ -123,7 +123,7 @@ class ChristmasCalendar
         self::storePut(self::PLAN_KEY, $plan);
     }
 
-    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[]} */
+    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool} */
     public static function rules(): array
     {
         return Calendar::rules(self::storeGet(self::RULES_KEY));
@@ -270,6 +270,7 @@ class ChristmasCalendar
     {
         return match ($reason) {
             'later' => PaywarrSeasons::t('Door :day opens on December :day.', ['day' => $day]),
+            'missed' => PaywarrSeasons::t('Door :day was for December :day. A missed door is gone for good.', ['day' => $day]),
             'closed' => PaywarrSeasons::t('The calendar is open from December 1 to 31.'),
             'opened' => PaywarrSeasons::t('You opened this door already.'),
             'subscribers' => PaywarrSeasons::t('The calendar is for customers with an active subscription.'),
@@ -287,8 +288,9 @@ class ChristmasCalendar
      */
     public static function open(User $user, int $day, DateTimeImmutable $now): string
     {
-        if (!Calendar::canOpen($day, $now)) {
-            throw new CalendarRefused(Calendar::isOpen($now) && $day >= 1 && $day <= 24 ? 'later' : 'closed');
+        $catchUp = self::rules()['catch_up'];
+        if (!Calendar::canOpen($day, $now, $catchUp)) {
+            throw new CalendarRefused(Calendar::missed($day, $now, $catchUp) ? 'missed' : (Calendar::isOpen($now) && $day >= 1 && $day <= 24 ? 'later' : 'closed'));
         }
         $year = (int) $now->format('Y');
 
@@ -302,7 +304,7 @@ class ChristmasCalendar
                 throw new CalendarRefused('subscribers');
             }
             $door = self::plan()[$day];
-            $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max));
+            $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
             $got = self::give($user, $service, $gift, $now->getTimestamp());
             if ($gift['type'] === 'note' && $door['type'] !== 'note') {
                 // Not the door's gift: say why, so its text promises nothing.
@@ -311,7 +313,7 @@ class ChristmasCalendar
                     : PaywarrSeasons::t('This gift goes onto a subscription, so it is for subscribers. The greeting is yours!');
             }
             $opened = self::opened($user, $year);
-            $opened[$day] = ['type' => $gift['type'], 'amount' => $gift['amount'], 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null,
+            $opened[$day] = ['type' => $gift['type'], 'amount' => $gift['amount'], 'rarity' => Calendar::rarity($gift), 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null,
                 'image' => $door['image'] ?? null, 'link' => $door['link'] ?? null, 'link_text' => $door['link_text'] ?? null,
                 'surprise' => $door['type'] === 'surprise', 'at' => $now->getTimestamp()];
             $opened[$day] = array_filter($opened[$day], fn ($v) => $v !== null && $v !== false);
@@ -425,94 +427,275 @@ class ChristmasCalendar
 
     /* ---------------- pages ---------------- */
 
+    private const RARITY_COLOURS = ['common' => '#9ca3af', 'uncommon' => '#22c55e', 'rare' => '#3b82f6', 'epic' => '#a855f7', 'legendary' => '#facc15'];
+
     /** GET /christmas-calendar */
     public static function page()
     {
         abort_unless(self::enabled(), 404);
         $user = Auth::user();
         $now = self::now();
-        $subscriber = self::mayOpen($user);
+        $rules = self::rules();
+        $subscriber = self::mayOpen($user, $rules);
         $opened = self::opened($user, (int) $now->format('Y'));
         $just = (int) request()->query('opened', 0);
         $notice = isset($opened[$just]) ? (string) (($opened[$just]['got'] ?? '') ?: ($opened[$just]['text'] ?? '')) : '';
         $refused = (string) request()->query('refused', '');
         $error = $refused !== '' ? self::refusal($refused, (int) request()->query('door', 0)) : '';
-        $body = self::doors(self::plan(), $opened, $now, $subscriber, isset($opened[$just]) ? $just : null,
-            fn (int $day) => route('seasons.calendar.open', ['day' => $day]), csrf_token(), fn (string $path) => Storage::disk('public')->url($path));
-        if ($discount = self::pendingDiscount($user)) {
-            $body .= '<p style="margin-top:1.2rem;padding:.8rem 1rem;border-radius:.7rem;background:rgba(59,130,246,.12)">🏷️ <strong>' . e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])])) . '</strong><br>'
-                . e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p>';
-        }
-        $title = PaywarrSeasons::t('Christmas calendar');
+        $imageUrl = fn (string $path) => Storage::disk('public')->url($path);
+        $plan = self::plan();
         $e = fn ($v) => e((string) $v);
-        $html = '<div class="container mt-14" style="max-width:52rem"><h1 style="font-size:1.8rem;font-weight:800;margin-bottom:.3rem">🎄 ' . $e($title) . '</h1>'
-            . '<p style="opacity:.8;margin-bottom:1rem">' . $e(PaywarrSeasons::t('A door a day from December 1 to 24. Missed one? It stays open for you until December 31.')) . '</p>'
-            . ($notice !== '' ? '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(34,197,94,.12);margin-bottom:1rem">' . $e($notice) . '</p>' : '')
-            . ($error !== '' ? '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(239,68,68,.12);margin-bottom:1rem">' . $e($error) . '</p>' : '')
-            . $body . '</div>';
+        $discount = self::pendingDiscount($user);
+        $side = self::countdown($now)
+            . ($discount ? '<div class="xc-card xc-wait"><div class="xc-label">' . $e(PaywarrSeasons::t('Waiting for you')) . '</div><strong>'
+                . $e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])])) . '</strong><p>'
+                . $e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p></div>' : '')
+            . self::winnings($opened, $imageUrl)
+            . self::oddsBox(Calendar::odds($plan, $rules), $rules);
+        $html = '<div class="container mt-10 xc" style="max-width:76rem">' . self::styles()
+            . self::hero($opened, $now, $rules)
+            . ($notice !== '' ? '<p class="xc-msg xc-msg-ok">' . $e($notice) . '</p>' : '')
+            . ($error !== '' ? '<p class="xc-msg xc-msg-no">' . $e($error) . '</p>' : '')
+            . '<div class="xc-main"><section>'
+            . self::doors($plan, $opened, $now, $subscriber, isset($opened[$just]) ? $just : null,
+                fn (int $day) => route('seasons.calendar.open', ['day' => $day]), csrf_token(), $imageUrl, $rules)
+            . '</section><aside class="xc-side">' . $side . '</aside></div></div>';
+        $title = PaywarrSeasons::t('Christmas calendar');
 
         return view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title]);
     }
 
-    /**
-     * The 24 doors: opened ones show what was behind them, today's and
-     * missed ones are buttons, the rest are closed.
-     */
-    public static function doors(array $plan, array $opened, DateTimeImmutable $now, bool $subscriber, ?int $just, callable $openUrl, string $csrf, ?callable $imageUrl = null): string
+    /** The top: the title, how it works, the counts and how far the customer is. */
+    public static function hero(array $opened, DateTimeImmutable $now, array $rules): string
     {
-        $imageUrl ??= fn (string $path) => '/storage/' . $path;
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-        $html = '<style>
-.xc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.2rem,1fr));gap:.6rem}
-.xc-door{position:relative;min-height:6.2rem;border-radius:.8rem;padding:.55rem;display:flex;flex-direction:column;justify-content:space-between;
- background:linear-gradient(145deg,#7f1d1d,#b91c1c);color:#fff;border:2px dashed rgba(255,255,255,.35);box-shadow:0 2px 8px rgba(0,0,0,.25)}
-.xc-door.xc-green{background:linear-gradient(145deg,#14532d,#15803d)}
-.xc-door .xc-n{font-size:1.7rem;font-weight:800;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.4)}
-.xc-door.xc-24{grid-column:span 2;background:linear-gradient(145deg,#713f12,#ca8a04)}
-.xc-door.xc-shut{opacity:.55}
-.xc-door button{all:unset;cursor:pointer;position:absolute;inset:0;border-radius:.8rem}
-.xc-door button:focus-visible{outline:3px solid #fde047;outline-offset:2px}
-.xc-door.xc-ready{animation:xc-glow 2.4s ease-in-out infinite}
-.xc-door.xc-open{background:rgba(127,127,127,.12);color:inherit;border:2px solid rgba(127,127,127,.3);box-shadow:none}
-.xc-door.xc-open .xc-n{font-size:.95rem;opacity:.6;text-shadow:none}
-.xc-gift{font-size:.82rem;line-height:1.25}
-.xc-gift code{user-select:all;font-weight:700;font-size:.9rem}
-.xc-got{display:block;margin-top:.35rem;font-size:.78rem;opacity:.8}
-.xc-pic{display:block;width:100%;max-height:9rem;object-fit:cover;border-radius:.5rem;margin-top:.4rem}
-.xc-link{display:inline-block;margin-top:.35rem;font-weight:700;text-decoration:underline}
-.xc-just{animation:xc-pop .7s ease-out}
-@keyframes xc-glow{50%{box-shadow:0 0 0 4px rgba(253,224,71,.55)}}
-@keyframes xc-pop{0%{transform:perspective(30rem) rotateY(-80deg);opacity:.3}100%{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.xc-door{animation:none!important}}
-</style>';
+        $year = (int) $now->format('Y');
+        $today = Calendar::isOpen($now) ? (int) $now->format('j') : 0;
+        $count = count(array_intersect_key($opened, array_flip(range(1, 24))));
+        $missed = count(array_filter(range(1, 24), fn ($d) => !isset($opened[$d]) && Calendar::missed($d, $now, $rules['catch_up'])));
+        $ready = count(array_filter(range(1, 24), fn ($d) => !isset($opened[$d]) && Calendar::canOpen($d, $now, $rules['catch_up'])));
+        $stat = fn (string $label, string $value, string $sub) => '<div class="xc-stat"><div class="xc-label">' . $e($label) . '</div><div class="xc-big">' . $e($value) . '</div><div class="xc-sub">' . $e($sub) . '</div></div>';
+
+        return '<header class="xc-hero"><div class="xc-hero-top"><div>'
+            . '<span class="xc-badge">🔔 ' . $e(PaywarrSeasons::t('December event')) . '</span>'
+            . '<h1>' . $e(PaywarrSeasons::t('Christmas calendar')) . ' <span class="xc-year">' . $year . '</span></h1>'
+            . '<p>' . $e($rules['catch_up']
+                ? PaywarrSeasons::t('Twenty-four doors, one a day. Each door unlocks at midnight on its day. Missed one? It stays open for you until December 31.')
+                : PaywarrSeasons::t('Twenty-four doors, one a day. Each door unlocks at midnight and closes when its day is over.')) . '</p></div>'
+            . '<div class="xc-stats">'
+            . $stat(PaywarrSeasons::t('Opened'), $count . ' / 24', PaywarrSeasons::t('this December'))
+            . ($rules['catch_up'] ? $stat(PaywarrSeasons::t('Ready'), (string) $ready, PaywarrSeasons::t('to open')) : $stat(PaywarrSeasons::t('Missed'), (string) $missed, PaywarrSeasons::t('gone for good')))
+            . $stat(PaywarrSeasons::t('Today'), $today > 0 ? $today . ' ' . PaywarrSeasons::t('Dec') : '–', $today > 0 && $today <= 24 ? PaywarrSeasons::t('door :day', ['day' => $today]) : '')
+            . '</div></div>'
+            . '<div class="xc-progress"><div class="xc-progress-head"><span class="xc-label">' . $e(PaywarrSeasons::t('Doors opened')) . '</span><strong>' . $e(PaywarrSeasons::t(':n of 24', ['n' => $count])) . '</strong></div>'
+            . '<div class="xc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="24" aria-valuenow="' . $count . '"><span style="width:' . round($count * 100 / 24, 1) . '%"></span></div></div></header>';
+    }
+
+    /**
+     * The 24 doors in order, door 24 big: opened ones show what they gave,
+     * today's and (when allowed) earlier ones are buttons, missed ones are
+     * gone, the rest are locked.
+     */
+    public static function doors(array $plan, array $opened, DateTimeImmutable $now, bool $subscriber, ?int $just, callable $openUrl, string $csrf, ?callable $imageUrl = null, ?array $rules = null): string
+    {
+        $catchUp = $rules['catch_up'] ?? true;
+        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $today = Calendar::isOpen($now) ? (int) $now->format('j') : 0;
+        $html = '<div class="xc-head"><h2>' . $e(PaywarrSeasons::t('The calendar')) . '</h2><div class="xc-legend">'
+            . '<span><i style="background:#facc15"></i>' . $e(PaywarrSeasons::t('Today')) . '</span><span><i style="background:#22c55e"></i>' . $e(PaywarrSeasons::t('Opened')) . '</span>'
+            . (!$catchUp ? '<span><i style="background:#ef4444"></i>' . $e(PaywarrSeasons::t('Missed')) . '</span>' : '')
+            . '<span><i style="background:#4b5563"></i>' . $e(PaywarrSeasons::t('Locked')) . '</span></div></div>';
         if (!$subscriber) {
-            $html .= '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(127,127,127,.12);margin-bottom:1rem">' . $e(PaywarrSeasons::t('The doors open for customers with an active subscription.')) . '</p>';
+            $html .= '<p class="xc-msg">' . $e(PaywarrSeasons::t('The doors open for customers with an active subscription.')) . '</p>';
         }
         $html .= '<div class="xc-grid">';
-        foreach (Calendar::order((int) $now->format('Y')) as $i => $day) {
-            $classes = 'xc-door' . ($i % 3 === 1 ? ' xc-green' : '') . ($day === 24 ? ' xc-24' : '');
+        for ($day = 1; $day <= 24; $day++) {
+            $classes = 'xc-door' . ($day === 24 ? ' xc-24' : '') . ($day === $today ? ' xc-today' : '');
+            $eve = $day === 24 ? '<span class="xc-eve">★ ' . $e(PaywarrSeasons::t('Christmas Eve')) . '</span>' : '';
             if (isset($opened[$day])) {
                 $o = $opened[$day];
-                $got = (string) ($o['got'] ?? '');
-                $image = Calendar::imagePath((string) ($o['image'] ?? ''));
-                $link = Calendar::safeLink((string) ($o['link'] ?? ''));
-                $html .= '<div class="' . $classes . ' xc-open' . ($just === $day ? ' xc-just' : '') . '"><div class="xc-n">' . $day . ' ' . (!empty($o['surprise']) ? self::ICONS['surprise'] . ' ' : '') . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . '</div>'
-                    . '<div class="xc-gift">' . $e($o['text'] ?? '')
-                    . ($got !== '' && $got !== ($o['text'] ?? '') ? '<span class="xc-got">' . $e($got) . '</span>' : '')
-                    . (($o['code'] ?? '') !== '' ? '<br><code>' . $e($o['code']) . '</code>' : '')
-                    . ($image !== null ? '<img class="xc-pic" src="' . $e($imageUrl($image)) . '" alt="" loading="lazy">' : '')
-                    . ($link !== null ? '<a class="xc-link" href="' . $e($link) . '" target="_blank" rel="noopener noreferrer">' . $e(($o['link_text'] ?? '') !== '' ? $o['link_text'] : PaywarrSeasons::t('Open')) . ' ↗</a>' : '')
-                    . '</div></div>';
-            } elseif ($subscriber && Calendar::canOpen($day, $now)) {
-                $html .= '<form method="post" action="' . $e($openUrl($day)) . '" class="' . $classes . ' xc-ready"><input type="hidden" name="_token" value="' . $e($csrf) . '">'
-                    . '<div class="xc-n">' . $day . '</div><div class="xc-gift">' . $e(PaywarrSeasons::t('Open')) . '</div>'
+                $rarity = Calendar::rarity($o);
+                $html .= '<div class="' . $classes . ' xc-open' . ($just === $day ? ' xc-just' : '') . '" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">' . $eve
+                    . '<div class="xc-n">' . $day . '</div><div class="xc-what"><span class="xc-icon">' . (!empty($o['surprise']) ? self::ICONS['surprise'] : '') . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . '</span>'
+                    . $e(self::giftLabel($o)) . '</div><span class="xc-pill xc-rar">' . $e(PaywarrSeasons::t(Calendar::RARITIES[$rarity])) . '</span></div>';
+            } elseif ($subscriber && Calendar::canOpen($day, $now, $catchUp)) {
+                $html .= '<form method="post" action="' . $e($openUrl($day)) . '" class="' . $classes . ' xc-ready">' . $eve . '<input type="hidden" name="_token" value="' . $e($csrf) . '">'
+                    . '<div class="xc-n">' . $day . '</div><span class="xc-pill xc-go">' . $e(PaywarrSeasons::t('Open')) . '</span>'
                     . '<button type="submit" aria-label="' . $e(PaywarrSeasons::t('Open door :day', ['day' => $day])) . '"></button></form>';
+            } elseif (Calendar::missed($day, $now, $catchUp)) {
+                $html .= '<div class="' . $classes . ' xc-missed">' . $eve . '<div class="xc-n">' . $day . '</div><span class="xc-pill xc-gone">⦸ ' . $e(PaywarrSeasons::t('Missed')) . '</span></div>';
             } else {
-                $html .= '<div class="' . $classes . ' xc-shut" title="' . $e(PaywarrSeasons::t('Opens on December :day', ['day' => $day])) . '"><div class="xc-n">' . $day . '</div><div class="xc-gift">🔒</div></div>';
+                $html .= '<div class="' . $classes . ' xc-shut" title="' . $e(PaywarrSeasons::t('Opens on December :day', ['day' => $day])) . '">' . $eve . '<div class="xc-n">' . $day . '</div><span class="xc-pill">🔒 ' . $day . ' ' . $e(PaywarrSeasons::t('Dec')) . '</span></div>';
             }
         }
 
         return $html . '</div>';
+    }
+
+    /** "3 free requests", "10% off your next invoice": what a door gave, short. */
+    public static function giftLabel(array $gift): string
+    {
+        $n = (int) ($gift['amount'] ?? 0);
+
+        return match ($gift['type'] ?? 'note') {
+            'days' => PaywarrSeasons::t(':n free day(s)', ['n' => $n]),
+            'requests' => PaywarrSeasons::t(':n free request(s)', ['n' => $n]),
+            'discount' => PaywarrSeasons::t(':n% off your next invoice', ['n' => $n]),
+            'friend' => PaywarrSeasons::t('A friend code, :n% off', ['n' => $n]),
+            'code' => PaywarrSeasons::t('Your code, :n% off', ['n' => $n]),
+            default => PaywarrSeasons::t('A greeting'),
+        };
+    }
+
+    /** "Your winnings": the doors opened, the newest first, with what each gave. */
+    public static function winnings(array $opened, ?callable $imageUrl = null): string
+    {
+        $imageUrl ??= fn (string $path) => '/storage/' . $path;
+        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        krsort($opened);
+        $won = count(array_filter($opened, fn ($o) => ($o['type'] ?? 'note') !== 'note'));
+        $html = '<div class="xc-card"><div class="xc-card-head"><h3>🎁 ' . $e(PaywarrSeasons::t('Your winnings')) . '</h3><span>' . $e(PaywarrSeasons::t(':n won', ['n' => $won])) . '</span></div>';
+        if (!$opened) {
+            return $html . '<p class="xc-empty">' . $e(PaywarrSeasons::t('Open a door, and what you get shows here.')) . '</p></div>';
+        }
+        $html .= '<ul class="xc-won">';
+        foreach ($opened as $day => $o) {
+            $rarity = Calendar::rarity($o);
+            $got = (string) ($o['got'] ?? '');
+            $image = Calendar::imagePath((string) ($o['image'] ?? ''));
+            $link = Calendar::safeLink((string) ($o['link'] ?? ''));
+            $html .= '<li><span class="xc-day">' . (int) $day . '</span><div><div class="xc-won-top"><span>' . (!empty($o['surprise']) ? self::ICONS['surprise'] . ' ' : '') . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . ' '
+                . $e(self::giftLabel($o)) . '</span><span class="xc-tag" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">' . $e(PaywarrSeasons::t(Calendar::RARITIES[$rarity])) . '</span></div>'
+                . (($o['text'] ?? '') !== '' ? '<p>' . $e($o['text']) . '</p>' : '')
+                . ($got !== '' && $got !== ($o['text'] ?? '') ? '<p class="xc-got">' . $e($got) . '</p>' : '')
+                . (($o['code'] ?? '') !== '' ? '<code>' . $e($o['code']) . '</code>' : '')
+                . ($image !== null ? '<img class="xc-pic" src="' . $e($imageUrl($image)) . '" alt="" loading="lazy">' : '')
+                . ($link !== null ? '<a class="xc-link" href="' . $e($link) . '" target="_blank" rel="noopener noreferrer">' . $e(($o['link_text'] ?? '') !== '' ? $o['link_text'] : PaywarrSeasons::t('Open')) . ' ↗</a>' : '')
+                . '</div></li>';
+        }
+
+        return $html . '</ul></div>';
+    }
+
+    /** "The odds": how likely each rarity is behind a door. */
+    public static function oddsBox(array $odds, array $rules): string
+    {
+        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $html = '<div class="xc-card"><div class="xc-card-head"><h3>🎲 ' . $e(PaywarrSeasons::t('The odds')) . '</h3></div><div class="xc-odds">';
+        foreach (Calendar::RARITIES as $key => $name) {
+            $pct = (float) ($odds[$key] ?? 0);
+            $html .= '<div class="xc-odd" style="--xc-r:' . self::RARITY_COLOURS[$key] . '"><div><span>' . $e(PaywarrSeasons::t($name)) . '</span><span>' . rtrim(rtrim(number_format($pct, 1, '.', ''), '0'), '.') . '%</span></div>'
+                . '<div class="xc-odd-bar"><span style="width:' . min(100, $pct) . '%"></span></div></div>';
+        }
+
+        return $html . '</div><p class="xc-note">' . $e(PaywarrSeasons::t('Per door. A surprise door draws when you open it.'))
+            . ($rules['eve_rare'] ? ' ' . $e(PaywarrSeasons::t('Door 24 draws only Rare or better.')) : '') . '</p></div>';
+    }
+
+    /** "Next door in": counts down to midnight (the shop's time) until the 24th. */
+    public static function countdown(DateTimeImmutable $now): string
+    {
+        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        if (!Calendar::isOpen($now) || (int) $now->format('j') >= 24) {
+            return '<div class="xc-card xc-next"><div class="xc-label">' . $e(PaywarrSeasons::t('All doors are out')) . '</div><div class="xc-big">' . $e(PaywarrSeasons::t('Merry Christmas!')) . '</div></div>';
+        }
+        $left = $now->modify('tomorrow')->getTimestamp() - $now->getTimestamp();
+
+        return '<div class="xc-card xc-next"><div class="xc-label">' . $e(PaywarrSeasons::t('Next door in')) . '</div>'
+            . '<div><span class="xc-big" id="xc-count" data-left="' . $left . '">' . sprintf('%02d:%02d:%02d', intdiv($left, 3600), intdiv($left % 3600, 60), $left % 60) . '</span> <span class="xc-sub">' . $e(PaywarrSeasons::t('until midnight')) . '</span></div></div>'
+            . '<script>(function(){var c=document.getElementById("xc-count");if(!c)return;var end=Date.now()+1000*parseInt(c.dataset.left,10);'
+            . 'var p=function(n){return(n<10?"0":"")+n};var t=function(){var s=Math.max(0,Math.round((end-Date.now())/1000));'
+            . 'c.textContent=p(Math.floor(s/3600))+":"+p(Math.floor(s%3600/60))+":"+p(s%60);if(s===0){clearInterval(i);setTimeout(function(){location.reload()},1500)}};var i=setInterval(t,1000);})();</script>';
+    }
+
+    private static function styles(): string
+    {
+        return '<style>
+.xc{--xc-bg:#0d1512;--xc-panel:rgba(255,255,255,.035);--xc-line:rgba(255,255,255,.08);--xc-text:#e8ecea;--xc-dim:#9aa5a0;color:var(--xc-text);margin-bottom:3rem}
+.xc h1,.xc h2,.xc h3{color:#fff;margin:0}
+.xc-label{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--xc-dim)}
+.xc-big{font-size:1.5rem;font-weight:800;color:#fff;line-height:1.15;font-variant-numeric:tabular-nums}
+.xc-sub{font-size:.78rem;color:var(--xc-dim)}
+.xc-hero{border-radius:1.1rem;padding:1.6rem 1.8rem;border:1px solid rgba(250,204,21,.18);background:radial-gradient(60rem 20rem at 0 0,rgba(22,101,52,.35),transparent),linear-gradient(110deg,#0f241b 0%,#101a16 45%,#2a1215 100%);margin-bottom:1.6rem}
+.xc-hero-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1.2rem}
+.xc-hero-top>div:first-child{max-width:36rem}
+.xc-hero h1{font-size:clamp(1.8rem,4.5vw,2.8rem);font-weight:900;letter-spacing:-.02em;margin:.7rem 0 .5rem}
+.xc-year{color:#facc15}
+.xc-hero p{color:#c3cbc7;line-height:1.55;margin:0}
+.xc-badge{display:inline-block;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:.3rem .7rem;border-radius:999px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
+.xc-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;align-self:flex-start}
+.xc-stat{min-width:0;padding:.75rem .9rem;border-radius:.7rem;background:rgba(0,0,0,.25);border:1px solid var(--xc-line)}
+.xc-progress{margin-top:1.4rem}
+.xc-progress-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.45rem;color:#fff;font-size:.85rem}
+.xc-bar,.xc-odd-bar{height:.45rem;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.xc-bar span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#22c55e,#facc15)}
+.xc-msg{padding:.8rem 1rem;border-radius:.7rem;background:rgba(127,127,127,.14);margin:0 0 1rem}
+.xc-msg-ok{background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.35)}
+.xc-msg-no{background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.35)}
+.xc-main{display:grid;grid-template-columns:minmax(0,1fr) 19.5rem;gap:1.6rem;align-items:start}
+@media (max-width:64rem){.xc-main{grid-template-columns:minmax(0,1fr)}}
+.xc-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem}
+.xc-head h2{font-size:1.2rem;font-weight:800}
+.xc-legend{display:flex;gap:.9rem;flex-wrap:wrap;font-size:.8rem;color:var(--xc-dim)}
+.xc-legend i{display:inline-block;width:.5rem;height:.5rem;border-radius:50%;margin-right:.35rem;vertical-align:middle}
+.xc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));grid-auto-rows:minmax(7.6rem,auto);grid-auto-flow:dense;gap:.7rem}
+.xc-door{position:relative;border-radius:.8rem;padding:.6rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;text-align:center;
+ background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015));border:1px solid var(--xc-line);overflow:hidden}
+.xc-door .xc-n{font-size:2rem;font-weight:900;line-height:1;color:rgba(255,255,255,.38)}
+.xc-24{grid-column:span 2;grid-row:span 2;background:linear-gradient(160deg,rgba(250,204,21,.08),rgba(255,255,255,.015));border-color:rgba(250,204,21,.25)}
+.xc-24 .xc-n{font-size:3.4rem}
+.xc-eve{position:absolute;top:.6rem;left:.75rem;font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#facc15}
+.xc-pill{font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.22rem .55rem;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid var(--xc-line);color:#c3cbc7;white-space:nowrap}
+.xc-ready{cursor:pointer;border-color:rgba(34,197,94,.45);background:linear-gradient(160deg,rgba(34,197,94,.14),rgba(255,255,255,.02))}
+.xc-ready .xc-n{color:#fff}
+.xc-ready.xc-today{border-color:#facc15;background:linear-gradient(160deg,rgba(250,204,21,.2),rgba(255,255,255,.02));animation:xc-glow 2.4s ease-in-out infinite}
+.xc-go{background:#22c55e;border-color:#22c55e;color:#06210f}
+.xc-today .xc-go{background:#facc15;border-color:#facc15;color:#2a1d00}
+.xc-door button{all:unset;cursor:pointer;position:absolute;inset:0;border-radius:.8rem}
+.xc-door button:focus-visible{outline:3px solid #facc15;outline-offset:2px}
+.xc-ready:hover{transform:translateY(-2px);transition:transform .15s}
+.xc-missed{background:repeating-linear-gradient(135deg,rgba(127,29,29,.28) 0 10px,rgba(127,29,29,.14) 10px 20px);border-color:rgba(239,68,68,.3)}
+.xc-missed .xc-n{color:rgba(248,113,113,.75)}
+.xc-gone{background:rgba(127,29,29,.5);border-color:rgba(239,68,68,.55);color:#fecaca}
+.xc-open{border-color:color-mix(in srgb,var(--xc-r) 55%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--xc-r) 16%,transparent),rgba(255,255,255,.015))}
+.xc-open .xc-n{font-size:1.5rem;color:#fff}
+.xc-what{font-size:.78rem;line-height:1.25;color:#dfe5e2}
+.xc-icon{display:block;font-size:1.15rem;margin-bottom:.15rem}
+.xc-rar{color:var(--xc-r);border-color:color-mix(in srgb,var(--xc-r) 60%,transparent)}
+.xc-just{animation:xc-pop .7s ease-out}
+.xc-side{display:grid;gap:1rem}
+.xc-card{border-radius:.9rem;background:var(--xc-panel);border:1px solid var(--xc-line);padding:1rem 1.1rem}
+.xc-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:.7rem;font-size:.8rem;color:var(--xc-dim)}
+.xc-card-head h3{font-size:1rem;font-weight:800}
+.xc-next{background:linear-gradient(120deg,rgba(250,204,21,.16),rgba(250,204,21,.04));border-color:rgba(250,204,21,.3)}
+.xc-next .xc-big{font-size:1.9rem}
+.xc-wait p{font-size:.82rem;color:var(--xc-dim);margin:.35rem 0 0}
+.xc-wait strong{display:block;margin-top:.3rem;color:#fff}
+.xc-empty{color:var(--xc-dim);font-size:.88rem;margin:0}
+.xc-won{list-style:none;margin:0;padding:0;display:grid;gap:.1rem}
+.xc-won li{display:flex;gap:.7rem;padding:.65rem 0;border-top:1px solid var(--xc-line)}
+.xc-won li:first-child{border-top:0;padding-top:0}
+.xc-day{flex:none;width:1.6rem;font-weight:800;color:var(--xc-dim);text-align:center}
+.xc-won li>div{min-width:0;flex:1}
+.xc-won-top{display:flex;justify-content:space-between;gap:.5rem;align-items:flex-start;font-size:.88rem;color:#fff}
+.xc-won p{margin:.3rem 0 0;font-size:.8rem;color:#c3cbc7;line-height:1.4}
+.xc-won .xc-got{color:var(--xc-dim)}
+.xc-won code{display:inline-block;margin-top:.35rem;padding:.15rem .45rem;border-radius:.35rem;background:rgba(0,0,0,.35);font-weight:700;user-select:all}
+.xc-tag{flex:none;font-size:.62rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.15rem .5rem;border-radius:999px;color:var(--xc-r);border:1px solid color-mix(in srgb,var(--xc-r) 60%,transparent)}
+.xc-pic{display:block;width:100%;max-height:9rem;object-fit:cover;border-radius:.5rem;margin-top:.45rem}
+.xc-link{display:inline-block;margin-top:.35rem;font-weight:700;text-decoration:underline;font-size:.82rem}
+.xc-odds{display:grid;gap:.6rem}
+.xc-odd>div:first-child{display:flex;justify-content:space-between;font-size:.86rem;margin-bottom:.25rem;color:var(--xc-r)}
+.xc-odd>div:first-child span:last-child{color:var(--xc-dim)}
+.xc-odd-bar{height:.3rem}
+.xc-odd-bar span{display:block;height:100%;background:var(--xc-r);border-radius:999px}
+.xc-note{margin:.8rem 0 0;font-size:.76rem;color:var(--xc-dim);line-height:1.45}
+@keyframes xc-glow{50%{box-shadow:0 0 0 4px rgba(250,204,21,.35)}}
+@keyframes xc-pop{0%{transform:perspective(30rem) rotateY(-80deg);opacity:.3}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.xc-door{animation:none!important;transition:none!important}}
+@media (max-width:40rem){.xc-stats{width:100%}.xc-stat{padding:.6rem .65rem}.xc-stat .xc-big{font-size:1.2rem}}
+@media (max-width:30rem){.xc-hero{padding:1.2rem}.xc-grid{grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));grid-auto-rows:minmax(6.6rem,auto)}.xc-24 .xc-n{font-size:2.6rem}.xc-open .xc-n{font-size:1.2rem}.xc-what{font-size:.72rem}}
+</style>';
     }
 
     /** The card on the dashboard (hook "pages.dashboard"), in December for subscribers. */
@@ -525,7 +708,8 @@ class ChristmasCalendar
             }
             $now = self::now();
             $opened = self::opened($user, (int) $now->format('Y'));
-            $ready = count(array_filter(range(1, 24), fn ($day) => !isset($opened[$day]) && Calendar::canOpen($day, $now)));
+            $catchUp = self::rules()['catch_up'];
+            $ready = count(array_filter(range(1, 24), fn ($day) => !isset($opened[$day]) && Calendar::canOpen($day, $now, $catchUp)));
         } catch (Throwable $e) {
             return [];
         }

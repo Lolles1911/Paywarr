@@ -130,8 +130,10 @@ $html = ChristmasCalendar::doors($ready, $opened, $day('2026-12-04'), true, 3, $
 same(3, substr_count($html, '<form method="post"'), 'December 4 with door 3 open: doors 1, 2 and 4 can be opened');
 same(20, substr_count($html, ' xc-shut"'), 'the rest are closed');
 ok(str_contains($html, 'value="tok&quot;en"'), 'the form has the CSRF token, escaped');
-ok(str_contains($html, 'For &lt;b&gt;a friend&lt;/b&gt;') && !str_contains($html, '<b>a friend'), 'a door\'s text is escaped');
-ok(str_contains($html, '<code>XMAS-AB12-CD34</code>') && str_contains($html, 'xc-open xc-just'), 'the friend code shows, and the door just opened pops');
+ok(str_contains($html, 'xc-open xc-just') && str_contains($html, 'A friend code, 25% off'), 'the door just opened pops, with what it gave');
+$won = ChristmasCalendar::winnings($opened);
+ok(str_contains($won, 'For &lt;b&gt;a friend&lt;/b&gt;') && !str_contains($won, '<b>a friend'), 'a door\'s text is escaped');
+ok(str_contains($won, '<code>XMAS-AB12-CD34</code>'), 'the friend code shows under Your winnings');
 ok(!str_contains($html, 'action="/christmas-calendar/open/3"'), 'an opened door is not a button');
 $html = ChristmasCalendar::doors($ready, [], $day('2026-12-04'), false, null, $url, 't');
 same(0, substr_count($html, '<form'), 'not a subscriber: no door opens');
@@ -163,7 +165,8 @@ $rules = Calendar::rules(null);
 same(Calendar::DEFAULT_RULES, $rules, 'by default: paying customers, every product, every gift');
 same([true, false, false, false], [Calendar::allows($rules, 'paid', 3), Calendar::allows($rules, 'trial', 3), Calendar::allows($rules, 'free', 3), Calendar::allows($rules, 'gift', 3)], 'by default only paid subscriptions');
 $rules = Calendar::rules(['trial' => '1', 'free' => true, 'products' => ['4', 0, 'x', 4], 'off' => ['discount', 'note', 'surprise', 'bogus']]);
-same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount']], $rules, 'the rules are cleaned');
+same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount'], 'catch_up' => true, 'eve_rare' => false], $rules, 'the rules are cleaned');
+same([false, true], [Calendar::rules(['catch_up' => false])['catch_up'], Calendar::rules(['eve_rare' => '1'])['eve_rare']], 'missed doors and door 24 can be set');
 same([true, true, true, true, false], [Calendar::allows($rules, 'paid', 4), Calendar::allows($rules, 'trial', 4), Calendar::allows($rules, 'free', 4), Calendar::allows($rules, 'gift', 4), Calendar::allows($rules, 'paid', 5)], 'trials, free access and the chosen products');
 
 // What a door gives this time.
@@ -182,12 +185,43 @@ ok(($draws['days'] ?? 0) > 1200 && ($draws['code'] ?? 0) > 400, 'the weights dec
 $opened = [2 => ['type' => 'discount', 'amount' => 10, 'text' => '10% off', 'got' => 'No code needed: 10% is taken off your next invoice by itself.',
     'image' => 'seasons-calendar/a.png', 'link' => 'https://example.com/?a=1&b="2"', 'link_text' => 'Watch <now>', 'surprise' => true],
     3 => ['type' => 'note', 'text' => 'Hi', 'image' => '../../.env', 'link' => 'javascript:alert(1)']];
-$html = ChristmasCalendar::doors($ready, $opened, $day('2026-12-04'), true, null, $url, 't', fn ($p) => 'https://shop.test/storage/' . $p);
+$html = ChristmasCalendar::winnings($opened, fn ($p) => 'https://shop.test/storage/' . $p);
 ok(str_contains($html, 'xc-got">No code needed: 10% is taken off your next invoice by itself.'), 'the discount says no code is needed');
 ok(str_contains($html, 'src="https://shop.test/storage/seasons-calendar/a.png"'), 'the picture shows');
 ok(str_contains($html, 'href="https://example.com/?a=1&amp;b=&quot;2&quot;" target="_blank" rel="noopener noreferrer">Watch &lt;now&gt; ↗'), 'the link, escaped, in a new tab');
 ok(str_contains($html, '🎲'), 'a surprise is marked');
 ok(!str_contains($html, 'javascript:') && !str_contains($html, '.env'), 'a bad link or picture never shows');
+
+// Missed doors: open until December 31, or gone after their day.
+same([true, false, true, false, false], [Calendar::canOpen(3, $day('2026-12-04'), true), Calendar::canOpen(3, $day('2026-12-04'), false),
+    Calendar::canOpen(4, $day('2026-12-04'), false), Calendar::canOpen(5, $day('2026-12-04'), false), Calendar::canOpen(1, $day('2027-01-01'), false)], 'without catching up only today\'s door opens');
+same([false, true, false, false], [Calendar::missed(3, $day('2026-12-04'), true), Calendar::missed(3, $day('2026-12-04'), false),
+    Calendar::missed(4, $day('2026-12-04'), false), Calendar::missed(3, $day('2027-01-01'), false)], 'a door is missed after its day, only without catching up');
+$html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 1]], $day('2026-12-04'), true, null, $url, 't', null, ['catch_up' => false]);
+same([1, 2, 1, 20], [substr_count($html, '<form method="post"'), substr_count($html, ' xc-missed"'), substr_count($html, ' xc-open'), substr_count($html, ' xc-shut"')],
+    'December 4 without catching up: door 4 opens, 1 and 3 are missed, 2 is opened, the rest locked');
+ok(str_contains($html, 'action="/christmas-calendar/open/4"') && str_contains($html, 'xc-today xc-ready'), 'today\'s door is the one to open');
+same('Door 3 was for December 3. A missed door is gone for good.', ChristmasCalendar::refusal('missed', 3), 'a missed door says so');
+
+// Rarity: chosen, or from the gift's size.
+same(['common', 'uncommon', 'rare', 'epic', 'legendary', 'common', 'rare', 'epic', 'uncommon'], [
+    Calendar::rarity(['type' => 'days', 'amount' => 1]), Calendar::rarity(['type' => 'days', 'amount' => 3]), Calendar::rarity(['type' => 'days', 'amount' => 5]),
+    Calendar::rarity(['type' => 'days', 'amount' => 7]), Calendar::rarity(['type' => 'days', 'amount' => 30]), Calendar::rarity(['type' => 'note']),
+    Calendar::rarity(['type' => 'requests', 'amount' => 5]), Calendar::rarity(['type' => 'discount', 'amount' => 40]), Calendar::rarity(['type' => 'days', 'amount' => 30, 'rarity' => 'uncommon']),
+], 'bigger gifts are rarer; a chosen rarity wins');
+same([true, false], [Calendar::valid(['type' => 'days', 'amount' => 1, 'rarity' => 'epic']), Calendar::valid(['type' => 'days', 'amount' => 1, 'rarity' => 'mythic'])], 'only known rarities');
+same('epic', Calendar::clean(['type' => 'days', 'amount' => 1, 'rarity' => 'epic'])['rarity'] ?? null, 'a chosen rarity is kept');
+ok(!isset(Calendar::clean(['type' => 'days', 'amount' => 1, 'rarity' => ''])['rarity']), 'automatic is not stored');
+$eve = ['type' => 'surprise', 'choices' => [['type' => 'days', 'amount' => 1, 'weight' => 90], ['type' => 'days', 'amount' => 14, 'weight' => 10]]];
+same(['type' => 'days', 'amount' => 1], Calendar::pick($eve, [], true, $fixed(1)), 'a surprise draws its common gift on a low roll');
+same(['type' => 'days', 'amount' => 14], Calendar::pick($eve, [], true, $fixed(1), true), 'door 24 with "only Rare or better" draws only the rare one');
+same(['type' => 'days', 'amount' => 1], Calendar::pick($surprise, [], true, $fixed(1), true), 'without rare gifts, all can be drawn');
+$odds = Calendar::odds(array_fill(1, 23, ['type' => 'note', 'amount' => 0]) + [24 => $eve], Calendar::DEFAULT_RULES);
+same([99.6, 0.0, 0.0, 0.0, 0.4], array_values($odds), 'the odds per door: 23 greetings and a surprise');
+same(100.0, round(array_sum(Calendar::odds($ready, Calendar::DEFAULT_RULES)), 0), 'the odds add up to 100%');
+same(4.2, Calendar::odds(array_fill(1, 23, ['type' => 'note', 'amount' => 0]) + [24 => $eve], ['eve_rare' => true] + Calendar::DEFAULT_RULES)['legendary'], 'door 24 rare only: its legendary gift counts fully');
+$box = ChristmasCalendar::oddsBox($odds, ['eve_rare' => true] + Calendar::DEFAULT_RULES);
+ok(str_contains($box, 'Legendary') && str_contains($box, 'Door 24 draws only Rare or better.'), 'the odds box');
 
 same('Door 7 opens on December 7.', PaywarrSeasons::t('Door :day opens on December :day.', ['day' => 7]), 'texts take values');
 same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the longer name is replaced first');
