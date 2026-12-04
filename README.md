@@ -45,7 +45,7 @@ connection details. Then create a product. See the
 ### Other ways
 
 - **docker compose**: the image is `ghcr.io/lolles1911/paywarr` (Paymenter,
-  Paywarr and Paywarr Stats, SQLite built in) → [docker/README.md](docker/README.md)
+  Paywarr, Paywarr Stats, Paywarr Seasons and the Paywarr theme, SQLite built in) → [docker/README.md](docker/README.md)
 - **A Paymenter you already run**: `git clone https://github.com/Lolles1911/paywarr.git /opt/paywarr`
   and `bash /opt/paywarr/install.sh /opt/paymenter` → [Setting up Paywarr](docs/setup.md)
 
@@ -68,6 +68,11 @@ connection details. Then create a product. See the
   a limit on streams at once.
 - **[Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats)**: My stats
   for customers, and an overview for you (in the Docker image already).
+- **[Paywarr Seasons](docs/seasons.md)**: snow, leaves, hearts and fireworks
+  through the year, and a [Christmas calendar](docs/christmas-calendar.md)
+  for subscribers.
+- **[The Paywarr theme](docs/theme.md)**: dark and streaming-style, with a
+  poster wall from your media server.
 
 ## Documentation
 
@@ -82,6 +87,8 @@ connection details. Then create a product. See the
 | [Discord](docs/discord.md) | Members only, roles, sign in with Discord, commands |
 | [Trials, gift cards and refunds](docs/subscriptions.md) | Trials, gift cards, refunds, deleting a customer |
 | [Requests, reports and statistics](docs/requests.md) | Seerr, Silo or Sonarr/Radarr, request packages, "Report a problem", Paywarr Stats |
+| [Paywarr Seasons](docs/seasons.md) | Seasonal effects and the [Christmas calendar](docs/christmas-calendar.md) |
+| [The Paywarr theme](docs/theme.md) | Selecting it, its settings, moving from WaffleHub |
 | [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |
 | [Sign-in and session security](docs/sign-in-security.md) | The 2.11.1 fix: cause, upgrade, going back |
 | [For theme authors and developers](docs/development.md) | Themes, security, tests, files |

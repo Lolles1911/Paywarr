@@ -8,7 +8,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/Lolles1911/paywarr/issues</Support>
   <Project>https://github.com/Lolles1911/paywarr</Project>
-  <Overview>Paymenter with Paywarr and Paywarr Stats. Connect directly to Plex, Jellyfin, Emby or Silo and manage media invitations and subscription access. Uses built-in SQLite or your MariaDB. After the first start, run paywarr-admin in the container console, then choose Add a media server on the admin dashboard.</Overview>
+  <Overview>Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons and the Paywarr theme. Connect directly to Plex, Jellyfin, Emby or Silo and manage media invitations and subscription access. Uses built-in SQLite or your MariaDB. After the first start, run paywarr-admin in the container console, then choose Add a media server on the admin dashboard.</Overview>
   <Category>MediaServer:Other Tools:</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
   <Icon>https://raw.githubusercontent.com/Lolles1911/paywarr/main/assets/logo.png</Icon>

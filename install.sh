@@ -48,6 +48,22 @@ chown -R --reference="$EXTENSIONS/Gateways/Stripe" "$TARGET"
 chmod -R 755 "$TARGET"
 
 echo "Installed to $TARGET."
+
+# Paywarr Seasons (Admin → Extensions → Install Extension) and the Paywarr theme
+# (Admin → Settings → Theme), where this Paymenter has the folders for them.
+if [ -d "$EXTENSIONS/Others" ]; then
+  rm -rf "$EXTENSIONS/Others/PaywarrSeasons"
+  cp -r "$SOURCE_ROOT/extensions/Others/PaywarrSeasons" "$EXTENSIONS/Others/PaywarrSeasons"
+  chown -R --reference="$EXTENSIONS/Gateways/Stripe" "$EXTENSIONS/Others/PaywarrSeasons"
+  echo "Installed Paywarr Seasons to $EXTENSIONS/Others/PaywarrSeasons."
+fi
+if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
+  rm -rf "$PAYMENTER/themes/paywarr" "$PAYMENTER/public/paywarr"
+  cp -r "$SOURCE_ROOT/themes/paywarr" "$PAYMENTER/themes/paywarr"
+  cp -r "$SOURCE_ROOT/public/paywarr" "$PAYMENTER/public/paywarr"
+  chown -R --reference="$PAYMENTER/themes" "$PAYMENTER/themes/paywarr" "$PAYMENTER/public/paywarr"
+  echo "Installed the Paywarr theme to $PAYMENTER/themes/paywarr."
+fi
 sh "$SOURCE_ROOT/tools/paymenter-server-label.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-dashboard-hook.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-product-form.sh" "$PAYMENTER"

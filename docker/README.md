@@ -1,6 +1,8 @@
 # Paywarr in Docker
 
-One container with **Paymenter**, **Paywarr** and **Paywarr Stats**. The web
+One container with **Paymenter**, **Paywarr**, **Paywarr Stats**,
+**[Paywarr Seasons](../docs/seasons.md)** and the
+**[Paywarr theme](../docs/theme.md)**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 

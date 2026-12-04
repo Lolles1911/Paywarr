@@ -87,6 +87,10 @@ password resets, subscription changes, and failed-job recovery. It uses a
 test-only invitation stub and exercises the direct adapters with mocked media
 server responses, including Plex, Jellyfin, Emby and Silo.
 
+`php tests/seasons/run.php` checks Paywarr Seasons: the automatic effect
+through the year (Easter included), its settings, and the Christmas calendar's
+plan, doors and discounts.
+
 `tests/banner/run.sh` runs the box's script in a real browser (Chromium):
 "being prepared" → "ready" without reloading, disappears when the user is
 created, can be closed, and keeps going after failed lookups. Requires Node and
@@ -144,9 +148,12 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Servers/Paywarr/resources/views/discord.blade.php` | The customer's Discord page |
 | `extensions/Servers/Paywarr/resources/views/report.blade.php` | The customer's "Report a problem" page |
 | `extensions/Servers/Paywarr/lang/da.json` | Danish translation of everything customers see |
-| `install.sh` | Copies the extension into Paymenter and reloads it |
+| `extensions/Others/PaywarrSeasons/` | Paywarr Seasons: settings and footer hook (`PaywarrSeasons.php`), the effects (`seasons.js`), the Christmas calendar's rules (`Calendar.php`), its pages and gifts (`ChristmasCalendar.php`) and admin page (`Admin/Pages/`) |
+| `themes/paywarr/`, `public/paywarr/` | The Paywarr theme and its prebuilt stylesheet; see [The Paywarr theme](theme.md) |
+| `install.sh` | Copies the extensions and the theme into Paymenter and reloads them |
 | `docker/` | The image (Dockerfile, start script, `paywarr-admin`), the Unraid template `paywarr.xml`, and a smoke test that starts it and clicks through the pages |
 | `paymenter-compat.json` | The Paymenter versions Paywarr was checked with (Paywarr → Updates and the image read it) |
+| `tests/seasons/` | Paywarr Seasons' tests, with their own stand-ins |
 | `tests/` | The test media server (`stub_server.py`, with Jellyfin and Silo), stand-ins and the cases per topic |
 | `.github/workflows/` | Tests on every push, releases from tags, the image (`docker.yml`) and the weekly Paymenter check |
 | `assets/` | Logo, banner and the picture GitHub shows when the project is shared |

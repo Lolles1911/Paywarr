@@ -413,6 +413,20 @@ trait Posters
         return $this->truthy($this->anyServer('showcase')->config('showcase') ?? false);
     }
 
+    /**
+     * Poster addresses for the Paywarr theme's poster wall: the visitors'
+     * selection when "Show the selection to visitors" is on, else none. From
+     * the hourly cache; never calls out while a page is shown.
+     */
+    public function posterWallImages(int $limit = 18): array
+    {
+        if (!$this->showcaseOn() || !Cache::has('paywarr:shelves:v2')) {
+            return [];
+        }
+
+        return array_map(fn ($item) => $this->posterSrc($item['key']), $this->showcasePosters($limit));
+    }
+
     /** Posters for visitors: new and popular together, each once, without titles. */
     private function showcasePosters(int $limit): array
     {

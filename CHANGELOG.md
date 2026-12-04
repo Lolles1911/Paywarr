@@ -3,6 +3,22 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.14.0 (2026-12-04)
+
+- **Paywarr Seasons is part of Paywarr.** The seasonal effects and the
+  Christmas calendar are in this repo and in the Docker image: Admin →
+  Extensions → Install Extension → Paywarr Seasons. Its settings and the
+  calendar's doors are kept. See [docs/seasons.md](docs/seasons.md).
+- **The Paywarr theme.** A dark, streaming-style theme (`paywarr`) is in the
+  image: frosted glass, a violet-to-pink accent, and a poster wall from the
+  posters Paywarr shows visitors, or from your own image addresses. Select it
+  under Settings → Theme. See [docs/theme.md](docs/theme.md).
+- **WaffleHub becomes the Paywarr theme by itself.** A shop that chose the
+  WaffleHub theme is switched to `paywarr` when the container starts, with its
+  texts, poster images and colours. The waffle logo and posters are not
+  included: upload a logo under Settings → General.
+- `install.sh` also copies Paywarr Seasons and the theme into Paymenter.
+
 ## 2.13.0 (2026-12-04)
 
 - **An alert when the shop is answering errors.** When 5 or more pages answer

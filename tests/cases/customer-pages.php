@@ -141,10 +141,12 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
 });
 test('admin: nothing is folded away; sections and lists are always open', function () {
     $folded = [];
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__) . '/../extensions/Servers/Paywarr', FilesystemIterator::SKIP_DOTS));
-    foreach ($it as $file) {
-        if ($file->getExtension() === 'php' && preg_match('/->(collapsed|collapsible|persistCollapsed)\(/', (string) file_get_contents($file->getPathname()))) {
-            $folded[] = basename($file->getPathname());
+    foreach (['Servers/Paywarr', 'Others/PaywarrSeasons'] as $dir) {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__) . '/../extensions/' . $dir, FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $file) {
+            if ($file->getExtension() === 'php' && preg_match('/->(collapsed|collapsible|persistCollapsed)\(/', (string) file_get_contents($file->getPathname()))) {
+                $folded[] = basename($file->getPathname());
+            }
         }
     }
     same([], $folded, 'files with folded or foldable sections');
