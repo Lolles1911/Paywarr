@@ -730,6 +730,33 @@ test('own: payment makes an invitation that opens in the client area, for that c
     ok(!empty($client->invitations()[0]['opened_at']), 'opening the link as its owner is tracked');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with((string) $r['path'], '/api/')), 'Wizarr was never asked');
 });
+test('own: a friend pass link opens for the friend signed in with that address, and the user stays off the giver\'s subscription', function () {
+    \App\Models\Property::$rows = [];
+    $giver = service(41, 'giver@example.com');
+    $giver->status = 'active';
+    \App\Models\Service::$all = [41 => $giver];
+    own()->createServer($giver, ownSettings(), $giver->propertyArray());
+    $client = new \Paymenter\Extensions\Servers\Wizarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
+    $invitation = $client->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false, 'expires_in_days' => 7]);
+    $code = (string) $invitation['code'];
+    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('friend_passes', ['p1' => ['id' => 'p1', 'by' => 1, 'service' => 41, 'email' => 'friend@example.com', 'name' => '', 'grant' => '1',
+        'invitation' => (string) $invitation['id'], 'code' => $code, 'created' => time(), 'claimed' => null, 'user' => null, 'ends' => null, 'warned' => null, 'done' => null, 'outcome' => null]]);
+    $friend = new \App\Models\User('Friend@Example.com');
+    $friend->id = 77;
+    $other = new \App\Models\User('someone@example.com');
+    $other->id = 78;
+    \App\Models\User::$all = [77 => $friend, 78 => $other];
+    same(null, own()->joinTarget(78, $code, []), 'another account: nothing');
+    $target = own()->joinTarget(77, $code, []);
+    same(['invitation', 'p1', 41], [$target['kind'] ?? null, $target['pass'] ?? null, $target['service']->id ?? null], 'the friend: the pass\'s invitation');
+    $before = grantProp($giver, 'wizarr_users');
+    same('friendly', own()->joinSubmit($target + ['code' => $code], 'friendly', 'Movie-night-1', 'Movie-night-1'), 'the friend makes their user');
+    same($before, grantProp($giver, 'wizarr_users'), 'not put on the giver\'s subscription');
+    same(null, own()->joinTarget(77, $code, []), 'used: nothing');
+    \App\Models\User::$all = [];
+    \App\Models\Service::$all = [];
+    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('friend_passes', []);
+});
 test('own: the customer makes their user with the product\'s libraries; checked names and passwords', function () {
     \App\Models\Property::$rows = [];
     $service = service();

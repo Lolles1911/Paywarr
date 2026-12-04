@@ -16,7 +16,8 @@ use Throwable;
  * Paywarr's own invitations (OwnClient): the customer makes their user on
  * Jellyfin or Emby in the client area, at /paywarr/account/<code>, and chooses a
  * new password there with a reset link. Only the customer whose subscription
- * the code belongs to can open it. Part of Wizarr (Paywarr).
+ * the code belongs to can open it, or, for a friend pass, the friend signed in
+ * with the mail address it was sent to. Part of Wizarr (Paywarr).
  */
 trait Join
 {
@@ -72,6 +73,41 @@ trait Join
             }
         }
 
+        return $this->passJoinTarget($userId, $code);
+    }
+
+    /**
+     * A friend pass: the invitation belongs to the giver's subscription, and
+     * opens for the friend signed in with the mail address it was sent to.
+     */
+    private function passJoinTarget(int $userId, string $code): ?array
+    {
+        $email = strtolower(trim((string) (\App\Models\User::find($userId)->email ?? '')));
+        if ($email === '') {
+            return null;
+        }
+        foreach (self::friendPasses() as $pass) {
+            if (!empty($pass['done']) || !empty($pass['claimed']) || $pass['email'] !== $email || !hash_equals((string) $pass['code'], $code)) {
+                continue;
+            }
+            try {
+                $service = Service::with(['product.server', 'product.settings', 'properties', 'user'])->find($pass['service']);
+                if (!$service) {
+                    return null;
+                }
+                $ext = $this->forServiceServer($service);
+                $client = $ext->client(); // the pass's invitation is made on the main connection
+                $opened = $client instanceof OwnClient ? $client->opened($code) : null;
+
+                return $opened !== null && $opened['kind'] === 'invitation'
+                    ? ['service' => $service, 'ext' => $ext, 'grant' => '', 'pass' => (string) $pass['id']] + $opened : null;
+            } catch (Throwable $e) {
+                Log::warning('Paywarr: could not check friend pass ' . $pass['id'] . ': ' . $e->getMessage());
+
+                return null;
+            }
+        }
+
         return null;
     }
 
@@ -98,6 +134,9 @@ trait Join
         }
         $username = trim($username);
         $userId = $client->redeem($target['id'], $username, $password);
+        if (isset($target['pass'])) {
+            return $username; // the friend's own user: never put on the giver's subscription (the hourly run starts the week)
+        }
         $service = $target['service'];
         // Recorded on the subscription at once, so pausing and ending find the user.
         $ext->withGrant($target['grant'], function () use ($ext, $service, $client, $userId, $username) {
@@ -118,9 +157,15 @@ trait Join
     public function ownJoinPage($code)
     {
         $code = (string) $code;
-        $target = Auth::check() ? $this->joinTarget((int) Auth::id(), $code, trackOpened: true) : null;
+        if (!Auth::check()) {
+            return redirect()->guest(route('login')); // back here after signing in or creating an account
+        }
+        $target = $this->joinTarget((int) Auth::id(), $code, trackOpened: true);
         if ($target === null) {
-            abort(404);
+            $title = self::t('This link does not open here');
+            $body = '<p>' . e(self::t('The link is used, expired, or for another account. Sign in with the mail address the link was sent to.')) . '</p>';
+
+            return response(view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', '')), 'title' => $title]), 404);
         }
         $target['code'] = $code;
         $e = fn ($v) => e((string) $v);
@@ -143,7 +188,7 @@ trait Join
             }
         }
         $watch = trim((string) $connection->config('public_url'));
-        $back = route('services.show', ['service' => $target['service']->id]);
+        $back = isset($target['pass']) ? url('/') : route('services.show', ['service' => $target['service']->id]);
         if ($plex) {
             $title = self::t('Get Plex access');
             $message = $done === null
@@ -166,7 +211,7 @@ trait Join
                 . $e($reset ? self::t('Your new password is set. Sign in as :name.', ['name' => $done]) : self::t('Your user :name is ready. Sign in with it in the :type app or in the browser.', ['name' => $done, 'type' => $type])) . '</p>'
                 . '<div style="display:flex;gap:.8rem;flex-wrap:wrap">'
                 . ($watch !== '' && preg_match('~^https?://~', $watch) ? '<a href="' . $e($watch) . '" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Open :type', ['type' => $type])) . '</a>' : '')
-                . '<a href="' . $e($back) . '" class="border border-neutral rounded-lg px-4 py-2">' . $e(self::t('Back to your subscription')) . '</a></div>';
+                . '<a href="' . $e($back) . '" class="border border-neutral rounded-lg px-4 py-2">' . $e(isset($target['pass']) ? self::t('Go to the front page') : self::t('Back to your subscription')) . '</a></div>';
         } else {
             $name = $reset ? $client->usernameOf($target['id']) : '';
             $field = fn ($label, $input) => '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e($label) . '</span>' . $input . '</label>';
