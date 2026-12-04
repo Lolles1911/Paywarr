@@ -811,6 +811,21 @@ test('extra requests: they expire after the period, and come off again when refu
     silo()->suspendServer($again, $again->product->settings, props($again)); // refunded
     same(10, siloLimit($account)[2], 'refunded: off again');
 });
+test('extra requests as a gift (Christmas calendar): added for the days given; none without a package with a limit', function () {
+    [$service, $account] = siloWithRequests('10/30', 1);
+    $service->status = 'active';
+    $now = time();
+    same(1, silo()->giftExtraRequests(7, 3, 5, [$service], $now)?->id, 'to the package');
+    same(13, siloLimit($account)[2], '10 + 3 in Silo');
+    $list = json_decode($service->propertyArray()['extra_requests'], true);
+    same([3, $now + 5 * 86400], [$list[0]['n'], $list[0]['until']], 'for 5 days');
+    silo()->giftExtraRequests(7, 2, 5, [$service], $now);
+    same(15, siloLimit($account)[2], 'a second gift adds up');
+    [$unlimited] = siloWithRequests('unlimited', 2);
+    $unlimited->status = 'active';
+    same(null, silo()->giftExtraRequests(7, 3, 5, [$unlimited]), 'unlimited: nothing to add to');
+    same(null, silo()->giftExtraRequests(7, 0, 5, [$service]), 'zero: nothing');
+});
 test('extra requests: only on top of a package with a limit, refused at checkout otherwise', function () {
     [$unlimited] = siloWithRequests('unlimited', 1);
     $unlimited->status = 'active';

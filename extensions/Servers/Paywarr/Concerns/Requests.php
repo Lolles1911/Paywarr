@@ -906,8 +906,38 @@ trait Requests
     public function topUpTarget(Service $topUp, ?iterable $services = null): ?Service
     {
         $services ??= Service::where('user_id', $topUp->user_id)->where('status', 'active')->with(['product.server', 'properties'])->get();
+
+        return $this->requestPackageTarget($services, (int) $topUp->id);
+    }
+
+    /**
+     * Free extra requests, e.g. a gift from Paywarr Seasons' Christmas
+     * calendar: added to the user's request package for $days, like a
+     * top-up, and sent to Seerr or Silo. Null when the user has no active
+     * package with a limit to add them to.
+     */
+    public function giftExtraRequests(int $userId, int $n, int $days, ?iterable $services = null, ?int $now = null): ?Service
+    {
+        $now ??= time();
+        $services ??= Service::where('user_id', $userId)->where('status', 'active')->with(['product.server', 'properties'])->get();
+        $target = $n > 0 ? $this->requestPackageTarget($services) : null;
+        if ($target === null) {
+            return null;
+        }
+        $ext = $this->forServiceServer($target);
+        $list = array_values(array_filter($ext->extraRequestList(ExtensionHelper::getServiceProperties($target)), fn ($e) => (int) $e['until'] > $now));
+        $list[] = ['n' => $n, 'until' => $now + max(1, $days) * 86400, 'from' => 0];
+        $this->setProperty($target, self::PROP_EXTRA_REQUESTS, 'Extra requests', json_encode($list));
+        $ext->syncSeerrQuietly($target, 'active');
+
+        return $target;
+    }
+
+    /** The first active subscription whose request package has a limit (more can be added to it). */
+    private function requestPackageTarget(iterable $services, int $exceptId = 0): ?Service
+    {
         foreach ($services as $service) {
-            if ((int) $service->id === (int) $topUp->id || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+            if ((int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
