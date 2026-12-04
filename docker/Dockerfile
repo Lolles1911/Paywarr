@@ -30,7 +30,7 @@ ARG PAYWARR_VERSION=dev
 ARG STATS_VERSION=dev
 ARG EXTRAS=none
 LABEL org.opencontainers.image.title="Paywarr" \
-      org.opencontainers.image.description="Paymenter with Paywarr and Paywarr Stats: subscriptions for Jellyfin, Emby, Plex and Silo" \
+      org.opencontainers.image.description="Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons and the Paywarr theme: subscriptions for Jellyfin, Emby, Plex and Silo" \
       org.opencontainers.image.source="https://github.com/Lolles1911/paywarr" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
@@ -47,6 +47,10 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
  && sh /tmp/paymenter-open-plans.sh /app \
  && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh
 COPY --chown=nginx:nginx build/stats/extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
+# Paywarr Seasons (install it under Extensions) and the Paywarr theme (choose it under Settings → Theme).
+COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
+COPY --chown=nginx:nginx themes/paywarr /app/themes/paywarr
+COPY --chown=nginx:nginx public/paywarr /app/public/paywarr
 # Extras only when they are there (a bind mount, so a missing folder is no error).
 RUN --mount=type=bind,source=build,target=/build \
     for part in extensions themes public; do \

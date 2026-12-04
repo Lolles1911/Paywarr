@@ -1,0 +1,149 @@
+<?php
+
+/*
+ * Scenarios for Paywarr Seasons. Run with: php tests/seasons/run.php
+ */
+
+require __DIR__ . '/shims.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaywarrSeasons.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
+
+use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
+
+$results = ['pass' => 0, 'fail' => []];
+
+function same($expected, $actual, string $what): void
+{
+    global $results;
+    if ($expected === $actual) {
+        $results['pass']++;
+    } else {
+        $results['fail'][] = $what . "\n      expected: " . json_encode($expected, JSON_UNESCAPED_UNICODE) . "\n      actual:   " . json_encode($actual, JSON_UNESCAPED_UNICODE);
+    }
+}
+
+function ok(bool $condition, string $what): void
+{
+    same(true, $condition, $what);
+}
+
+function seasons(array $settings = []): PaywarrSeasons
+{
+    return new PaywarrSeasons($settings);
+}
+
+function on(string $date): string
+{
+    return seasons()->effectFor(new DateTimeImmutable($date, new DateTimeZone('Europe/Copenhagen')));
+}
+
+// Automatic, through the year.
+foreach ([
+    '2026-12-31' => 'newyear', '2027-01-01' => 'newyear', '2027-01-02' => 'winter', '2027-02-06' => 'winter',
+    '2027-02-07' => 'valentine', '2027-02-14' => 'valentine', '2027-02-15' => 'winter', '2027-03-01' => 'spring',
+    '2026-03-28' => 'spring', '2026-03-29' => 'easter', '2026-04-05' => 'easter', '2026-04-06' => 'easter', '2026-04-07' => 'spring',
+    '2027-05-31' => 'spring', '2027-06-01' => 'summer', '2027-08-31' => 'summer', '2027-09-01' => 'autumn',
+    '2026-10-23' => 'autumn', '2026-10-24' => 'halloween', '2026-10-31' => 'halloween', '2026-11-01' => 'autumn',
+    '2026-11-30' => 'autumn', '2026-12-01' => 'christmas', '2026-12-30' => 'christmas',
+] as $date => $effect) {
+    same($effect, on($date), "automatic on $date");
+}
+
+// Easter Sunday, the Gregorian computus.
+foreach (['2024' => '2024-03-31', '2025' => '2025-04-20', '2026' => '2026-04-05', '2027' => '2027-03-28', '2038' => '2038-04-25'] as $year => $sunday) {
+    same($sunday, PaywarrSeasons::easterSunday((int) $year)->format('Y-m-d'), "Easter $year");
+}
+
+// The setting.
+$day = new DateTimeImmutable('2026-12-24');
+same('christmas', seasons()->currentEffect($day), 'no setting yet: automatic');
+same('christmas', seasons(['effect' => 'auto'])->currentEffect($day), 'automatic');
+same('halloween', seasons(['effect' => 'halloween'])->currentEffect($day), 'chosen');
+same('', seasons(['effect' => 'off'])->currentEffect($day), 'off');
+same('', seasons(['effect' => 'nonsense'])->currentEffect($day), 'an unknown value shows nothing');
+same([], seasons(['effect' => 'off'])->footer(), 'off: nothing on the page');
+
+// The page.
+$html = seasons(['amount' => 'lots', 'visitor_toggle' => '0'])->html('winter');
+preg_match('#window\.PaywarrSeasons = (\{.*?\});</script>#', $html, $m);
+$cfg = json_decode($m[1] ?? 'null', true);
+same(['winter', 'lots', false], [$cfg['effect'] ?? null, $cfg['amount'] ?? null, $cfg['toggle'] ?? null], 'settings handed to the script');
+$cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter')), true);
+same([true, true], [$cfg['pile'], $cfg['sweeper']], 'settling and the sweeping waffle are on by default');
+$cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons(['pile' => '0', 'sweeper' => '0'])->html('winter')), true);
+same([false, false], [$cfg['pile'], $cfg['sweeper']], 'both can be turned off');
+ok(str_contains($html, 'requestAnimationFrame'), 'the script is on the page');
+same('normal', json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons(['amount' => '<x>'])->html('winter')), true)['amount'], 'an unknown amount is normal');
+same(true, json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter')), true)['toggle'], 'the visitor button is on by default');
+$GLOBALS['locale'] = 'da';
+ok(str_contains(seasons()->html('winter'), 'Slå sæsoneffekter fra'), 'Danish button text');
+$GLOBALS['locale'] = 'en';
+
+// Every effect has a description and a maker in the script.
+$script = file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrSeasons/seasons.js');
+foreach (array_keys(PaywarrSeasons::EFFECTS) as $effect) {
+    ok((bool) preg_match('/\n\s+' . $effect . ': /', $script), "the script draws $effect");
+}
+
+// The Christmas calendar: the plan.
+$ready = Calendar::plan(null);
+same(range(1, 24), array_keys($ready), 'the ready plan has 24 doors');
+ok(array_reduce($ready, fn ($ok, $door) => $ok && Calendar::valid($door) && $door['text'] !== '', true), 'every ready door is valid and has a text');
+same(count(array_unique(array_column($ready, 'type'))), count(Calendar::TYPES), 'the ready plan uses every kind of gift');
+$mine = Calendar::plan(['4' => ['type' => 'days', 'amount' => '3', 'text' => '  Three days  '], 5 => ['type' => 'discount', 'amount' => 150], 6 => ['type' => 'bogus', 'amount' => 1], 7 => 'x']);
+same(['type' => 'days', 'amount' => 3, 'text' => 'Three days'], $mine[4], 'a stored door is used, cleaned');
+same([$ready[5], $ready[6], $ready[7]], [$mine[5], $mine[6], $mine[7]], 'an invalid stored door falls back to the ready one');
+same(0, Calendar::clean(['type' => 'note', 'amount' => 9, 'text' => 'Hi'])['amount'], 'a greeting has no amount');
+same(300, mb_strlen(Calendar::clean(['type' => 'note', 'text' => str_repeat('é', 400)])['text']), 'a text is at most 300 characters');
+same([false, true, true, false, false], [Calendar::valid(['type' => 'days', 'amount' => 0]), Calendar::valid(['type' => 'days', 'amount' => 365]),
+    Calendar::valid(['type' => 'friend', 'amount' => 100]), Calendar::valid(['type' => 'discount', 'amount' => 101]), Calendar::valid([])], 'amounts are checked');
+$t = Calendar::totals($ready);
+same([array_sum(array_map(fn ($d) => $d['type'] === 'days' ? $d['amount'] : 0, $ready)), 4, 3], [$t['days'], $t['discount'], $t['friend']], 'totals');
+
+// When doors open: door N from December N, all until December 31.
+$day = fn (string $date) => new DateTimeImmutable($date . ' 12:00', new DateTimeZone('Europe/Copenhagen'));
+same([false, true, false, true, true, true, false, false], [
+    Calendar::canOpen(1, $day('2026-11-30')), Calendar::canOpen(1, $day('2026-12-01')), Calendar::canOpen(2, $day('2026-12-01')),
+    Calendar::canOpen(5, $day('2026-12-24')), Calendar::canOpen(24, $day('2026-12-24')), Calendar::canOpen(1, $day('2026-12-31')),
+    Calendar::canOpen(1, $day('2027-01-01')), Calendar::canOpen(25, $day('2026-12-31')),
+], 'door N opens on December N and stays open until the 31st');
+same(false, Calendar::canOpen(0, $day('2026-12-24')), 'no door 0');
+$order = Calendar::order(2026);
+same(range(1, 24), (function () use ($order) { $o = $order; sort($o); return $o; })(), 'the doors are mixed, each once');
+ok($order !== range(1, 24) && $order === Calendar::order(2026), 'the mix is the same every time in a year');
+
+// Discounts don't stack: the bigger is kept.
+$now = 1_000_000;
+same(['percent' => 10, 'until' => 5], Calendar::betterDiscount(null, 10, 5, 0), 'the first discount');
+same(['percent' => 20, 'until' => $now + 9], Calendar::betterDiscount(['percent' => 20, 'until' => $now + 9], 10, $now + 99, $now), 'a smaller one keeps the bigger');
+same(['percent' => 25, 'until' => $now + 5], Calendar::betterDiscount(['percent' => 20, 'until' => $now + 9], 25, $now + 5, $now), 'a bigger one replaces it');
+same(['percent' => 10, 'until' => $now + 5], Calendar::betterDiscount(['percent' => 50, 'until' => $now - 1], 10, $now + 5, $now), 'an expired one is replaced');
+same([90.0, 0.0, 6.69, 99.99], [Calendar::discounted(100, 10), Calendar::discounted(10, 100), Calendar::discounted(9.99, 33), Calendar::discounted(99.99, 0)], 'a discounted price, in cents');
+
+// The page with the doors.
+$url = fn (int $d) => '/christmas-calendar/open/' . $d;
+$opened = [3 => ['type' => 'friend', 'amount' => 25, 'text' => 'For <b>a friend</b>', 'code' => 'XMAS-AB12-CD34']];
+$html = ChristmasCalendar::doors($ready, $opened, $day('2026-12-04'), true, 3, $url, 'tok"en');
+same(3, substr_count($html, '<form method="post"'), 'December 4 with door 3 open: doors 1, 2 and 4 can be opened');
+same(20, substr_count($html, ' xc-shut"'), 'the rest are closed');
+ok(str_contains($html, 'value="tok&quot;en"'), 'the form has the CSRF token, escaped');
+ok(str_contains($html, 'For &lt;b&gt;a friend&lt;/b&gt;') && !str_contains($html, '<b>a friend'), 'a door\'s text is escaped');
+ok(str_contains($html, '<code>XMAS-AB12-CD34</code>') && str_contains($html, 'xc-open xc-just'), 'the friend code shows, and the door just opened pops');
+ok(!str_contains($html, 'action="/christmas-calendar/open/3"'), 'an opened door is not a button');
+$html = ChristmasCalendar::doors($ready, [], $day('2026-12-04'), false, null, $url, 't');
+same(0, substr_count($html, '<form'), 'not a subscriber: no door opens');
+ok(str_contains($html, 'active, paid subscription'), 'and it says why');
+same(0, substr_count(ChristmasCalendar::doors($ready, [], $day('2026-11-30'), true, null, $url, 't'), '<form'), 'November: all closed');
+same(['Door 5 opens on December 5.', 'You opened this door already.', 'The door is stuck. Try again in a moment; if it stays stuck, contact us.'],
+    [ChristmasCalendar::refusal('later', 5), ChristmasCalendar::refusal('opened', 5), ChristmasCalendar::refusal('<script>', 5)], 'why a door did not open: a fixed text, never what the address says');
+same('Door 7 opens on December 7.', PaywarrSeasons::t('Door :day opens on December :day.', ['day' => 7]), 'texts take values');
+same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the longer name is replaced first');
+
+foreach ($results['fail'] as $fail) {
+    echo "  FAIL  $fail\n";
+}
+echo "\n{$results['pass']} passed, " . count($results['fail']) . " failed\n";
+exit($results['fail'] ? 1 : 0);

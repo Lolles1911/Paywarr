@@ -53,6 +53,23 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 if [ "$code" != 200 ]; then echo "With a theme that isn't installed the front page answered $code."; exit 1; fi
 case "$state" in *"default/not-installed"*) ;; *) echo "The theme check left: $state"; exit 1 ;; esac
 
+# The renamed theme: WaffleHub (chosen, or remembered while missing) becomes the Paywarr theme, with its settings.
+artisan tinker --execute='foreach (["theme" => "default", "paywarr_missing_theme" => "wafflehub", "theme_wafflehub_hero_title" => "Moved headline"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+artisan paywarr:theme-check
+state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme")->value("value"), "/", \App\Models\Setting::whereNull("settingable_type")->where("key", "theme_paywarr_hero_title")->value("value"), "/", \Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::missing() ?? "none";')"
+case "$state" in *"paywarr/Moved headline/none"*) ;; *) echo "WaffleHub did not become the Paywarr theme: $state"; exit 1 ;; esac
+for path in / /login; do
+  page="$(curl -s --noproxy '*' -m 10 -w '\n%{http_code}' "http://127.0.0.1:$PORT$path")"
+  [ "${page##*$'\n'}" = 200 ] || { echo "With the Paywarr theme $path answered ${page##*$'\n'}."; exit 1; }
+  echo "$page" | grep -q '/paywarr/assets/app-' || { echo "The Paywarr theme's stylesheet is not on $path."; exit 1; }
+done
+curl -s --noproxy '*' -m 10 "http://127.0.0.1:$PORT/" | grep -q 'Moved headline' || { echo "The theme's settings did not move to the Paywarr theme."; exit 1; }
+artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+
+# Paywarr Seasons is ready to install under Extensions.
+seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getInstallableExtensions() as $e) { if ($e["name"] === "PaywarrSeasons") { echo "seasons ", $e["meta"]?->version; } }')"
+case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
+
 if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | head -5 | grep .; then
   echo "Errors in Paymenter's log (above)."; exit 1
 fi

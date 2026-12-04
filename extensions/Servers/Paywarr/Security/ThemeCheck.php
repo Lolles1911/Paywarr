@@ -10,11 +10,12 @@ use Illuminate\Support\Facades\Cache;
  * php artisan paywarr:theme-check (run by the Docker image at every start)
  *
  * A theme chosen under Settings → Theme that isn't installed (for example
- * WaffleHub after moving to an image without it) made every page answer 500
+ * after moving to an image without it) made every page answer 500
  * ("View [home] not found"). Then the shop is switched to Paymenter's default
- * theme and the chosen one is remembered; once it is installed again (e.g.
- * back on the Paywarr complete image), it is chosen again by itself.
- * Nothing else is touched.
+ * theme and the chosen one is remembered; once it is installed again, it is
+ * chosen again by itself.
+ * A theme that was renamed (WaffleHub is now the Paywarr theme) is
+ * switched to its new name, with its settings. Nothing else is touched.
  */
 class ThemeCheck extends Command
 {
@@ -23,6 +24,9 @@ class ThemeCheck extends Command
     protected $description = 'Switches to the default theme while the chosen one is not installed, and back once it is (Paywarr)';
 
     public const REMEMBERED = 'paywarr_missing_theme';
+
+    /** Old theme name => the name it has now. */
+    public const RENAMED = ['wafflehub' => 'paywarr'];
 
     /** A theme is there when its views and its built files are. */
     public static function installed(string $theme): bool
@@ -47,6 +51,18 @@ class ThemeCheck extends Command
         $current = (string) (Setting::whereNull('settingable_type')->where('key', 'theme')->value('value') ?: 'default');
         $missing = self::missing();
 
+        foreach (self::RENAMED as $old => $new) {
+            if (($current === $old || $missing === $old) && !self::installed($old) && self::installed($new)) {
+                $this->copySettings($old, $new);
+                $this->set('theme', $new);
+                Setting::whereNull('settingable_type')->where('key', self::REMEMBERED)->delete();
+                $this->line('Paywarr: the theme "' . $old . '" is now called "' . $new . '"; chosen, with its settings.');
+                Cache::forget('settings');
+
+                return self::SUCCESS;
+            }
+        }
+
         if ($missing !== null && self::installed($missing)) {
             if ($current === 'default') {
                 $this->set('theme', $missing);
@@ -61,6 +77,20 @@ class ThemeCheck extends Command
         Cache::forget('settings');
 
         return self::SUCCESS;
+    }
+
+    /** The theme's own settings (theme_<name>_<setting>) under the new name, where it has none yet. */
+    private function copySettings(string $old, string $new): void
+    {
+        foreach (Setting::whereNull('settingable_type')->where('key', 'like', 'theme_' . $old . '_%')->get() as $setting) {
+            if (!str_starts_with($setting->key, 'theme_' . $old . '_') || $setting->encrypted) {
+                continue;
+            }
+            $key = 'theme_' . $new . substr($setting->key, strlen('theme_' . $old));
+            if (!Setting::whereNull('settingable_type')->where('key', $key)->exists()) {
+                Setting::create(['key' => $key, 'value' => $setting->getRawOriginal('value'), 'type' => $setting->type]);
+            }
+        }
     }
 
     private function set(string $key, string $value): void

@@ -986,7 +986,7 @@ trait Admin
         }
         if ($missingTheme !== null) {
             $add('error', 'The theme "' . $missingTheme . '" is not installed',
-                'The shop shows Paymenter\'s default theme until it is; then it is chosen again by itself at the next start. For WaffleHub: use the Paywarr complete image.', 'page:settings');
+                'The shop shows Paymenter\'s default theme until it is; then it is chosen again by itself at the next start. Put the theme in themes/ or choose another one under Settings → Theme.', 'page:settings');
         }
 
         // Pages that answered 500 (Security\PageErrors).
