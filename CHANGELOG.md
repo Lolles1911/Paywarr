@@ -3,6 +3,21 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.18.0 (2026-12-04)
+
+- **A new Christmas calendar page.** A header with the doors opened, the
+  missed or ready ones and today's door, the 24 doors in order with door 24 as
+  the big Christmas Eve door, a countdown to the next door, **Your winnings**
+  (what each door gave, with codes, pictures and links) and **The odds**.
+- **Rarity.** Every gift is Common, Uncommon, Rare, Epic or Legendary, from its
+  size or chosen per gift under Edit. The odds per door show on the page and
+  at the top of the admin page.
+- **Missed doors, your choice.** Under Who and which gifts: missed doors can
+  be opened until December 31 (as before), or are gone after their day and
+  show as Missed.
+- **Door 24 can draw only Rare or better** when it is a surprise.
+- Paywarr Seasons 1.5.0. See [docs/christmas-calendar.md](docs/christmas-calendar.md).
+
 ## 2.17.1 (2026-12-04)
 
 - **Fixed: a friend pass link gave "Page not found"** with Paywarr's own
