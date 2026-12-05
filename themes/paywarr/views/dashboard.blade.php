@@ -4,15 +4,20 @@
     $pending = $user->invoices()->where('status', 'pending')->count();
     $support = !config('settings.tickets_disabled', false);
     $danish = app()->getLocale() === 'da';
+    $hour = (int) now()->format('G');
+    $greeting = $hour < 5 ? 'Good night' : ($hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening'));
+    $first = trim((string) ($user->first_name ?? '')) ?: $user->name;
 @endphp
 <div class="hub hub-dashboard">
     <x-navigation.breadcrumb />
     <header class="hub-welcome">
-        <div><h1>{{ $danish ? 'Velkommen tilbage' : 'Welcome back' }}, {{ $user->name }}</h1><p>{{ __('dashboard.dashboard_description') }}</p></div>
-        <a class="hub-cta" href="{{ route('services') }}" wire:navigate>{{ __('dashboard.active_services') }} ↗</a>
+        <div><h1>{{ $greeting }}, {{ $first }}</h1><p>{{ __('dashboard.dashboard_description') }}</p></div>
     </header>
-    {{-- Paywarr: the customer's requests (the same place as in Paymenter's default theme). --}}
-    {!! hook('pages.dashboard.requests') !!}
+    {{-- Paywarr: what needs doing, Watch, posters, requests, stats, movie night and more (the customer's home). --}}
+    {!! hook('pages.dashboard.paywarr') !!}
+
+    {{-- The account: compact, at the bottom. --}}
+    <h2 class="hub-account-heading" style="margin:2rem 0 .8rem;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.7">Account</h2>
     <div class="hub-dashboard-grid">
         <a class="hub-tile hub-stat services" href="{{ route('services') }}" wire:navigate><h2>{{ __('dashboard.active_services') }}</h2><strong class="hub-number">{{ $active }}</strong></a>
         <a class="hub-tile hub-stat" href="{{ route('invoices') }}" wire:navigate><h2>{{ __('dashboard.unpaid_invoices') }}</h2><strong class="hub-number">{{ $pending }}</strong></a>
@@ -29,14 +34,8 @@
             @endif
             <a class="hub-product-link" href="{{ route('services') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a>
         </section>
-        <section class="hub-tile hub-detail hub-quick">
-            <h2>{{ $danish ? 'Genveje' : 'Quick actions' }}</h2>
-            <a href="{{ url('/') }}#subscriptions">{{ $danish ? 'Se abonnementer' : 'Browse subscriptions' }} ↗</a>
-            <a href="{{ route('invoices') }}" wire:navigate>{{ __('dashboard.unpaid_invoices') }} ↗</a>
-            @if($support)<a href="{{ route('tickets.create') }}" wire:navigate>{{ $danish ? 'Kontakt support' : 'Contact support' }} ↗</a>@endif
-        </section>
+        <section class="hub-tile hub-detail hub-invoices"><h2>{{ __('dashboard.unpaid_invoices') }}</h2><livewire:invoices.widget :limit="3" /><a class="hub-product-link" href="{{ route('invoices') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a></section>
     </div>
-    <section class="hub-tile hub-detail hub-invoices"><h2>{{ __('dashboard.unpaid_invoices') }}</h2><livewire:invoices.widget :limit="3" /><a class="hub-product-link" href="{{ route('invoices') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a></section>
     @if($support)
     <section class="hub-tile hub-detail hub-invoices"><h2>{{ __('dashboard.open_tickets') }}</h2><livewire:tickets.widget /><a class="hub-product-link" href="{{ route('tickets') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a></section>
     @endif

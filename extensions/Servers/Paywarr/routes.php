@@ -111,9 +111,12 @@ $registerPaywarrRoutes = static function (string $prefix, bool $legacy = false):
         Route::post("$prefix/friend-pass", [Wizarr::class, 'passPage']);
     });
 
-    // "My <site name>": everything for the customer's subscription on one page.
+    // "My <site name>": the dashboard now; the old address leads there.
     Route::get("$prefix/me", $legacy ? static fn () => redirect()->route('extensions.wizarr.hub', request()->query()) : [Wizarr::class, 'hubPage'])
         ->middleware(['web', 'auth'])->name("$names.hub");
+    // The dashboard's parts that ask the media servers, fetched after the page has shown.
+    Route::get("$prefix/dashboard/more", [Wizarr::class, 'dashboardMore'])
+        ->middleware(['web', 'auth', 'throttle:30,1'])->name("$names.dashboard.more");
 
     // Posters Paywarr has listed (My page, the front page, /catalog). Public: no titles in the address.
     Route::get("$prefix/poster/{key}", [Wizarr::class, 'posterImage'])

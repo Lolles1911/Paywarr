@@ -3,6 +3,29 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.20.0 (2026-12-05)
+
+- **One home for customers: the dashboard.** My <site name> and the dashboard
+  are one page now. The logo (and the home-screen app) opens the dashboard for
+  a signed-in customer; visitors still get the front page. `/paywarr/me` and
+  the mails' "My <site name>" link lead to the dashboard.
+- **What needs doing, first:** an unpaid or overdue invoice with **Pay now**, a
+  paused subscription, a trial that ends within three days (**Keep watching**)
+  and their anniversary.
+- **Watch now:** the Open buttons with the server's status, Create your user,
+  and when each subscription renews. Next to it the shortcuts, the service
+  status when something is wrong, movie night, challenge, friend pass, Invite
+  a friend and Save with yearly.
+- **Loaded after the page** (so the dashboard never waits for a media server):
+  new episodes of their shows, their latest requests and how many are left,
+  what's on the server, Continue watching, Because you watched, New, Popular
+  and Coming soon. With [Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats)
+  1.17, a "Your last 30 days" card.
+- Invoices, subscriptions and tickets stay, compact, under **Account** at the
+  bottom. Themes other than Paywarr's get the same at the bottom of their
+  dashboard.
+- New texts are English only.
+
 ## 2.19.0 (2026-12-05)
 
 - **Tautulli instead of Tracearr, for Plex.** Paywarr settings → Connections

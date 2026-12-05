@@ -2,7 +2,7 @@
     <div class="container hub-footer-inner">
         <div class="flex flex-col md:flex-row justify-between gap-8 md:items-center">
             <div class="flex flex-col gap-4 items-start">
-                <a href="{{ route('home') }}" class="flex flex-row items-center gap-2.5" wire:navigate>
+                <a href="{{ auth()->check() ? route('dashboard') : route('home') }}" class="flex flex-row items-center gap-2.5" wire:navigate>
                     <x-logo class="h-9" />
                     @if(theme('logo_display', 'logo-and-name') != 'logo-only')
                     <span class="text-xl font-bold leading-none">{{ config('app.name') }}</span>

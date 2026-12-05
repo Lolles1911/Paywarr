@@ -193,19 +193,30 @@ With **Unpaid order: remind after (hours)** under Paywarr → Settings, an order
 whose first invoice is unpaid gets one mail with the link to pay (and a second
 with **remind again after (hours)**). Orders older than a week are left alone.
 
-## My <site name>
+## The dashboard (My <site name>)
 
-**My <site name>** ("My" and the site name from Paymenter's settings, `/paywarr/me`, under Dashboard in the
-menu) gathers it all as cards: the Open buttons, their subscriptions, the
-service status, the movie night ("I'm coming"), the challenge's progress, the
-friend pass, Invite a friend with their code, and shortcuts to Requests, My
-stats, Help, Report a problem and Discord (each only when the customer has
-it). The menu keeps Requests, My stats, Help and Report a problem; the rest is
-on this page.
+The dashboard is the customer's home: the logo and the home-screen app open it
+when they are signed in (visitors get the front page), and **My <site name>**
+in the menu and `/paywarr/me` lead there. From the top:
 
-Above the cards: **Continue watching** (their own half-watched titles, with a
-progress bar), **New on the server** and **Popular now**, as posters from
-Tracearr (Plex, Jellyfin, Emby) and Silo; a poster opens their media server.
+1. **What needs doing:** an unpaid or overdue invoice (**Pay now**), a paused
+   subscription, a trial that ends within three days, their anniversary.
+2. **Getting started** while their user isn't made yet.
+3. **Watch now:** the Open buttons with the server's status (or Create your
+   user) and when each subscription renews; the shortcuts (Requests, My stats,
+   Help, My devices, Report a problem, Discord, each only when they have it);
+   the service status when something is wrong; movie night, challenge, friend
+   pass, Invite a friend and Save with yearly.
+4. **Loaded after the page**, so the dashboard never waits for a media server:
+   new episodes of their shows, their latest requests and how many are left,
+   what's on the server, a "Your last 30 days" card from Paywarr Stats 1.17,
+   **Continue watching**, **Because you watched**, **New on the server**,
+   **Popular now** and **Coming soon**. A poster opens their media server.
+5. **Account:** subscriptions, unpaid invoices and tickets, compact.
+
+Only the customer's own things are shown, the part loaded after the page needs
+them to be signed in and is never cached by the browser. With a theme other
+than Paywarr's, the same comes at the bottom of that theme's dashboard.
 
 ## A subscription's Overview
 
@@ -249,7 +260,7 @@ the menu on a phone):
 |---|---|
 | **🟢 Open Plex**, **Open Jellyfin**, **Open Emby**, **Open Silo** | Customers who have created their user: one per media server, with a dot for the servers they use (🟢 running, 🟠 maintenance, 🔴 down) |
 | **✨ Create your user** | Customers whose user isn't made yet: their invitation (a menu, one per server, when several wait); it becomes Open within a minute of creating the user |
-| **My <site name>** (a menu) | Overview (the My page), and while they are on: Movie night, Challenge, Friend pass, Invite a friend, Report a problem; and Service status |
+| **My <site name>** (a menu) | Dashboard, and while they are on: Movie night, Challenge, Friend pass, Invite a friend, Report a problem; and Service status |
 | **Requests** | Customers with requests (see *The Requests tab*) |
 | **Help** | Every customer with a subscription |
 

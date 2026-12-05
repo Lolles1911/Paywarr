@@ -149,7 +149,7 @@ trait Notifications
                 . '<a href="' . e($button[1]) . '" style="display:inline-block;padding:13px 24px;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;border-radius:12px">' . e($button[0]) . '</a></td></tr></table>'
             : '';
         $links = [];
-        foreach ([['extensions.wizarr.hub', '/paywarr/me', self::t('My :name', ['name' => html_entity_decode($site)])], ['extensions.wizarr.help', '/paywarr/help', self::t('Help')], ['extensions.wizarr.status-page', '/status', self::t('Status')]] as [$route, $path, $label]) {
+        foreach ([['dashboard', '/dashboard', self::t('My :name', ['name' => html_entity_decode($site)])], ['extensions.wizarr.help', '/paywarr/help', self::t('Help')], ['extensions.wizarr.status-page', '/status', self::t('Status')]] as [$route, $path, $label]) {
             try {
                 $href = function_exists('route') ? route($route) : $path;
             } catch (Throwable $e) {

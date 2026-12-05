@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.19.0',
+    version: '2.20.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -104,6 +104,7 @@ class Wizarr extends Server
     use Concerns\Challenges;
     use Concerns\FriendPass;
     use Concerns\Hub;
+    use Concerns\Dashboard;
     use Concerns\Posters;
     use Concerns\MailList;
     use Concerns\MailCenter;
@@ -1225,7 +1226,9 @@ class Wizarr extends Server
 
         // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.
         Event::listen('pages.dashboard.requests', fn () => $this->renderRequestsShortcut());
-        Event::listen('pages.dashboard', fn () => $this->renderChecklist());
+        // The customer's home: at the top in the Paywarr theme, at the bottom in others (shown once).
+        Event::listen('pages.dashboard.paywarr', fn () => $this->renderDashboard());
+        Event::listen('pages.dashboard', fn () => $this->renderDashboard());
 
         // "Report a problem", for every customer with a subscription to report from.
         Event::listen('navigation.dashboard', fn () => [
@@ -1258,7 +1261,7 @@ class Wizarr extends Server
                         'children' => array_map(fn ($l) => ['name' => $l['label'] !== self::t('Create your user') ? trim(str_replace(trim(self::t('Create your user on :server', ['server' => ''])), '', $l['label'])) : (($l['product'] ?? '') ?: $l['label']), 'url' => $l['url'], 'spa' => false], $invites)];
             }
             // "My <site>": the page, and what's on now.
-            $children = [['name' => self::t('Overview'), 'url' => $this->hubUrl(), 'spa' => false],
+            $children = [['name' => self::t('Dashboard'), 'url' => $this->hubUrl(), 'spa' => false],
                 ['name' => self::t('My devices'), 'url' => $this->routeOr('extensions.wizarr.devices', '/paywarr/devices'), 'spa' => false]];
             if (Cache::remember('wizarr:yearly:' . $user->id, 600, fn () => $this->yearlyChoices($user) !== [])) {
                 $children[] = ['name' => self::t('Save with yearly'), 'url' => $this->routeOr('extensions.wizarr.yearly', '/paywarr/yearly'), 'spa' => false];
