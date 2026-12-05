@@ -161,6 +161,9 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     ok(str_contains($calendar, "method_exists(\$menu, 'navigationItems')") && str_contains($calendar, "method_exists(\$menu, 'subNavigation')"), 'the calendar too');
     preg_match_all("/'(Paywarr: [^']+)'/", (string) file_get_contents(dirname(__DIR__, 2) . '/docker/smoke-test.cjs'), $named);
     same([], array_values(array_diff(array_unique($named[1]), array_map(fn ($g) => $M::PREFIX . $g, array_keys($M::GROUPS)))), 'the release check only names groups that exist');
+    foreach (glob(dirname(__DIR__, 2) . '/docker/*.sh') as $script) {
+        same(0, preg_match('/\\|\\s*(grep -q|head\\b)/', (string) file_get_contents($script)), basename($script) . ': no pipe that ends early (a "Broken pipe" under pipefail fails the check by chance)');
+    }
     $urlOf = new ReflectionMethod($M, 'urlOf');
     eval('class MenuPageOff { public static function canViewAny() { return true; } public static function getUrl() { throw new RuntimeException("Route [x] not defined."); } }'
         . ' class MenuPageOn { public static function canViewAny() { return true; } public static function getUrl() { return "/admin/on"; } }'

@@ -5,6 +5,8 @@
 #
 #   bash docker/smoke-test.sh paywarr:test
 set -euo pipefail
+# With pipefail, never end a pipe early (grep -q, head) on a big input: the writer gets
+# "Broken pipe" and the check fails by chance. Search a variable with <<< instead.
 IMAGE="$1"
 NAME="paywarr-smoke-$$"
 PORT="${PORT:-8899}"
@@ -61,7 +63,7 @@ case "$state" in *"paywarr/Moved headline/none"*) ;; *) echo "WaffleHub did not 
 for path in / /login; do
   page="$(curl -s --noproxy '*' -m 10 -w '\n%{http_code}' "http://127.0.0.1:$PORT$path")"
   [ "${page##*$'\n'}" = 200 ] || { echo "With the Paywarr theme $path answered ${page##*$'\n'}."; exit 1; }
-  echo "$page" | grep -q '/paywarr/assets/app-' || { echo "The Paywarr theme's stylesheet is not on $path."; exit 1; }
+  grep -q '/paywarr/assets/app-' <<<"$page" || { echo "The Paywarr theme's stylesheet is not on $path."; exit 1; }
 done
 # Paymenter keeps every setting in one cache entry. Here (unlike at a real start, where the theme check
 # runs before the web server, queue and scheduler) a scheduler run may boot during the check and put the
@@ -69,7 +71,8 @@ done
 moved=no
 for _ in 1 2 3 4 5; do
   artisan tinker --execute='\Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
-  if curl -s --noproxy '*' -m 10 "http://127.0.0.1:$PORT/" | grep -q 'Moved headline'; then moved=yes; break; fi
+  home="$(curl -s --noproxy '*' -m 10 "http://127.0.0.1:$PORT/" || true)"
+  if grep -q 'Moved headline' <<<"$home"; then moved=yes; break; fi
   sleep 2
 done
 [ "$moved" = yes ] || { echo "The theme's settings did not move to the Paywarr theme."; exit 1; }
@@ -90,7 +93,7 @@ artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme",
 seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getInstallableExtensions() as $e) { if ($e["name"] === "PaywarrSeasons") { echo "seasons ", $e["meta"]?->version; } }')"
 case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
 
-if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | head -5 | grep .; then
+if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)."; exit 1
 fi
 echo "Smoke test passed: $(docker exec "$NAME" cat /app/paywarr-versions.txt | tr '\n' ' ')"
