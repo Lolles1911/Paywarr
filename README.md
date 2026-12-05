@@ -10,6 +10,17 @@ your Jellyfin, Emby, Plex or Silo server. Paywarr connects to each server
 directly. It pauses access when payment is overdue and removes it when the
 subscription ends.
 
+<p align="center"><img src="screenshots/front-page.jpg" alt="The shop's front page with the Paywarr Theme" width="880"></p>
+
+**How it works, in short:**
+
+1. The customer picks a subscription on your shop and pays.
+2. Paywarr makes an invitation to your media server and sends it by mail.
+3. The customer creates their user and presses **Open Jellyfin** (or Plex,
+   Emby, Silo) on their dashboard.
+4. If a payment is late, access pauses; when the subscription ends, access is
+   removed. You don't have to do anything.
+
 > Made for sharing the costs of a server with family and friends, a club, or
 > content you have the rights to share. Paywarr only automates who has access;
 > what you offer, and to whom, is your responsibility. Check your media
@@ -49,13 +60,27 @@ connection details. Then create a product. See the
 - **A Paymenter you already run**: `git clone https://github.com/Lolles1911/paywarr.git /opt/paywarr`
   and `bash /opt/paywarr/install.sh /opt/paymenter` → [Setting up Paywarr](docs/setup.md)
 
+## What it looks like
+
+| The subscriptions as price cards | The customer's dashboard |
+|---|---|
+| [![Price cards](screenshots/price-cards.jpg)](screenshots/price-cards.jpg) | [![The customer's dashboard](screenshots/dashboard.jpg)](screenshots/dashboard.jpg) |
+| **The admin's Control Center** | **Paywarr's customers in the admin** |
+| [![Control Center](screenshots/admin.jpg)](screenshots/admin.jpg) | [![Paywarr customers](screenshots/admin-customers.jpg)](screenshots/admin-customers.jpg) |
+
+The pictures are a demo shop with made-up customers.
+
 ## What you get
 
 - **Access that follows the subscription**: an invitation per media server,
   paused when unpaid, removed when it ends, retried when the server is away.
-- **For customers**: "Your access is ready", a welcome mail, reminders, a new
-  link or password themselves, pausing instead of cancelling, extra users,
-  Help per device, Requests and "Report a problem".
+- **A front page that sells**: price cards with what each subscription
+  includes (media servers, screens, requests, trial, Most popular), apps per
+  device and short answers.
+- **For customers**: one dashboard with **Open** buttons for their media
+  servers, "Your access is ready", a welcome mail, reminders, a new link or
+  password themselves, pausing instead of cancelling, extra users, Help per
+  device, Requests and "Report a problem".
 - **Trials, gift cards, refunds**, and codes to invite a friend.
 - **Discord**: members only, roles that follow the subscription, sign in with
   Discord, commands.
