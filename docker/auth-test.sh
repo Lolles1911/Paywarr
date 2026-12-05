@@ -71,7 +71,7 @@ docker restart "$NAME" >/dev/null
 wait_up
 PHASE=restart node "$(dirname "$0")/auth-test.cjs"
 
-if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR" | grep -v "Connection refused" | head -5 | grep .; then
+if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR" | grep -v "Connection refused" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)." >&2
   exit 1
 fi
