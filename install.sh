@@ -85,9 +85,11 @@ place() {
 place "$SOURCE" "$TARGET" "$EXTENSIONS/Gateways/Stripe" Paywarr.php:Wizarr.php
 echo "Installed to $TARGET."
 
-# Paywarr Seasons (Admin → Extensions → Install Extension) and the Paywarr theme
-# (Admin → Settings → Theme), where this Paymenter has the folders for them.
+# Paywarr Stats and Paywarr Seasons (Admin → Extensions → Install Extension) and
+# the Paywarr theme (Admin → Settings → Theme), where this Paymenter has the folders for them.
 if [ -d "$EXTENSIONS/Others" ]; then
+  place "$SOURCE_ROOT/extensions/Others/PaywarrStats" "$EXTENSIONS/Others/PaywarrStats" "$EXTENSIONS/Gateways/Stripe"
+  echo "Installed Paywarr Stats to $EXTENSIONS/Others/PaywarrStats."
   place "$SOURCE_ROOT/extensions/Others/PaywarrSeasons" "$EXTENSIONS/Others/PaywarrSeasons" "$EXTENSIONS/Gateways/Stripe"
   echo "Installed Paywarr Seasons to $EXTENSIONS/Others/PaywarrSeasons."
 fi

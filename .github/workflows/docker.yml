@@ -1,9 +1,9 @@
 name: Docker
 
 # The public image ghcr.io/lolles1911/paywarr: Paymenter with Paywarr and
-# Paywarr Stats (docker/Dockerfile). Built on a release, and once a day when
-# something in it has a newer release: Paywarr Stats, or a Paymenter that the
-# weekly check (paymenter-check.yml) passed. Also once a week for the newest
+# Paywarr Stats, both from this repository (docker/Dockerfile). Built on a
+# release, and once a day when a Paymenter that the weekly check
+# (paymenter-check.yml) passed is newer. Also once a week for the newest
 # security fixes (SECURITY_REFRESH). Run it by hand to build again.
 # Every image is scanned (Trivy) and not published with a critical,
 # fixable vulnerability.
@@ -45,7 +45,12 @@ jobs:
           if [ -z "$paywarr" ]; then
             paywarr="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
           fi
-          stats="$(newest Paywarr-stats)"
+          # Paywarr Stats ships with Paywarr from 2.27.0: its version is in its own file.
+          # An older release still gets the newest Paywarr Stats release from its old repository.
+          stats_file="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/extensions/Others/PaywarrStats/PaywarrStats.php?ref=$paywarr" 2>/dev/null || true)"
+          stats="$(sed -n "s/^ *version: '\([0-9.]*\)',$/v\1/p" <<<"$stats_file" | head -1)"
+          bundled=true
+          if [ -z "$stats" ]; then stats="$(newest Paywarr-stats)"; bundled=false; fi
           # The newest Paymenter the weekly check passed (and that is not marked broken).
           paymenter="v$(jq -r '.broken as $b | [.tested[] | select(. as $v | $b | index($v) | not)] | sort_by(split(".") | map(tonumber)) | last' paymenter-compat.json)"
           for v in "$paywarr" "$stats" "$paymenter"; do
@@ -57,7 +62,7 @@ jobs:
             echo "key=too-old" >> "$GITHUB_OUTPUT"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           week="$(date -u +%G-W%V)"
-          { echo "paywarr=$paywarr"; echo "stats=$stats"; echo "paymenter=$paymenter"; echo "week=$week"; echo "key=image-$paywarr-$stats-$paymenter-$week"; echo "skip=false"; } >> "$GITHUB_OUTPUT"
+          { echo "paywarr=$paywarr"; echo "stats=$stats"; echo "paymenter=$paymenter"; echo "week=$week"; echo "bundled=$bundled"; echo "key=image-$paywarr-$stats-$paymenter-$week"; echo "skip=false"; } >> "$GITHUB_OUTPUT"
           echo "Paywarr $paywarr · Paywarr Stats $stats · Paymenter $paymenter" >> "$GITHUB_STEP_SUMMARY"
 
       # Once a day: only when one of them changed since the last image.
@@ -70,13 +75,15 @@ jobs:
           key: ${{ steps.parts.outputs.key }}
           lookup-only: true
 
-      - name: The release, with Paywarr Stats
+      - name: The release
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           git clone -q --depth 1 --branch "${{ steps.parts.outputs.paywarr }}" https://github.com/Lolles1911/Paywarr src
           test -f src/docker/Dockerfile || { echo "This release has no docker/ folder." >&2; exit 1; }
-          git clone -q --depth 1 --branch "${{ steps.parts.outputs.stats }}" https://github.com/Lolles1911/Paywarr-stats src/build/stats
+          if [ "${{ steps.parts.outputs.bundled }}" != true ]; then
+            git clone -q --depth 1 --branch "${{ steps.parts.outputs.stats }}" https://github.com/Lolles1911/Paywarr-stats src/build/stats
+          fi
 
       - uses: docker/setup-buildx-action@v3
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'

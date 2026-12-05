@@ -2,8 +2,8 @@
 # Paywarr in Docker: Paymenter with Paywarr and Paywarr Stats in one image,
 # with the web server, the queue and the scheduler inside.
 #
-# The build context is this repository, with Paywarr Stats in build/stats (its
-# repository). Anything in build/extras (extensions/, themes/, public/) is
+# The build context is this repository (Paywarr Stats and Paywarr Seasons are
+# in it). Anything in build/extras (extensions/, themes/, public/) is
 # added too, for an image of your own with more extensions or a theme.
 # .github/workflows/docker.yml builds and publishes the image on a release.
 ARG PAYMENTER_VERSION=v1.5.9
@@ -27,7 +27,6 @@ RUN echo "Security fixes of ${SECURITY_REFRESH}" \
 
 ARG PAYMENTER_VERSION
 ARG PAYWARR_VERSION=dev
-ARG STATS_VERSION=dev
 ARG EXTRAS=none
 LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.description="Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme: subscriptions for Jellyfin, Emby, Plex and Silo" \
@@ -46,8 +45,8 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
  && sh /tmp/paymenter-auth-security.sh /app \
  && sh /tmp/paymenter-open-plans.sh /app \
  && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh
-COPY --chown=nginx:nginx build/stats/extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
-# Paywarr Seasons (install it under Extensions) and the Paywarr theme (choose it under Settings → Theme).
+# Paywarr Stats, Paywarr Seasons (install it under Extensions) and the Paywarr theme (choose it under Settings → Theme).
+COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
 COPY --chown=nginx:nginx themes/paywarr /app/themes/paywarr
 COPY --chown=nginx:nginx public/paywarr /app/public/paywarr
@@ -79,7 +78,10 @@ RUN apk add --no-cache su-exec \
  # The scheduler under supervisord (with the container's settings), as the web server's user; no cron.
  && : > /var/spool/cron/crontabs/root \
  && printf '\n[program:scheduler]\ncommand=/usr/local/bin/php /app/artisan schedule:work\nuser=nginx\nautostart=true\nautorestart=true\n' >> /etc/supervisord.conf \
- && printf '%s\n' "paywarr=${PAYWARR_VERSION}" "stats=${STATS_VERSION}" "extras=${EXTRAS}" "paymenter=${PAYMENTER_VERSION}" > /app/paywarr-versions.txt
+ # Paywarr Stats ships with Paywarr: its version is the one in its own file.
+ && stats="$(sed -n "s/^ *version: '\([0-9.]*\)',$/\1/p" /app/extensions/Others/PaywarrStats/PaywarrStats.php | head -1)" \
+ && [ -n "$stats" ] \
+ && printf '%s\n' "paywarr=${PAYWARR_VERSION}" "stats=v${stats}" "extras=${EXTRAS}" "paymenter=${PAYMENTER_VERSION}" > /app/paywarr-versions.txt
 
 COPY docker/entrypoint.sh /usr/local/bin/paywarr-entrypoint
 COPY docker/paywarr-admin.sh /usr/local/bin/paywarr-admin

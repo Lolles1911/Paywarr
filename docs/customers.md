@@ -282,7 +282,7 @@ the menu on a phone):
 | **Requests** | Customers with requests (see *The Requests tab*) |
 | **Help** | Every customer with a subscription |
 
-[Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats) adds **My stats**
+[Paywarr Stats](stats.md) adds **My stats**
 there too. Paymenter shows them as plain links; how they look is up to the
 theme.
 
