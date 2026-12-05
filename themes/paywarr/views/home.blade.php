@@ -103,6 +103,9 @@
         @endif
     </div>
 
+    {{-- Right under the top: what is going on now (Paywarr Seasons' event card). --}}
+    {!! hook('pages.home.top') !!}
+
     @if($categories->isNotEmpty() && !$shopLocked)
     <section id="subscriptions" class="hub-store">
         <div class="hub-heading" data-pw-reveal><h2>{{ __('paywarr-theme::home.subscriptions') }}</h2></div>

@@ -9,10 +9,13 @@ require __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaywarrSeasons.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Events.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventStore.php';
 
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\Events;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 
 $results = ['pass' => 0, 'fail' => []];
@@ -283,6 +286,70 @@ same('7 free day(s) · Epic (off: greeting only)', CalendarReport::giftText(['ty
 
 same('Door 7 opens on December 7.', PaywarrSeasons::t('Door :day opens on December :day.', ['day' => 7]), 'texts take values');
 same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the longer name is replaced first');
+
+// Event cards, planned effects and votes (Events): when they show, and their HTML.
+$t = 1_800_000_000;
+$card = fn (string $id, int $from, int $to, string $where = 'both') => ['id' => $id, 'title' => 'Card ' . $id, 'starts' => $t + $from, 'ends' => $t + $to, 'where' => $where];
+same(['planned', 'running', 'running', 'over'], array_map(fn ($at) => Events::state(['starts' => $t, 'ends' => $t + 10], $at), [$t - 1, $t, $t + 9, $t + 10]), 'a period runs from its start up to its end');
+same(null, Events::card([], $t, 'shop'), 'no cards: none');
+same('b', Events::card([$card('a', -100, 100), $card('b', -10, 100)], $t, 'shop')['id'], 'overlapping: the one that started last shows');
+same('a', Events::card([$card('a', -100, 100), $card('b', -10, 100, 'dashboard')], $t, 'shop')['id'], 'a dashboard card is not in the shop');
+same('b', Events::card([$card('a', -100, 100, 'shop'), $card('b', -10, 100, 'dashboard')], $t, 'dashboard')['id'], 'and the other way round');
+same(null, Events::card([$card('a', 10, 100), $card('b', -100, -1)], $t, 'shop'), 'planned and over cards don\'t show');
+same(null, Events::card([['id' => 'x', 'starts' => $t - 5, 'ends' => $t - 10, 'where' => 'both']], $t, 'shop'), 'an end before the start never shows');
+
+$planned = [['id' => 'p', 'effect' => 'newyear', 'pages' => 'home', 'starts' => $t - 10, 'ends' => $t + 10], ['id' => 'q', 'effect' => 'nonsense', 'starts' => $t - 5, 'ends' => $t + 10]];
+same('newyear', Events::effect($planned, $t)['effect'], 'a planned effect runs; an unknown effect is left out');
+same(null, Events::effect($planned, $t + 10), 'after its end: the usual effect');
+same('p', Events::effectOnDay($planned, $t + 5, $t + 86400)['id'] ?? null, 'the preview finds a planned effect on part of a day');
+same(null, Events::effectOnDay($planned, $t + 10, $t + 86400), 'but not on a day after it');
+
+$votes = [['id' => 'v1', 'starts' => $t - 100, 'ends' => $t - 50, 'results_days' => 1, 'options' => ['A', 'B']], ['id' => 'v2', 'starts' => $t + 200000, 'ends' => $t + 300000, 'options' => ['A', 'B']]];
+same('v1', Events::vote($votes, $t)['id'] ?? null, 'a closed vote shows its result for its days');
+same(null, Events::vote($votes, $t - 50 + 86400), 'and then no more');
+same('v2', Events::vote($votes, $t + 200001)['id'] ?? null, 'an open vote comes first');
+same(['total' => 3, 'rows' => [['option' => 'A', 'votes' => 2, 'percent' => 67, 'top' => true], ['option' => 'B', 'votes' => 1, 'percent' => 33, 'top' => false], ['option' => 'C', 'votes' => 0, 'percent' => 0, 'top' => false]]],
+    Events::tally(['A', 'B', 'C'], [0 => 2, 1 => 1, 7 => 9]), 'the result: votes and shares, an unknown answer left out');
+same(0, Events::tally(['A', 'B'], [])['total'], 'no votes: 0, and no top');
+
+foreach (['/stats/wrapped' => '/stats/wrapped', 'https://discord.gg/abc' => 'https://discord.gg/abc', 'http://x.example/a?b=1' => 'http://x.example/a?b=1',
+    'javascript:alert(1)' => '', '//evil.example' => '', 'ftp://x' => '', '/a"b' => '', 'https://x y' => '', ' /x ' => '/x', '' => ''] as $in => $out) {
+    same($out, Events::link((string) $in), 'a card\'s link: ' . json_encode($in));
+}
+
+$clean = Events::clean('card', ['title' => '  Halloween  ', 'text' => str_repeat('x', 500), 'link' => 'javascript:x', 'where' => 'moon', 'starts' => '2026-10-24 00:00', 'ends' => '2026-11-01 00:00']);
+same(['Halloween', 400, '', 'both'], [$clean['title'], mb_strlen($clean['text']), $clean['link'], $clean['where']], 'a card from the form: trimmed, cut, a bad link and place made safe');
+ok(strlen($clean['id']) === 12 && ctype_xdigit($clean['id']) && $clean['ends'] > $clean['starts'], 'with an id and times');
+same(null, Events::clean('card', ['title' => 'X', 'starts' => '2026-10-24', 'ends' => '2026-10-23']), 'an end before the start is not saved');
+same(null, Events::clean('card', ['title' => ' ', 'starts' => '2026-10-24', 'ends' => '2026-10-25']), 'nor a card without a title');
+same('setting', Events::clean('effect', ['effect' => 'winter', 'pages' => 'nowhere', 'starts' => '2026-10-24', 'ends' => '2026-10-25'])['pages'], 'unknown pages: as in the settings');
+same(null, Events::clean('effect', ['effect' => 'fog', 'starts' => '2026-10-24', 'ends' => '2026-10-25']), 'an unknown effect is not saved');
+$vote = Events::clean('vote', ['question' => 'Which?', 'options' => ['A', ['option' => 'B'], 'A', ' ', 'C', 'D', 'E', 'F', 'G'], 'results_days' => 999, 'subscribers' => '0', 'starts' => '2026-10-24', 'ends' => '2026-10-25']);
+same([['A', 'B', 'C', 'D', 'E', 'F'], 60, false], [$vote['options'], $vote['results_days'], $vote['subscribers']], 'a vote: answers once each, at most six; days capped');
+same(null, Events::clean('vote', ['question' => 'Which?', 'options' => ['A', 'A'], 'starts' => '2026-10-24', 'ends' => '2026-10-25']), 'a vote needs two different answers');
+
+$html = Events::cardHtml(['id' => 'abc', 'title' => '<b>Boo</b>', 'text' => "Line\n<i>two</i>", 'button' => 'Join <us>', 'link' => 'https://discord.gg/x', 'emoji' => '🎃'], 'shop');
+ok(str_contains($html, '&lt;b&gt;Boo') && str_contains($html, 'Line<br />') && str_contains($html, '&lt;i&gt;two') && str_contains($html, 'Join &lt;us&gt;') && !str_contains($html, '<i>two'), 'a card is escaped');
+ok(str_contains($html, 'href="https://discord.gg/x" target="_blank" rel="noopener"'), 'an address opens in a new tab');
+ok(str_contains(Events::cardHtml(['title' => 'T', 'link' => '/stats/wrapped'], 'dashboard'), 'href="/stats/wrapped">Read more'), 'a page in the shop opens in place, with a default button text');
+ok(!str_contains(Events::cardHtml(['title' => 'T', 'link' => 'javascript:x'], 'shop'), '<a '), 'a bad link: no button');
+
+$v = ['id' => 'v', 'question' => 'Pick <one>', 'options' => ['Hat', 'Scarf <x>'], 'starts' => $t - 10, 'ends' => $t + 10];
+$form = Events::voteHtml($v, $t, null, true, '/paywarr-seasons/vote/v', 'tok"en', []);
+ok(str_contains($form, 'Pick &lt;one&gt;') && str_contains($form, 'value="tok&quot;en"') && substr_count($form, '<button type="submit" name="option"') === 2 && str_contains($form, 'Scarf &lt;x&gt;'), 'an open vote: a button per answer, escaped, with the form\'s token');
+ok(str_contains(Events::voteHtml($v, $t, 1, true, '/x', 't'), 'You voted for &quot;Scarf &lt;x&gt;&quot;') && !str_contains(Events::voteHtml($v, $t, 1, true, '/x', 't'), '<form'), 'after voting: thanks, no form, no result yet');
+ok(str_contains(Events::voteHtml($v, $t, null, false, '/x', 't'), 'Customers with an active subscription can vote') && !str_contains(Events::voteHtml($v, $t, null, false, '/x', 't'), '<form'), 'not allowed: says who can');
+$closed = Events::voteHtml($v, $t + 20, 0, true, '/x', 't', [0 => 3, 1 => 1]);
+ok(str_contains($closed, '4 vote(s)') && str_contains($closed, 'width:75%') && str_contains($closed, '(your vote)') && !str_contains($closed, '<form'), 'a closed vote: the result, with the customer\'s own vote marked');
+
+// A planned effect and the preview's settings.
+$cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter', ['amount' => 'calm', 'preview' => true, 'toggle' => false])), true);
+same(['calm', true, false], [$cfg['amount'], $cfg['preview'], $cfg['toggle']], 'the preview: its own amount, shown even for less motion, no button');
+ok(!array_key_exists('preview', json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter')), true)), 'customers never get the preview flag');
+same(['effect' => '', 'why' => '2026-12-24: no effect'], seasons(['effect' => 'off'])->effectOnDate('2026-12-24'), 'the preview\'s date: off');
+same('christmas', seasons()->effectOnDate('2026-12-24')['effect'], 'the preview\'s date: automatic');
+$js = (string) file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrSeasons/seasons.js');
+ok(str_contains($js, '(!S.cfg.preview && (reduce.matches || isOff()))'), 'the script honours less motion and the visitor\'s choice, except in the admin\'s preview');
 
 foreach ($results['fail'] as $fail) {
     echo "  FAIL  $fail\n";

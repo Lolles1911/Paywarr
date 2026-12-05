@@ -10,7 +10,9 @@
 #   - each year has its own plan, and the plan from before carries on;
 #   - in a browser (browser.cjs): the customer's page, copying a code, a door
 #     opened with the keyboard (in December), the effect script and its
-#     settings, and the admin page's year, preview and customer's gifts.
+#     settings, and the admin page's year, preview and customer's gifts;
+#   - event cards, a planned effect and votes (one vote per customer, also
+#     when sent at the same moment), and their admin pages (events.cjs).
 #
 #   bash tests/seasons/integration/run.sh [image]   (default ghcr.io/lolles1911/paywarr:latest)
 #
@@ -51,7 +53,7 @@ if [ "$DB" = mariadb ]; then
   db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
 fi
 docker run -d --name "$NAME" --network "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Calendar test' "${db[@]}" \
-  -v "$ROOT/extensions/Others/PaywarrSeasons:/app/extensions/Others/PaywarrSeasons:ro" \
+  -v "$ROOT/extensions/Others/PaywarrSeasons:/app/extensions/Others/PaywarrSeasons:ro" -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" \
   -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" -v "$HERE:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
@@ -64,7 +66,10 @@ it() {
   local file=$1; shift
   local env=()
   for kv in "$@"; do env+=(-e "$kv"); done
-  docker exec "${env[@]}" -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/$0\";"' "$file" | tail -n1
+  local out
+  out="$(docker exec "${env[@]}" -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/$0\";"' "$file" 2>&1)" \
+    || { tail -n 15 <<<"$out" >&2; fail "$file stopped (above)"; }
+  tail -n1 <<<"$out"
 }
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
 state() { it state.php IT_USER="$user"; }
@@ -146,6 +151,28 @@ docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Calendar-pass-12
 [ "$(it open.php IT_USER="$user" IT_DOOR=5)" = opened ] || fail "door 5 (a friend code) did not open"
 artisan tinker --execute='$e = \App\Models\Extension::where("extension", "PaywarrSeasons")->first(); foreach (["effect" => "winter", "pages" => "no_billing", "visitor_toggle" => "1"] as $k => $v) { $e->settings()->updateOrCreate(["key" => $k], ["value" => $v]); } \Illuminate\Support\Facades\Cache::flush();' >/dev/null
 BASE="$BASE" node "$HERE/browser.cjs" || fail "the browser test (above)"
+
+echo "Event cards, effects and votes"
+ev="$(it events.php IT_STEP=setup)"
+vote="$(jq -r .vote <<<"$ev" 2>/dev/null)"
+[ -n "$vote" ] && [ "$vote" != null ] || fail "events setup: $ev"
+at=$(( $(date +%s) + 6 ))
+for o in 0 2 1 0 2; do it events.php IT_STEP=vote IT_USER="$user" IT_VOTE="$vote" IT_OPTION="$o" IT_AT="$at" > "$WORK/vote.$RANDOM" & done
+wait
+results="$(cat "$WORK"/vote.* | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+[ "$results" = " 1 voted; 4 voted_before;" ] || fail "five votes at once by one customer: $results"
+[ "$(it events.php IT_STEP=counts IT_VOTE="$vote" | jq 'add')" = 1 ] || fail "one vote should be counted"
+pass "five votes at the same moment by one customer: one counted, the others told they voted"
+[ "$(it events.php IT_STEP=vote IT_USER="$user" IT_VOTE="$vote" IT_OPTION=9)" = option ] || fail "an answer that doesn't exist"
+artisan tinker --execute='\App\Models\User::where("email", "calendar@example.com")->first()->properties()->where("key", "like", "seasons_vote_%")->delete();' >/dev/null
+BASE="$BASE" VOTE="$vote" node "$HERE/events.cjs" || fail "the event browser test (above)"
+artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme"], ["value" => "paywarr"]); \Illuminate\Support\Facades\Cache::flush();' >/dev/null
+home="$(curl -fsS "$BASE/")"
+card_at="$(grep -bo 'pws-event-shop' <<<"$home" | sed -n '1s/:.*//p')"
+store_at="$(grep -bo 'id="subscriptions"' <<<"$home" | sed -n '1s/:.*//p')"
+[ -n "$card_at" ] && [ -n "$store_at" ] && [ "$card_at" -lt "$store_at" ] && [ "$(grep -o 'pws-event-shop' <<<"$home" | wc -l)" = 1 ] \
+  || fail "Paywarr's theme: one event card, above the subscriptions ($card_at, $store_at)"
+pass "Paywarr's theme: the event card once, right under the top of the front page"
 
 if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR\|discount not given" | grep -v "api.paymenter.org\|cURL error\|Could not resolve" | sed -n '1,5p' | grep .; then
   fail "errors in Paymenter's log (above)"

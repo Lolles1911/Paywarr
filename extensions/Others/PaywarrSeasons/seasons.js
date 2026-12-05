@@ -7,6 +7,7 @@
  *   sweeper  true = now and then a waffle walks by with a broom and sweeps the pile away
  *   toggle   true = a small button lets visitors turn it off (remembered in this browser)
  *   labels   { off, on } for that button
+ *   preview  true = the admin's preview: shows even when this browser turned it off or asks for less motion
  * Every particle has a depth: near ones are bigger and faster, and when the
  * page scrolls they move with it (the near ones more), so the effect sits in
  * the page instead of on the glass.
@@ -811,7 +812,7 @@
     }
 
     function start() {
-        if (raf || !canvas || !canvas.isConnected || reduce.matches || isOff() || !MAKERS[S.cfg.effect]) return;
+        if (raf || !canvas || !canvas.isConnected || (!S.cfg.preview && (reduce.matches || isOff())) || !MAKERS[S.cfg.effect]) return;
         reset();
         last = 0;
         scrollY = window.scrollY;
@@ -877,7 +878,7 @@
         if (raf) reset();
     });
     reduce.addEventListener?.('change', () => {
-        if (reduce.matches) {
+        if (reduce.matches && !S.cfg.preview) {
             stop();
             button?.remove();
         } else {

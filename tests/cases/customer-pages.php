@@ -139,8 +139,15 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     same(['Customers', 'Viewing', 'Mail and offers', 'Setup and status'], array_keys($M::GROUPS), 'four groups, in this order');
     same('Paywarr: Viewing', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsServers'), 'Paywarr Stats\' pages, once');
     same('Paywarr: Mail and offers', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\SeasonsCalendar'), 'the Christmas calendar');
-    $calendar = (string) file_get_contents(dirname(__DIR__) . '/../extensions/Others/PaywarrSeasons/Admin/Pages/SeasonsCalendar.php');
-    ok(str_contains($calendar, '$menu::groupOf(static::class)') && str_contains($calendar, '$menu::sortOf(static::class)'), 'the calendar takes its place from the menu');
+    // Paywarr Seasons' pages take their place from the menu through Seasons' own trait (it works without Paywarr too).
+    $calendar = (string) file_get_contents(dirname(__DIR__) . '/../extensions/Others/PaywarrSeasons/Admin/InPaywarrMenu.php');
+    ok(str_contains($calendar, '$menu::groupOf(static::class)') && str_contains($calendar, '$menu::sortOf(static::class)'), 'Seasons\' pages take their place from the menu');
+    foreach (glob(dirname(__DIR__) . '/../extensions/Others/PaywarrSeasons/Admin/Pages/Seasons*.php') as $file) {
+        $name = basename($file, '.php');
+        $code = (string) file_get_contents($file);
+        ok(str_contains($code, 'use InPaywarrMenu;') || str_contains($code, 'extends EventListPage'), $name . ' uses the menu');
+        same('Paywarr: Mail and offers', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\' . $name), $name . ' is in the menu');
+    }
     ok($M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrPrices') < $M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrSettings'), 'groups in order');
     same(null, $M::groupOf('Nobody'), 'not ours');
     $hubbed = [];
@@ -158,7 +165,7 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     same(['App\\Admin\\Resources\\ServerResource', 'App\\Admin\\Resources\\ProductResource'], array_values(array_diff($listed, $hubbed)), 'only Paymenter\'s Servers and Products stand alone');
     $trait = (string) file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/Admin/InPaywarrMenu.php');
     ok(str_contains($trait, 'PaywarrMenu::navigationItems(static::class') && str_contains($trait, 'PaywarrMenu::subNavigation(static::class)') && str_contains($trait, 'SubNavigationPosition::Top'), 'Paywarr\'s pages: one item per hub, tabs at the top');
-    ok(str_contains($calendar, "method_exists(\$menu, 'navigationItems')") && str_contains($calendar, "method_exists(\$menu, 'subNavigation')"), 'the calendar too');
+    ok(str_contains($calendar, "method_exists(\$menu, 'navigationItems')") && str_contains($calendar, "method_exists(\$menu, 'subNavigation')"), 'Seasons\' pages too');
     preg_match_all("/'(Paywarr: [^']+)'/", (string) file_get_contents(dirname(__DIR__, 2) . '/docker/smoke-test.cjs'), $named);
     same([], array_values(array_diff(array_unique($named[1]), array_map(fn ($g) => $M::PREFIX . $g, array_keys($M::GROUPS)))), 'the release check only names groups that exist');
     foreach (glob(dirname(__DIR__, 2) . '/docker/*.sh') as $script) {
