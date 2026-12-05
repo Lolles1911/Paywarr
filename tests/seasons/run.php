@@ -102,7 +102,7 @@ foreach (array_keys(PaywarrSeasons::EFFECTS) as $effect) {
 $ready = Calendar::plan(null);
 same(range(1, 24), array_keys($ready), 'the ready plan has 24 doors');
 ok(array_reduce($ready, fn ($ok, $door) => $ok && Calendar::valid($door) && $door['text'] !== '', true), 'every ready door is valid and has a text');
-same(count(array_unique(array_column($ready, 'type'))), count(Calendar::TYPES), 'the ready plan uses every kind of gift');
+same(count(array_unique(array_column($ready, 'type'))), count(Calendar::TYPES) - 1, 'the ready plan uses every kind of gift (not Random doors)');
 $mine = Calendar::plan(['4' => ['type' => 'days', 'amount' => '3', 'text' => '  Three days  '], 5 => ['type' => 'discount', 'amount' => 150], 6 => ['type' => 'bogus', 'amount' => 1], 7 => 'x']);
 same(['type' => 'days', 'amount' => 3, 'text' => 'Three days'], $mine[4], 'a stored door is used, cleaned');
 same([$ready[5], $ready[6], $ready[7]], [$mine[5], $mine[6], $mine[7]], 'an invalid stored door falls back to the ready one');
@@ -193,7 +193,7 @@ $rules = Calendar::rules(null);
 same(Calendar::DEFAULT_RULES, $rules, 'by default: paying customers, every product, every gift');
 same([true, false, false, false], [Calendar::allows($rules, 'paid', 3), Calendar::allows($rules, 'trial', 3), Calendar::allows($rules, 'free', 3), Calendar::allows($rules, 'gift', 3)], 'by default only paid subscriptions');
 $rules = Calendar::rules(['trial' => '1', 'free' => true, 'products' => ['4', 0, 'x', 4], 'off' => ['discount', 'note', 'surprise', 'bogus']]);
-same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount'], 'catch_up' => true, 'eve_rare' => false], $rules, 'the rules are cleaned');
+same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount'], 'catch_up' => true, 'eve_rare' => false, 'pool' => Calendar::DEFAULT_POOL], $rules, 'the rules are cleaned');
 same([false, true], [Calendar::rules(['catch_up' => false])['catch_up'], Calendar::rules(['eve_rare' => '1'])['eve_rare']], 'missed doors and door 24 can be set');
 same([true, true, true, true, false], [Calendar::allows($rules, 'paid', 4), Calendar::allows($rules, 'trial', 4), Calendar::allows($rules, 'free', 4), Calendar::allows($rules, 'gift', 4), Calendar::allows($rules, 'paid', 5)], 'trials, free access and the chosen products');
 
@@ -273,6 +273,40 @@ same(0.0, Calendar::estimate($ready, Calendar::DEFAULT_RULES, 31, false)['days']
 $preview = CalendarReport::preview($ready, Calendar::DEFAULT_RULES, 4);
 ok(str_contains($preview, 'customers can open doors 1 to 4') && str_contains($preview, 'up to 10%') && substr_count($preview, '<li ') === 4, 'the preview of December 4');
 ok(str_contains(CalendarReport::preview($ready, ['catch_up' => false] + Calendar::DEFAULT_RULES, 4), 'door 4 only'), 'the preview without missed doors');
+
+// The gift pool, Random doors and Shuffle.
+same(Calendar::DEFAULT_POOL, Calendar::rules(null)['pool'], 'no pool saved: the ready pool');
+same([false, false, false, true], [Calendar::validPool([['type' => 'days', 'amount' => 1, 'weight' => 5]]),
+    Calendar::validPool([['type' => 'days', 'amount' => 1, 'weight' => 5], ['type' => 'surprise', 'amount' => 0, 'weight' => 5]]),
+    Calendar::validPool([['type' => 'days', 'amount' => 1, 'weight' => 0], ['type' => 'code', 'amount' => 10, 'weight' => 5]]),
+    Calendar::validPool([['type' => 'days', 'amount' => 1, 'weight' => 5], ['type' => 'note', 'amount' => 0, 'weight' => 5, 'rarity' => 'rare']])], 'a pool: 2 to 10 real gifts with a weight');
+$pool = [['type' => 'days', 'amount' => 2, 'weight' => 50], ['type' => 'code', 'amount' => 30, 'weight' => 50, 'rarity' => 'epic']];
+same($pool, Calendar::rules(['pool' => $pool])['pool'], 'a saved pool is used');
+same(Calendar::DEFAULT_POOL, Calendar::rules(['pool' => [['type' => 'random', 'amount' => 0, 'weight' => 5], ['type' => 'days', 'amount' => 1, 'weight' => 5]]])['pool'], 'a broken pool: the ready one');
+$random = ['type' => 'random', 'amount' => 3, 'rarity' => 'legendary', 'text' => 'Luck'];
+ok(Calendar::valid($random), 'a Random door is valid');
+same(['type' => 'random', 'amount' => 0, 'text' => 'Luck'], Calendar::clean($random), 'a Random door has no amount or rarity of its own');
+same(['type' => 'days', 'amount' => 2], Calendar::pick(Calendar::withPool($random, $pool), [], true, $fixed(50)), 'a Random door draws from the pool: a low roll');
+same(['type' => 'code', 'amount' => 30, 'rarity' => 'epic'], Calendar::pick(Calendar::withPool($random, $pool), [], true, $fixed(51)), 'a high roll, with its rarity');
+same(['type' => 'code', 'amount' => 30, 'rarity' => 'epic'], Calendar::pick(Calendar::withPool($random, $pool), ['days'], true, $fixed(1)), 'gifts that are off are never drawn');
+same(['type' => 'code', 'amount' => 30, 'rarity' => 'epic'], Calendar::pick(Calendar::withPool($random, $pool), [], true, $fixed(1), true), 'door 24 "only Rare or better" applies to a Random door');
+same(['type' => 'days', 'amount' => 1], Calendar::withPool(['type' => 'days', 'amount' => 1], $pool), 'other doors are left as they are');
+$randomPlan = array_fill(1, 24, ['type' => 'random', 'amount' => 0, 'text' => '']);
+same(['common' => 0.0, 'uncommon' => 50.0, 'rare' => 0.0, 'epic' => 50.0, 'legendary' => 0.0], Calendar::odds($randomPlan, ['pool' => $pool] + Calendar::DEFAULT_RULES), 'the odds follow the pool');
+same(24.0, Calendar::estimate($randomPlan, ['pool' => $pool] + Calendar::DEFAULT_RULES, 31)['days'], 'the preview expects the pool\'s gifts');
+same(24, Calendar::totals($randomPlan)['random'], 'Random doors are counted');
+ok(str_contains(CalendarReport::giftText($random, ['days']), 'Random from the gift pool') && !str_contains(CalendarReport::giftText($random, ['days']), '(off'), 'the admin list says what a Random door is');
+$shuffled = Calendar::shuffle($ready, ['pool' => $pool] + Calendar::DEFAULT_RULES, [1, 3, 24], false, $fixed(1));
+same(['type' => 'days', 'amount' => 2, 'text' => '2 free days.'], $shuffled[1], 'Shuffle draws a gift now, with a plain text');
+same([$ready[2], $ready[23]], [$shuffled[2], $shuffled[23]], 'only the chosen doors change');
+same('code', Calendar::shuffle($ready, ['pool' => $pool, 'off' => ['days']] + Calendar::DEFAULT_RULES, [5], false, $fixed(1))[5]['type'], 'Shuffle draws no gift that is off');
+same('code', Calendar::shuffle($ready, ['pool' => $pool, 'eve_rare' => true] + Calendar::DEFAULT_RULES, [24], false, $fixed(1))[24]['type'], 'Shuffle: door 24 Rare or better where that is on');
+same(['type' => 'note', 'amount' => 0, 'text' => 'A Christmas greeting from us.'], Calendar::shuffle($ready, ['pool' => $pool, 'off' => ['days', 'code']] + Calendar::DEFAULT_RULES, [5], false, $fixed(1))[5], 'every gift off: a greeting');
+$withPicture = [7 => ['type' => 'days', 'amount' => 1, 'text' => 'x', 'image' => 'seasons-calendar/a.png', 'link' => 'https://example.com', 'link_text' => 'Go']] + $ready;
+$shuffled = Calendar::shuffle($withPicture, Calendar::DEFAULT_RULES, [7], true, $fixed(1));
+same(['type' => 'random', 'amount' => 0, 'text' => 'A gift picked just for you.', 'image' => 'seasons-calendar/a.png', 'link' => 'https://example.com', 'link_text' => 'Go'], $shuffled[7], 'Shuffle into Random doors keeps the picture and link');
+$all = Calendar::shuffle($ready, Calendar::DEFAULT_RULES, range(1, 24), false, fn ($a, $b) => random_int($a, $b));
+ok(array_reduce($all, fn ($ok, $door) => $ok && Calendar::valid($door) && $door['text'] !== '', true), 'every shuffled door is valid and has a text');
 
 // A customer's gifts, for the admin.
 $gifts = CalendarReport::gifts((object) ['id' => 7, 'first_name' => 'Ann', 'last_name' => '<b>', 'email' => 'ann@example.com'], 2026,

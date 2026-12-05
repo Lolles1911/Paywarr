@@ -129,6 +129,19 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await admin.getByText(`The plan for ${year + 1}: customers see it from December 1, ${year + 1}`).waitFor();
     pass('"Year": next year\'s plan can be shown and made ready');
 
+    // Next year's plan (nothing opened there): the gift pool, then Shuffle into Random doors.
+    await admin.getByRole('button', { name: 'Gift pool' }).click();
+    await admin.getByRole('heading', { name: 'Gift pool' }).waitFor();
+    await admin.getByRole('button', { name: 'Save' }).click();
+    await admin.getByText('Saved').first().waitFor();
+    pass('"Gift pool": the ready pool opens and saves');
+    await admin.getByRole('button', { name: 'Shuffle' }).click();
+    await admin.getByLabel('Behind the doors').selectOption('random');
+    await admin.getByRole('dialog').getByRole('button', { name: 'Shuffle' }).click();
+    await admin.getByText('Shuffled 21 door(s)').waitFor();
+    assert.equal(await admin.getByText('Random from the gift pool, for each customer').count(), 21, 'every door but the 3 greetings is Random');
+    pass('"Shuffle": next year\'s doors become Random doors, the greetings stay');
+
     assert.deepEqual(errors, [], 'no server errors or script errors');
   } finally {
     await browser.close();

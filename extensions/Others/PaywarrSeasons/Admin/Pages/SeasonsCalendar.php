@@ -110,7 +110,7 @@ class SeasonsCalendar extends Page implements HasTable
             . ($rules['eve_rare'] ? '; door 24 draws only Rare or better' : '') . '. '
             . 'All 24 doors give one customer ' . $t['days'] . ' free days, ' . $t['requests'] . ' free requests (a free day instead without a request limit), '
             . $t['discount'] . ' discount(s) on the next invoice (the biggest is kept, once, no code needed), ' . $t['friend'] . ' friend code(s), '
-            . $t['code'] . ' code(s) for the customer (one use, ' . Calendar::VALID_DAYS . ' days) and ' . $t['surprise'] . ' surprise(s). '
+            . $t['code'] . ' code(s) for the customer (one use, ' . Calendar::VALID_DAYS . ' days), ' . $t['surprise'] . ' surprise(s) and ' . $t['random'] . ' Random door(s) (counted above only by their odds). '
             . ($rules['off'] ? 'Turned off: ' . implode(', ', array_map(fn ($type) => Calendar::TYPES[$type], $rules['off'])) . ' (those doors give their greeting). ' : '')
             . $people . ' customer(s) opened a door in ' . $year . '.';
     }
@@ -151,7 +151,7 @@ class SeasonsCalendar extends Page implements HasTable
                     Toggle::make('catch_up')->label('Missed doors can be opened until December 31')
                         ->helperText('Off: a door opens only on its own day; after that it shows as "Missed", gone for good.'),
                     Toggle::make('eve_rare')->label('Door 24 draws only Rare or better')
-                        ->helperText('When door 24 is a surprise: only its Rare, Epic and Legendary gifts (if it has any).'),
+                        ->helperText('When door 24 is a surprise or Random: only its Rare, Epic and Legendary gifts (if it has any).'),
                     Toggle::make('trial')->label('Customers in a trial'),
                     Toggle::make('free')->label('Customers with free access or a gift card'),
                     Toggle::make('everyone')->label('Everyone with an account, also without a subscription')
@@ -159,8 +159,8 @@ class SeasonsCalendar extends Page implements HasTable
                     Select::make('products')->label('Only these products')->multiple()->options(fn () => self::products())
                         ->helperText('Empty = every Paywarr product. Customers with a paid subscription always count, on these products.'),
                     CheckboxList::make('off')->label('Gifts that are off')
-                        ->options(array_diff_key(Calendar::TYPES, ['note' => 1, 'surprise' => 1]))
-                        ->helperText('A door with a gift that is off gives its greeting only; a surprise never draws it.'),
+                        ->options(array_diff_key(Calendar::TYPES, array_flip(Calendar::NOT_GIFTS)))
+                        ->helperText('A door with a gift that is off gives its greeting only; a surprise or a Random door never draws it.'),
                 ])
                 ->modalHeading('Who and which gifts')
                 ->modalSubmitActionLabel('Save')
@@ -207,6 +207,47 @@ class SeasonsCalendar extends Page implements HasTable
                     abort_unless($this->editable(), 403);
                     ChristmasCalendar::useReadyPlan($this->year());
                     Notification::make()->title('The ready plan is back')->success()->send();
+                    $this->resetTable();
+                }),
+            Action::make('pool')->label('Gift pool')->icon('ri-dice-line')->color('gray')
+                ->visible(fn () => self::canEdit())
+                ->fillForm(fn () => ['pool' => ChristmasCalendar::rules()['pool']])
+                ->schema([
+                    Repeater::make('pool')->label('The gifts')
+                        ->helperText('A Random door draws one of these for each customer when it is opened, and "Shuffle" fills doors from here. Weight: the higher, the more often (e.g. 30, 25, 20, 10, 10 and 5). Gifts that are off are never drawn.')
+                        ->schema(self::choiceFields())
+                        ->columns(4)->minItems(2)->maxItems(10)->defaultItems(2),
+                ])
+                ->modalHeading('Gift pool')
+                ->modalSubmitActionLabel('Save')
+                ->action(function (array $data) {
+                    abort_unless(self::canEdit(), 403);
+                    try {
+                        ChristmasCalendar::savePool(self::choicesFromForm($data['pool'] ?? []));
+                        Notification::make()->title('Saved')->success()->send();
+                    } catch (Throwable $e) {
+                        Notification::make()->title('Not saved')->body('2 to 10 gifts, each with an amount and a weight from 1 to 100.')->danger()->send();
+                    }
+                    $this->resetTable();
+                }),
+            Action::make('shuffle')->label('Shuffle')->icon('ri-shuffle-line')->color('gray')
+                ->visible(fn () => $this->editable())
+                ->fillForm(['how' => 'draw', 'keep_greetings' => true])
+                ->schema([
+                    Select::make('how')->label('Behind the doors')->required()->options([
+                        'draw' => 'Gifts drawn now from the pool: the same for every customer, shown here before December',
+                        'random' => 'Random doors: each customer gets their own gift from the pool when they open it',
+                    ]),
+                    Toggle::make('keep_greetings')->label('Keep the greeting-only doors as they are'),
+                ])
+                ->modalDescription('New gifts from the gift pool behind the doors of this year\'s plan. Doors customers opened already stay as they are, and gifts that are off are not drawn. Drawn gifts get a plain text you can change with Edit; "Use the ready plan" brings the ready plan back.')
+                ->modalSubmitActionLabel('Shuffle')
+                ->action(function (array $data) {
+                    abort_unless($this->editable(), 403);
+                    $done = ChristmasCalendar::shufflePlan($this->year(), ($data['how'] ?? '') === 'random', (bool) ($data['keep_greetings'] ?? true));
+                    Notification::make()->title('Shuffled ' . $done['shuffled'] . ' door(s)')
+                        ->body($done['kept'] ? $done['kept'] . ' door(s) kept: opened by a customer already' . (($data['keep_greetings'] ?? true) ? ', or a greeting only' : '') . '.' : null)
+                        ->success()->send();
                     $this->resetTable();
                 }),
             Action::make('preview')->label('Preview')->icon('ri-eye-line')->color('gray')
@@ -283,7 +324,7 @@ class SeasonsCalendar extends Page implements HasTable
                 TextColumn::make('day')->label('Door'),
                 TextColumn::make('type')->label('Gift')->state(fn (array $record) => CalendarReport::giftText($record, ChristmasCalendar::rules()['off']))->badge()
                     ->color(fn (array $record) => in_array($record['type'], ChristmasCalendar::rules()['off'], true) ? 'gray'
-                        : match ($record['type']) { 'days' => 'success', 'requests' => 'info', 'discount' => 'warning', 'friend', 'code' => 'primary', 'surprise' => 'danger', default => 'gray' }),
+                        : match ($record['type']) { 'days' => 'success', 'requests' => 'info', 'discount' => 'warning', 'friend', 'code' => 'primary', 'surprise', 'random' => 'danger', default => 'gray' }),
                 TextColumn::make('text')->label('Text the customer sees')->wrap(),
                 TextColumn::make('opened')->label('Opened'),
             ])
@@ -295,16 +336,11 @@ class SeasonsCalendar extends Page implements HasTable
                     ->schema([
                         Select::make('type')->label('Gift')->options(Calendar::TYPES)->required()->live(),
                         self::amountField('amount', fn ($get) => $get('type'))
-                            ->hidden(fn ($get) => in_array($get('type'), ['note', 'surprise'], true)),
-                        self::rarityField()->hidden(fn ($get) => $get('type') === 'surprise'),
+                            ->hidden(fn ($get) => in_array($get('type'), Calendar::NOT_GIFTS, true)),
+                        self::rarityField()->hidden(fn ($get) => in_array($get('type'), ['surprise', 'random'], true)),
                         Repeater::make('choices')->label('The gifts it draws from')
                             ->helperText('One is drawn each time a customer opens the door. Weight: the higher, the more often (e.g. 70, 25 and 5).')
-                            ->schema([
-                                Select::make('type')->label('Gift')->options(array_diff_key(Calendar::TYPES, ['surprise' => 1]))->required()->live(),
-                                self::amountField('amount', fn ($get) => $get('type'))->hidden(fn ($get) => $get('type') === 'note'),
-                                TextInput::make('weight')->label('Weight')->numeric()->integer()->minValue(1)->maxValue(100)->default(10)->required(),
-                                self::rarityField(),
-                            ])
+                            ->schema(self::choiceFields())
                             ->columns(4)->minItems(2)->maxItems(6)->defaultItems(2)
                             ->visible(fn ($get) => $get('type') === 'surprise'),
                         Textarea::make('text')->label('Text the customer sees')->maxLength(300)->rows(2),
@@ -337,7 +373,25 @@ class SeasonsCalendar extends Page implements HasTable
             'days' => 'Days', 'requests' => 'Requests (for ' . Calendar::REQUEST_DAYS . ' days)', 'discount', 'friend', 'code' => 'Percent off', default => 'Amount',
         })->numeric()->integer()->minValue(1)
             ->maxValue(fn ($get) => in_array($type($get), Calendar::PERCENT, true) ? 100 : 365)
-            ->required(fn ($get) => !in_array($type($get), ['note', 'surprise'], true));
+            ->required(fn ($get) => !in_array($type($get), Calendar::NOT_GIFTS, true));
+    }
+
+    /** One gift a surprise or the gift pool draws from: kind, amount, weight and rarity. */
+    private static function choiceFields(): array
+    {
+        return [
+            Select::make('type')->label('Gift')->options(array_diff_key(Calendar::TYPES, ['surprise' => 1, 'random' => 1]))->required()->live(),
+            self::amountField('amount', fn ($get) => $get('type'))->hidden(fn ($get) => $get('type') === 'note'),
+            TextInput::make('weight')->label('Weight')->numeric()->integer()->minValue(1)->maxValue(100)->default(10)->required(),
+            self::rarityField(),
+        ];
+    }
+
+    /** A form's repeater rows as gifts to draw from (a hidden amount is 0). */
+    private static function choicesFromForm(mixed $rows): array
+    {
+        return array_values(array_map(fn ($c) => ['type' => (string) ($c['type'] ?? ''), 'amount' => (int) ($c['amount'] ?? 0), 'weight' => (int) ($c['weight'] ?? 0), 'rarity' => (string) ($c['rarity'] ?? '')],
+            is_array($rows) ? array_filter($rows, 'is_array') : []));
     }
 
     /** Automatic (from the gift's size) or a chosen rarity. */
@@ -354,8 +408,7 @@ class SeasonsCalendar extends Page implements HasTable
         if (is_array($image)) {
             $image = reset($image) ?: null;
         }
-        $choices = array_values(array_map(fn ($c) => ['type' => (string) ($c['type'] ?? ''), 'amount' => (int) ($c['amount'] ?? 0), 'weight' => (int) ($c['weight'] ?? 0), 'rarity' => (string) ($c['rarity'] ?? '')],
-            is_array($data['choices'] ?? null) ? $data['choices'] : []));
+        $choices = self::choicesFromForm($data['choices'] ?? []);
 
         return ['type' => (string) ($data['type'] ?? ''), 'amount' => (int) ($data['amount'] ?? 0), 'rarity' => (string) ($data['rarity'] ?? ''), 'text' => (string) ($data['text'] ?? ''),
             'choices' => $choices, 'image' => is_string($image) ? $image : '', 'link' => (string) ($data['link'] ?? ''), 'link_text' => (string) ($data['link_text'] ?? '')];

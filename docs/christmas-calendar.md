@@ -73,7 +73,28 @@ invoice that is not saved leaves it waiting. It lasts 60 days, or until a week a
 | **A code for a friend** | A one-time code `XMAS-XXXX-XXXX` with N% off a Paywarr subscription's first period, valid 60 days. It is listed in Paywarr → Discount codes. |
 | **A code for the customer** | The same kind of code, for the customer to use themselves in the checkout (for example a bigger plan). It shows in the opened door. |
 | **A surprise** | 2 to 6 of the gifts above, each with a weight; one is drawn each time a customer opens the door (weights 70, 25 and 5 give them 70%, 25% and 5% of the time). |
+| **Random** | A gift from the **gift pool**, drawn for each customer when they open the door: customers get different gifts behind the same door. |
 | **A greeting** | Only the text. |
+
+## The gift pool and Shuffle
+
+**Gift pool** (above the doors) is one list of 2 to 10 gifts, each with a
+weight, like a surprise's. Until you change it, it is: 1 free day (30), 2 free
+requests (25), 10% off the next invoice (20), a 20% code for the customer
+(10), a 25% friend code (10) and 5 free days (5).
+
+- A **Random** door draws one of the pool's gifts each time a customer opens
+  it. Its rarity is the drawn gift's, and **Door 24 draws only Rare or
+  better** works on it too.
+- **Shuffle** fills the doors of the year's plan from the pool, in one go:
+  - **Gifts drawn now**: each door gets a gift drawn now, the same for every
+    customer, with a plain text ("2 free days."). You see them in the list
+    before December and can change any with **Edit**.
+  - **Random doors**: each door becomes a Random door.
+
+  Doors a customer opened already stay as they are, and so do greeting-only
+  doors unless you choose otherwise. Gifts that are off are never drawn.
+  **Use the ready plan** brings the ready plan back.
 
 ## Rarity and the odds
 
@@ -106,7 +127,7 @@ button, picture and link) and The odds. Closed doors say the date they open. Doo
 
 **Gifts that are off** (under Who and which gifts) are never given: a door
 with one gives its greeting and tells the customer the gift is not part of the
-calendar right now, and a surprise never draws it.
+calendar right now, and a surprise or a Random door never draws it.
 
 **Picture and link:** a picture (PNG, JPEG, GIF or WebP, at most 2 MB) is
 uploaded to Paymenter's public storage (`seasons-calendar/`), and the link must
