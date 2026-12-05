@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Servers\Wizarr\Admin;
 
 use App\Admin\Resources\ProductResource;
 use App\Admin\Resources\ServerResource;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
@@ -26,8 +27,8 @@ final class PaywarrMenu
     public const GROUPS = [
         'Customers' => [
             'Manage customer access, send invitations and review media accounts.',
-            [P\PaywarrCustomers::class, P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrFree::class,
-                P\PaywarrPaid::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrAtRisk::class, P\PaywarrPrices::class],
+            [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class,
+                P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class],
         ],
         'Viewing' => [
             'What customers watch: per customer, per server, rankings and trends (Paywarr Stats).',
@@ -37,8 +38,8 @@ final class PaywarrMenu
             'Automatic emails, messages and the help page; promotions, referrals, movie nights, the Christmas calendar and feedback.',
             [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class,
                 P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrCampaigns::class, P\PaywarrCodes::class,
-                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, P\PaywarrSatisfaction::class,
-                'Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\SeasonsCalendar'],
+                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar',
+                P\PaywarrSatisfaction::class],
         ],
         'Setup and status' => [
             'Connect media servers, choose product libraries and requests; check connections, capacity and downloads; updates, backups and reports.',
@@ -48,6 +49,26 @@ final class PaywarrMenu
                 P\PaywarrUpdates::class, P\PaywarrBackup::class, P\PaywarrReports::class],
         ],
     ];
+
+    /**
+     * Pages that share one item in the sidebar, as tabs at the top of each of
+     * them: item => [icon, pages in their group's order]. The first page the
+     * admin may open carries the item; the others are only tabs.
+     */
+    public const HUBS = [
+        'Customers' => ['ri-group-line', [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class]],
+        'Access' => ['ri-door-open-line', [P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class]],
+        'Viewing' => ['ri-bar-chart-2-line', [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends']],
+        'Mail' => ['ri-mail-line', [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class, P\PaywarrMailDesign::class, P\PaywarrHelp::class]],
+        'Offers' => ['ri-coupon-3-line', [P\PaywarrCampaigns::class, P\PaywarrCodes::class, P\PaywarrReferrals::class]],
+        'Events' => ['ri-calendar-event-line', [P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar', P\PaywarrSatisfaction::class]],
+        'Setup' => ['ri-settings-3-line', [P\PaywarrSettings::class, P\PaywarrLibraries::class, P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class]],
+        'Status' => ['ri-pulse-line', [P\PaywarrStatus::class, P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class]],
+        'Maintenance' => ['ri-tools-line', [P\PaywarrUpdates::class, P\PaywarrBackup::class, P\PaywarrReports::class]],
+    ];
+
+    /** Where Paywarr Seasons' admin pages are. */
+    private const SEASONS = 'Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\';
 
     /** Where Paywarr Stats' admin pages are. */
     private const STATS = 'Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\';
@@ -79,6 +100,124 @@ final class PaywarrMenu
         }
 
         return null;
+    }
+
+    /** The sidebar item a page shares with others (a key of HUBS), or null. */
+    public static function hubOf(string $page): ?string
+    {
+        foreach (self::HUBS as $hub => [, $pages]) {
+            if (in_array($page, $pages, true)) {
+                return $hub;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The sidebar item of a page: the hub's one item on the first page of it
+     * the admin may open, nothing on the others; a page alone keeps its own.
+     *
+     * @param  callable(): array<NavigationItem>  $own  the page's own items
+     * @return array<NavigationItem>
+     */
+    public static function navigationItems(string $page, callable $own): array
+    {
+        $hub = self::hubOf($page);
+        $shown = $hub !== null ? self::shownIn($hub) : [];
+        if (count($shown) < 2) {
+            return $own();
+        }
+        if ($shown[0] !== $page) {
+            return [];
+        }
+        $item = $own()[0] ?? null;
+        if (!$item instanceof NavigationItem) {
+            return [];
+        }
+        [$total, $color, $tips] = [0, null, []];
+        foreach ($shown as $member) {
+            $badge = self::quietly(fn () => $member::getNavigationBadge());
+            if (is_numeric($badge) && (int) $badge > 0) {
+                $total += (int) $badge;
+                $color ??= self::quietly(fn () => $member::getNavigationBadgeColor());
+                $tips[] = $member::getNavigationLabel() . ': ' . $badge;
+            }
+        }
+
+        return [$item->label($hub)->icon(self::HUBS[$hub][0])->activeIcon(null)
+            ->isActiveWhen(fn (): bool => self::isOpen($shown))
+            ->badge($total > 0 ? (string) $total : null, color: is_string($color) ? $color : null)
+            ->badgeTooltip($tips ? implode(' · ', $tips) : null)];
+    }
+
+    /**
+     * The tabs at the top of a page: every page of its hub the admin may open.
+     *
+     * @return array<NavigationItem>
+     */
+    public static function subNavigation(string $page): array
+    {
+        $hub = self::hubOf($page);
+        $shown = $hub !== null ? self::shownIn($hub) : [];
+        if (count($shown) < 2) {
+            return [];
+        }
+        $tabs = [];
+        foreach ($shown as $i => $member) {
+            $badge = self::quietly(fn () => $member::getNavigationBadge());
+            $color = self::quietly(fn () => $member::getNavigationBadgeColor());
+            $tabs[] = NavigationItem::make($member::getNavigationLabel())->key('paywarr-tab-' . $i)
+                ->icon($member::getNavigationIcon())->sort($i)->url(self::urlOf($member))
+                ->isActiveWhen(fn (): bool => self::isOpen([$member]))
+                ->badge(is_string($badge) ? $badge : null, color: is_string($color) ? $color : null);
+        }
+
+        return $tabs;
+    }
+
+    /** The pages of a hub the admin sees now, in order (once per request). */
+    private static function shownIn(string $hub): array
+    {
+        $key = 'paywarr-hub:' . $hub;
+        try {
+            $attributes = request()->attributes;
+            if ($attributes->has($key)) {
+                return $attributes->get($key);
+            }
+        } catch (Throwable) {
+            $attributes = null;
+        }
+        $shown = [];
+        foreach (self::HUBS[$hub][1] as $page) {
+            if (class_exists($page) && self::quietly(fn () => $page::shouldRegisterNavigation()) === true && self::urlOf($page) !== null) {
+                $shown[] = $page;
+            }
+        }
+        $attributes?->set($key, $shown);
+
+        return $shown;
+    }
+
+    /** Whether one of these pages is the one open now. */
+    private static function isOpen(array $pages): bool
+    {
+        try {
+            return \Filament\Support\original_request()->routeIs(...array_map(fn ($page) => $page::getRouteName(), $pages));
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    private static function quietly(callable $read): mixed
+    {
+        try {
+            return $read();
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     private static function canOpen(string $page): bool

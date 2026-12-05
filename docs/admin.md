@@ -1,14 +1,27 @@
 # Admin: the Paywarr pages
 
-Paymenter's admin gets four Paywarr groups, in the sidebar and as links on
-the admin dashboard (the same groups, always open):
+Paymenter's admin gets four Paywarr groups in the sidebar. Pages that belong
+together share one item there and show each other as **tabs at the top**, so
+the sidebar has 11 Paywarr items:
 
-| Group | Pages |
-|---|---|
-| **Paywarr: Customers** | Customers, Invitations, Media server users, Free access, Moved to paid, Streams and sharing, Waiting list, At risk, Price changes |
-| **Paywarr: Viewing** | Stats overview, Viewing per customer, Viewing per server, Rankings and trends (with [Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats)) |
-| **Paywarr: Mail and offers** | Automatic mails, Recipients, Message customers, Sent, Design, Help page, Campaigns, Discount codes, Invite a friend, Movie nights, Challenges, Satisfaction, Christmas calendar (with Paywarr Seasons) |
-| **Paywarr: Setup and status** | Paymenter's Servers and Products, Paywarr settings, Libraries per product, Checks, Plex share audit, Most wanted, Connection status, Status page, Capacity, Media operations, Paywarr updates, Backup, Monthly reports |
+| Group | Item | Tabs |
+|---|---|---|
+| **Paywarr: Customers** | Customers | Customers, At risk, Free access, Moved to paid, Price changes |
+| | Access | Invitations, Media server users, Streams and sharing, Waiting list |
+| **Paywarr: Viewing** | Viewing | Viewing per customer, Viewing per server, Rankings and trends (with [Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats); the **Stats overview** button is at the top of them) |
+| **Paywarr: Mail and offers** | Mail | Automatic mails, Recipients, Message customers, Sent, Design, Help page |
+| | Offers | Campaigns, Discount codes, Invite a friend |
+| | Events | Movie nights, Challenges, Christmas calendar (with Paywarr Seasons), Satisfaction |
+| **Paywarr: Setup and status** | Servers, Products | Paymenter's own, as before |
+| | Setup | Paywarr settings, Libraries per product, Checks, Plex share audit, Most wanted |
+| | Status | Connection status, Status page, Capacity, Media operations |
+| | Maintenance | Paywarr updates, Backup, Monthly reports |
+
+A number on a tab (customers to look at, servers down, updates) is added up on
+its sidebar item. Tabs you may not open, or with nothing to show (Plex share
+audit without Plex, Moved to paid before anyone moved), are left out. The admin
+dashboard lists the same groups with every page as a link, always open. Each
+page keeps its own address.
 
 Below, "Paywarr → X" is the page X in one of them ("Paywarr → Settings" is
 **Paywarr settings**). Staff who may view services see them; the
