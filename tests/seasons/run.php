@@ -77,7 +77,12 @@ $cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</scrip
 same([true, true], [$cfg['pile'], $cfg['sweeper']], 'settling and the sweeping waffle are on by default');
 $cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons(['pile' => '0', 'sweeper' => '0'])->html('winter')), true);
 same([false, false], [$cfg['pile'], $cfg['sweeper']], 'both can be turned off');
-ok(str_contains($html, 'requestAnimationFrame'), 'the script is on the page');
+ok(preg_match('#<script src="/paywarr-seasons/[a-f0-9]{16}/seasons\.js"></script>$#', $html) === 1 && !str_contains($html, 'requestAnimationFrame'), 'the script is its own file, with its version in the address');
+same(substr(hash_file('sha256', __DIR__ . '/../../extensions/Others/PaywarrSeasons/seasons.js'), 0, 16), PaywarrSeasons::scriptVersion(), 'the version follows the file');
+ok(str_starts_with($html, '<span hidden data-paywarr-seasons></span>'), 'the page carries the marker the script looks for');
+same([true, true, true], array_map(fn ($r) => PaywarrSeasons::showsOn('all', $r), ['home', 'cart', '']), 'every page');
+same([true, true, false, false, false, true], array_map(fn ($r) => PaywarrSeasons::showsOn('no_billing', $r), ['home', 'dashboard', 'cart', 'products.checkout', 'invoices.show', 'seasons.calendar']), 'every page except paying');
+same([true, false, false], array_map(fn ($r) => PaywarrSeasons::showsOn('home', $r), ['home', 'dashboard', '']), 'the front page only');
 same('normal', json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons(['amount' => '<x>'])->html('winter')), true)['amount'], 'an unknown amount is normal');
 same(true, json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter')), true)['toggle'], 'the visitor button is on by default');
 $GLOBALS['locale'] = 'da';
