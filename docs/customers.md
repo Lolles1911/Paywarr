@@ -197,7 +197,8 @@ with **remind again after (hours)**). Orders older than a week are left alone.
 
 The dashboard is the customer's home: the logo and the home-screen app open it
 when they are signed in (visitors get the front page), and **My <site name>**
-in the menu and `/paywarr/me` lead there. From the top:
+in the menu and `/paywarr/me` lead there. Staff see **Open admin** above it all.
+From the top:
 
 1. **What needs doing:** an unpaid or overdue invoice (**Pay now**), a paused
    subscription, a trial that ends within three days, their anniversary.

@@ -26,6 +26,13 @@ two extra things:
   @endif
   ```
 
+- **Price cards.** `wizarr.storefront` gives, per product ID, what a
+  subscription includes: `types` (plex, jellyfin, emby, silo), `streams`,
+  `trial_days`, `requests`, `extra_users` and `popular`. It comes from the
+  products' settings and the database only, kept 10 minutes.
+  `wizarr.watchLinks` gives a signed-in customer's Open buttons (`label`,
+  `url`). The Paywarr theme's `home.blade.php` uses both.
+
   The binding only exists while the gate is on, hence the `bound()` check.
 
 - **Where "See subscriptions" lands.** The trial buttons link to the home page
@@ -124,7 +131,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | File | Contents |
 |---|---|
 | `extensions/Servers/Paywarr/Paywarr.php` | The extension: settings, boot, Paymenter's hooks, small helpers |
-| `extensions/Servers/Paywarr/Concerns/` | The rest, one file per topic: client area, trials, gift cards, Seerr, requests, reports, Discord, grants, admin, mails, reminders, pausing and codes (Loyalty), stream limits (Streams), Discord commands, "New on the server", messages (Broadcast), service status, anniversaries, monthly reports, clean-up, free access, moving free users to paid (MoveToPaid), campaigns, movie nights (WatchParty), challenges, friend passes (FriendPass), the customer's dashboard (Dashboard), the menu and the Overview tab (Hub), posters and the selection for visitors (Posters), the mail list (MailList), automatic mails and the design (MailCenter), seats and the waiting list (Capacity), My devices (Devices), Coming soon from Sonarr and Radarr (ComingSoon, with ArrClient.php), Save with yearly (Yearly), customers at risk (AtRisk), shop-wide settings (Settings), votes on requests (Wishes), the home-screen app (HomeScreen), price changes (PriceChanges), update checks (Updates), backups (Backup), help and getting started, changing media server, unpaid orders, satisfaction, and a small lasting store (Store) |
+| `extensions/Servers/Paywarr/Concerns/` | The rest, one file per topic: client area, trials, gift cards, Seerr, requests, reports, Discord, grants, admin, mails, reminders, pausing and codes (Loyalty), stream limits (Streams), Discord commands, "New on the server", messages (Broadcast), service status, anniversaries, monthly reports, clean-up, free access, moving free users to paid (MoveToPaid), campaigns, movie nights (WatchParty), challenges, friend passes (FriendPass), the customer's dashboard (Dashboard), what the theme's front page shows per product (Storefront), the menu and the Overview tab (Hub), posters and the selection for visitors (Posters), the mail list (MailList), automatic mails and the design (MailCenter), seats and the waiting list (Capacity), My devices (Devices), Coming soon from Sonarr and Radarr (ComingSoon, with ArrClient.php), Save with yearly (Yearly), customers at risk (AtRisk), shop-wide settings (Settings), votes on requests (Wishes), the home-screen app (HomeScreen), price changes (PriceChanges), update checks (Updates), backups (Backup), help and getting started, changing media server, unpaid orders, satisfaction, and a small lasting store (Store) |
 | `extensions/Servers/Paywarr/Jobs/QueueHeartbeat.php` | The hourly test job that shows the queue moves |
 | `extensions/Servers/Paywarr/MediaAccessClient.php` | Access operations shared by the direct media adapters |
 | `extensions/Servers/Paywarr/WizarrException.php` | Error type |

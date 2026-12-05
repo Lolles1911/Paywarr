@@ -85,7 +85,7 @@ trait Dashboard
         $services = $this->dashboardServices($user);
         $subscribed = count($services) > 0;
 
-        $html = self::DASHBOARD_CSS . $this->dashboardActionsHtml(self::dashboardActions($user, $services, $this->dashboardInvoices($user), $now));
+        $html = self::DASHBOARD_CSS . $this->dashboardStaffBar($user) . $this->dashboardActionsHtml(self::dashboardActions($user, $services, $this->dashboardInvoices($user), $now));
         $html .= $this->renderChecklist()['view'] ?? '';
 
         if (!$subscribed) {
@@ -245,6 +245,19 @@ trait Dashboard
         }
 
         return $rows;
+    }
+
+    /** Staff (any admin role) get a way into admin at the top; customers never see it. */
+    private function dashboardStaffBar($user): string
+    {
+        if (($user->role_id ?? null) === null) {
+            return '';
+        }
+        $url = $this->routeOr('filament.admin.pages.dashboard', '/admin');
+
+        return '<div class="bg-background-secondary pw-dash-staff" style="display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;border-radius:1rem;padding:.6rem 1rem;margin:1rem 0;border:1px dashed hsl(var(--color-neutral))">'
+            . '<span aria-hidden="true">🛠️</span><span style="flex:1 1 12rem;opacity:.85">' . e(self::t('Only staff see this.')) . '</span>'
+            . '<a href="' . e($url) . '" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . e(self::t('Open admin')) . '</a></div>';
     }
 
     private function dashboardActionsHtml(array $actions): string

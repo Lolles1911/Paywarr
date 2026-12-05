@@ -3,6 +3,33 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.21.0 (2026-12-05)
+
+- **A new front page** in the Paywarr theme:
+  - **The subscriptions as price cards:** the price and how often it is paid,
+    the media servers, screens at once, requests, extra users, the trial,
+    **Most popular** (the one most customers have) and **Choose** straight to
+    the checkout. Categories stand side by side when there is room.
+  - **Next to the headline:** visitors get "Already a member? Sign in" (and
+    "Try free" when there is a trial); customers their Open buttons and the
+    way to their dashboard.
+  - **Watch anywhere:** the apps for the media servers the shop sells.
+  - **Good to know:** short answers (how fast, trial, screens, requests,
+    what you need, cancelling), shown when they apply, all open.
+  - **Movement:** cards that tilt and light up under the pointer, a headline
+    that follows it, slowly moving light, a border of light around Most
+    popular, and sections that slide in. Nothing moves for visitors whose
+    device asks for less motion.
+- What a product includes comes from its settings and the database (kept 10
+  minutes), never from a media server, so the front page stays fast.
+- New texts are English only.
+
+## 2.20.1 (2026-12-05)
+
+- **Open admin** at the top of the dashboard for staff (anyone with an admin
+  role), now that the logo and signing in lead to the dashboard. Customers
+  never see it.
+
 ## 2.20.0 (2026-12-05)
 
 - **One home for customers: the dashboard.** My <site name> and the dashboard

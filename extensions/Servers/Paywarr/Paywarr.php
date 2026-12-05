@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.20.0',
+    version: '2.21.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -105,6 +105,7 @@ class Wizarr extends Server
     use Concerns\FriendPass;
     use Concerns\Hub;
     use Concerns\Dashboard;
+    use Concerns\Storefront;
     use Concerns\Posters;
     use Concerns\MailList;
     use Concerns\MailCenter;
@@ -1223,6 +1224,10 @@ class Wizarr extends Server
             // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
             app()->bind('wizarr.shopLocked', fn () => $this->shopAccessForCurrentUser() !== 'allow');
         }
+
+        // The theme's front page: what each subscription includes (see Storefront).
+        app()->bind('wizarr.storefront', fn () => $this->storefront());
+        app()->bind('wizarr.watchLinks', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->navWatchLinks(\Illuminate\Support\Facades\Auth::user()) : []);
 
         // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.
         Event::listen('pages.dashboard.requests', fn () => $this->renderRequestsShortcut());
