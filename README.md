@@ -91,7 +91,7 @@ The pictures are a demo shop with made-up customers.
 - **Admin pages**: customers, users, invitations, messages, monthly reports,
   checks and updates. With Tracearr (or Tautulli for Plex),
   a limit on streams at once.
-- **[Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats)**: My stats
+- **[Paywarr Stats](docs/stats.md)**: My stats
   for customers, and an overview for you (in the Docker image already).
 - **[Paywarr Seasons](docs/seasons.md)**: snow, leaves, hearts and fireworks
   through the year, and a [Christmas calendar](docs/christmas-calendar.md)
@@ -113,6 +113,7 @@ The pictures are a demo shop with made-up customers.
 | [Discord](docs/discord.md) | Members only, roles, sign in with Discord, commands |
 | [Trials, gift cards and refunds](docs/subscriptions.md) | Trials, gift cards, refunds, deleting a customer |
 | [Requests, reports and statistics](docs/requests.md) | Seerr, Silo or Sonarr/Radarr, request packages, "Report a problem", Paywarr Stats |
+| [Paywarr Stats](docs/stats.md) | My stats for customers, the Stats overview and the admin pages on viewing |
 | [Paywarr Seasons](docs/seasons.md) | Seasonal effects and the [Christmas calendar](docs/christmas-calendar.md) |
 | [Paywarr Theme and Paywarr Admin Theme](docs/theme.md) | Selecting the theme, its settings, the admin's Control Center |
 | [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |

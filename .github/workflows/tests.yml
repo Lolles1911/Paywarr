@@ -26,6 +26,9 @@ jobs:
       - name: Paywarr Seasons (effects and the Christmas calendar)
         run: php tests/seasons/run.php
 
+      - name: Paywarr Stats (against the Tracearr, Tautulli and Silo stub)
+        run: bash tests/stats/run.sh
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -46,10 +49,15 @@ jobs:
           bash -n tools/backup-paymenter.sh
           php -l tools/discord-check.php
           php -l tools/seerr-check.php
+          php -l tools/stats-check.php
+          bash -n tests/stats/run.sh
+          bash -n tests/stats/integration/run.sh
+          for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
           for f in $(find extensions/Others themes/paywarr -name '*.php'); do php -l "$f"; done
           node --check extensions/Others/PaywarrSeasons/seasons.js
           node --check tests/seasons/integration/browser.cjs
           node --check tests/seasons/integration/events.cjs
+          node --check tests/stats/integration/access.cjs
           node -e 'JSON.parse(require("fs").readFileSync("public/paywarr/manifest.json")); console.log("manifest ok")'
 
   # Static analysis (PHPStan with Larastan), inside the Paymenter image the
@@ -92,3 +100,25 @@ jobs:
         env:
           DB: ${{ matrix.db }}
         run: bash tests/seasons/integration/run.sh
+
+  # Paywarr Stats in a real Paymenter (the public image with this checkout's
+  # Paywarr Stats mounted): routes, signing in, and who may open what.
+  stats-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.49.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+
+      - name: Paywarr Stats in Paymenter
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: LOG="$RUNNER_TEMP/paymenter.log" bash tests/stats/integration/run.sh
+
+      - name: Paymenter's output
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/paymenter.log" || true

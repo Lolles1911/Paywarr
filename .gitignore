@@ -1,3 +1,6 @@
 __pycache__/
-build/
+# build/ holds extras for an image of your own (docker/README.md); the
+# Dockerfile mounts it, so the folder itself stays.
+build/*
+!build/.gitkeep
 node_modules/

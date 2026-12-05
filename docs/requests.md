@@ -278,8 +278,7 @@ minute and ten a day per customer.
 ## Customer statistics: Paywarr Stats
 
 Want each customer to see their own watch statistics in the client area?
-[**Paywarr Stats**](https://github.com/Lolles1911/Paywarr-stats) is a separate
-extension that does that with Tracearr, using the media server users Paywarr
-records.
+[**Paywarr Stats**](stats.md) comes with Paywarr and does that with Tracearr,
+Tautulli or Silo, using the media server users Paywarr records.
 
 [← Paywarr](../README.md)

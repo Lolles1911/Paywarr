@@ -3,6 +3,33 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.27.0 (2026-12-05)
+
+Paywarr Stats 1.28.0 is now part of Paywarr.
+
+- **Paywarr Stats moved into Paywarr.** It was a separate repository; now
+  it is in this one, and `install.sh` and the Docker image install it with
+  Paywarr. One release, one update: **Paywarr → Updates** shows Paywarr only,
+  and Paywarr Stats comes with it. Its settings stay as they were. If you
+  installed it from `/opt/paywarr-stats`, that folder is no longer used and
+  can be deleted. Its documentation is in [docs/stats.md](docs/stats.md),
+  its history until now in [docs/stats-changelog.md](docs/stats-changelog.md).
+- **"Check my playback" for customers** (Paywarr Stats 1.28.0,
+  `/stats/playback`, linked at the top of My stats). The customer starts
+  something on the device they want to check and presses **Check**. For each
+  of their own streams playing right now, it says whether it plays directly,
+  as a direct stream, or is converted, why (for example subtitles drawn into
+  the picture, a quality set lower than the file, or a picture or sound
+  format the device can't play), and what to do about it. Only the
+  customer's own users are shown: Silo by account ID, others by name and
+  server, never a namesake on another server. It is read fresh on every
+  check, limited to 20 a minute.
+- **Fixed in Paywarr Stats: rate limits counted together** with each other
+  and with Paywarr's, the same fix as in 2.26.0. Each page now has its own
+  count.
+- Paywarr Stats' tests run with Paywarr's on every push, also in a real
+  Paymenter.
+
 ## 2.26.0 (2026-12-05)
 
 Paywarr Seasons 1.7.0, What's new for customers, and a QR code to the guides.

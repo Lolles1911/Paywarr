@@ -57,13 +57,6 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Paywarr Stats
-        if: steps.which.outputs.skip == 'false'
-        run: |
-          set -euo pipefail
-          stats="$(git ls-remote --tags --sort=-v:refname https://github.com/Lolles1911/Paywarr-stats 'v*' | grep -v '\^{}' | head -1 | sed 's#.*refs/tags/##')"
-          git clone -q --depth 1 --branch "$stats" https://github.com/Lolles1911/Paywarr-stats build/stats
-
       - uses: docker/setup-buildx-action@v3
         if: steps.which.outputs.skip == 'false'
 

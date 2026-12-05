@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Is there a newer Paywarr (or Paywarr Stats)? Asks GitHub for the version
- * on main and the changelog, every 6 hours, for Paywarr → Updates.
+ * Is there a newer Paywarr? Asks GitHub for the version on main and the
+ * changelog, every 6 hours, for Paywarr → Updates. Paywarr Stats and Paywarr
+ * Seasons are in the same repository and update with it.
  * Part of Wizarr (Paywarr).
  */
 trait Updates
@@ -16,8 +17,6 @@ trait Updates
     public const UPDATE_SOURCES = [
         'paywarr' => ['name' => 'Paywarr', 'repo' => 'Lolles1911/Paywarr', 'file' => 'extensions/Servers/Paywarr/Paywarr.php', 'folder' => '/opt/paywarr',
             'class' => \Paymenter\Extensions\Servers\Wizarr\Wizarr::class],
-        'stats' => ['name' => 'Paywarr Stats', 'repo' => 'Lolles1911/Paywarr-stats', 'file' => 'extensions/Others/PaywarrStats/PaywarrStats.php', 'folder' => '/opt/paywarr-stats',
-            'class' => 'Paymenter\\Extensions\\Others\\PaywarrStats\\PaywarrStats'],
     ];
 
     /** The version in an extension's PHP file ("version: '1.2.3'"). */

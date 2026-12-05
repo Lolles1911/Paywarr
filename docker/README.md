@@ -61,8 +61,8 @@ To use MariaDB instead of the built-in database, add `DB_HOST`, `DB_PORT`
 
 ## Updating
 
-Every Paywarr release gets a new image by itself, and so does a new Paywarr
-Stats, and a new Paymenter once Paywarr has been checked with it (below).
+Every Paywarr release gets a new image by itself (Paywarr Stats and Paywarr
+Seasons are part of it), and so does a new Paymenter once Paywarr has been checked with it (below).
 Once a week the image is also built again with the newest security fixes of
 its system packages and of the PHP packages in `docker/php-security-updates.txt`;
 an image with a known critical vulnerability that has a fix is not published.
@@ -125,8 +125,8 @@ uploads and customer pages before sending traffic to it.
 ## Your own image
 
 To add more extensions or a theme, build `docker/Dockerfile` with them in
-`build/extras/` (as `extensions/…`, `themes/…`, `public/…`) and Paywarr Stats
-in `build/stats/`; `.github/workflows/docker.yml` shows how.
+`build/extras/` (as `extensions/…`, `themes/…`, `public/…`);
+`.github/workflows/docker.yml` shows how.
 
 Paywarr Theme and Paywarr Admin Theme are built into the image: nothing to
 mount or copy. For another theme maintained outside the image, keep the theme files mounted at

@@ -8,7 +8,7 @@ the sidebar has 11 Paywarr items:
 |---|---|---|
 | **Paywarr: Customers** | Customers | Customers, At risk, Free access, Moved to paid, Price changes |
 | | Access | Invitations, Media server users, Streams and sharing, Waiting list |
-| **Paywarr: Viewing** | Viewing | Viewing per customer, Viewing per server, Rankings and trends (with [Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats); the **Stats overview** button is at the top of them) |
+| **Paywarr: Viewing** | Viewing | Viewing per customer, Viewing per server, Rankings and trends (with [Paywarr Stats](stats.md); the **Stats overview** button is at the top of them) |
 | **Paywarr: Mail and offers** | Mail | Automatic mails, Recipients, Message customers, Sent, Design, Help page |
 | | Offers | Campaigns, Discount codes, Invite a friend |
 | | Events | Movie nights, Challenges, Christmas calendar (with Paywarr Seasons), Satisfaction |

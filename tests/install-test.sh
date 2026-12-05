@@ -16,13 +16,16 @@ leftovers() { find "$PM" -name '.paywarr-*' | grep . && fail "staging folders le
 bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
 [ -f "$PM/extensions/Servers/Wizarr/Wizarr.php" ] && [ ! -e "$PM/extensions/Servers/Wizarr/Paywarr.php" ] || fail "Paywarr not installed as Wizarr"
 [ -f "$PM/extensions/Others/PaywarrSeasons/seasons.js" ] || fail "Seasons not installed"
+[ -f "$PM/extensions/Others/PaywarrStats/PaywarrStats.php" ] && diff -rq "$ROOT/extensions/Others/PaywarrStats" "$PM/extensions/Others/PaywarrStats" >/dev/null || fail "Stats not installed"
 [ "$(stat -c %a "$PM/extensions/Others/PaywarrSeasons/seasons.js")" = 644 ] || fail "files should be 644"
 leftovers
 echo "  ok    installs"
 
 echo mine > "$PM/extensions/Others/PaywarrSeasons/marker"
+echo mine > "$PM/extensions/Others/PaywarrStats/marker"
 bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
 [ ! -e "$PM/extensions/Others/PaywarrSeasons/marker" ] && [ -f "$PM/extensions/Others/PaywarrSeasons/seasons.js" ] || fail "installing again should replace the folder"
+[ ! -e "$PM/extensions/Others/PaywarrStats/marker" ] && [ -f "$PM/extensions/Others/PaywarrStats/PaywarrStats.php" ] || fail "installing again should replace Stats"
 leftovers
 echo "  ok    installs again, replacing the folder"
 
