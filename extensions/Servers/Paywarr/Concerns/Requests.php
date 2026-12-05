@@ -930,7 +930,7 @@ trait Requests
         $this->setProperty($target, self::PROP_EXTRA_REQUESTS, 'Extra requests', json_encode($list));
         // Inside a transaction (the Christmas calendar opens a door in one), Seerr hears of it once it is saved.
         $sync = fn () => $ext->syncSeerrQuietly($target, 'active');
-        method_exists($target, 'getConnection') ? $target->getConnection()->afterCommit($sync) : $sync();
+        $target->getConnection()->afterCommit($sync);
 
         return $target;
     }

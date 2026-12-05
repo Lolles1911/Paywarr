@@ -267,6 +267,18 @@ namespace App\Models {
 
         public float $price = 0;
 
+        /** No transaction in the tests: what waits for the commit runs at once. */
+        public function getConnection(): object
+        {
+            return new class
+            {
+                public function afterCommit(callable $callback): void
+                {
+                    $callback();
+                }
+            };
+        }
+
         public ?string $subscription_id = null;
 
         public const STATUS_ACTIVE = 'active';
