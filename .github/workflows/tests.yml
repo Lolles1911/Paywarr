@@ -60,3 +60,19 @@ jobs:
           v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
           [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$v" /src/tools/phpstan.sh --error-format=github
+
+  # The Christmas calendar in a real Paymenter (the public image with this
+  # checkout's Seasons and Paywarr), on MariaDB and on SQLite: doors opened at
+  # the same moment, a failure while opening, and the discount on renewals.
+  seasons-integration:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        db: [mariadb, sqlite]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Christmas calendar in Paymenter (${{ matrix.db }})
+        env:
+          DB: ${{ matrix.db }}
+        run: bash tests/seasons/integration/run.sh

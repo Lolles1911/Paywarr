@@ -312,8 +312,8 @@ class ChristmasCalendar
 
     /**
      * Opens door $day for a customer and gives what is behind it. All in one
-     * database transaction with the customer's row locked: two opens at the
-     * same time wait for each other, and the gift (free days, requests, a
+     * database transaction with the customer's row locked (and a cache lock
+     * around it): two opens at the same time wait for each other, and the gift (free days, requests, a
      * discount, a code) and the record of the door are kept together or not
      * at all. A door opened before gives nothing again. Seerr hears of free
      * requests only once everything is saved.
@@ -330,7 +330,8 @@ class ChristmasCalendar
         }
         $year = (int) $now->format('Y');
 
-        return $user->getConnection()->transaction(function () use ($user, $day, $now, $year) {
+        // The cache lock lines up opens on one shop (SQLite cannot wait for a row); the row lock holds across several.
+        return Cache::lock('seasons:calendar:' . $user->id, 30)->block(10, fn () => $user->getConnection()->transaction(function () use ($user, $day, $now, $year) {
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
             if (isset(self::opened($user, $year)[$day])) {
                 throw new CalendarRefused('opened');
@@ -359,7 +360,7 @@ class ChristmasCalendar
             Log::info('Paywarr Seasons: user ' . $user->id . ' opened door ' . $day . ' (' . $gift['type'] . ' ' . $gift['amount'] . ').');
 
             return $got['text'];
-        });
+        }));
     }
 
     /**
@@ -478,7 +479,7 @@ class ChristmasCalendar
             'value' => json_encode($discount + ['used_at' => $now ?? time(), 'invoice_id' => (int) $invoice->id])]);
         $item->price = Calendar::discounted((float) $item->price, $discount['percent']);
         $item->description = trim((string) $item->description) . ' (' . PaywarrSeasons::t('Christmas calendar') . ': -' . $discount['percent'] . '%)';
-        Log::info('Paywarr Seasons: Christmas calendar discount of ' . $discount['percent'] . '% on invoice ' . $invoice->id . ' (service ' . $service->id . ').');
+        $item->getConnection()->afterCommit(fn () => Log::info('Paywarr Seasons: Christmas calendar discount of ' . $discount['percent'] . '% on invoice ' . $invoice->id . ' (service ' . $service->id . ').'));
     }
 
     /* ---------------- pages ---------------- */
