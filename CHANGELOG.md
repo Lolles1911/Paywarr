@@ -3,6 +3,20 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.23.0 (2026-12-05)
+
+- **Tabs in the admin: 11 Paywarr items in the sidebar instead of about 40.**
+  Pages that belong together share one item and show each other as tabs at
+  the top, like Paywarr settings: **Customers** and **Access** (Paywarr:
+  Customers), **Viewing**, **Mail**, **Offers** and **Events** (Paywarr: Mail and
+  offers), **Setup**, **Status** and **Maintenance** next to Paymenter's
+  Servers and Products. The numbers on the pages (customers to look at, servers
+  down, updates waiting) are added up on the item. Every page keeps its address;
+  the admin dashboard still links them all. See [docs/admin.md](docs/admin.md).
+- The Christmas calendar (Paywarr Seasons) is a tab under Events. Paywarr
+  Stats 1.19.0 puts its pages under Viewing; with an older Stats they stay
+  separate items.
+
 ## 2.22.1 (2026-12-05)
 
 - The release check of the Docker image looked for the old group name

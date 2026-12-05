@@ -12,6 +12,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -52,6 +53,28 @@ class SeasonsCalendar extends Page implements HasTable
         $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
 
         return (class_exists($menu) ? $menu::sortOf(static::class) : null) ?? parent::getNavigationSort();
+    }
+
+    /** With Paywarr 2.23+: one sidebar item with its neighbours ("Events"), and them as tabs. */
+    public static function getNavigationItems(): array
+    {
+        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
+
+        return method_exists($menu, 'navigationItems')
+            ? $menu::navigationItems(static::class, fn (): array => parent::getNavigationItems())
+            : parent::getNavigationItems();
+    }
+
+    public function getSubNavigation(): array
+    {
+        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
+
+        return (method_exists($menu, 'subNavigation') ? $menu::subNavigation(static::class) : []) ?: parent::getSubNavigation();
+    }
+
+    public static function getSubNavigationPosition(): SubNavigationPosition
+    {
+        return SubNavigationPosition::Top;
     }
 
     protected static ?string $navigationLabel = 'Christmas calendar';

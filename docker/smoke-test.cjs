@@ -140,8 +140,14 @@ const { chromium } = require('playwright');
       // The Paywarr groups as open sections of links (also on the dashboard), the same groups as the sidebar.
       const section = page.locator('section.fi-section').filter({ has: page.getByRole('heading', { name: 'Paywarr: Customers', exact: true }) });
       await section.getByRole('link', { name: 'Invitations', exact: true }).waitFor({ state: 'visible' });
+      // Pages that belong together share one sidebar item ("Status") and are tabs at the top.
       const group = page.locator('.fi-sidebar-group').filter({ hasText: 'Paywarr: Setup and status' });
-      await group.getByRole('link', { name: 'Connection status' }).waitFor({ state: 'visible' });
+      await group.getByRole('link', { name: /^Status(\s+\d+)?$/ }).click();
+      await page.waitForURL(/\/admin\/paywarr-status/);
+      await page.locator('.fi-tabs').getByRole('link', { name: 'Status page' }).waitFor({ state: 'visible' });
+      if (await group.getByRole('link', { name: /^Connection status/ }).count()) {
+        throw new Error('Connection status is both a sidebar item and a tab');
+      }
     }
     if (path === '/admin/paywarr-settings' && status === 200) {
       for (const [tab, help] of [

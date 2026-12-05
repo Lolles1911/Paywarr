@@ -143,6 +143,22 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     ok(str_contains($calendar, '$menu::groupOf(static::class)') && str_contains($calendar, '$menu::sortOf(static::class)'), 'the calendar takes its place from the menu');
     ok($M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrPrices') < $M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrSettings'), 'groups in order');
     same(null, $M::groupOf('Nobody'), 'not ours');
+    $hubbed = [];
+    foreach ($M::HUBS as $hub => [$icon, $pages]) {
+        ok(str_starts_with($icon, 'ri-') && count($pages) >= 2, $hub . ': an icon and at least two pages');
+        $groups = array_unique(array_map(fn ($page) => $M::groupOf($page), $pages));
+        same(1, count($groups), $hub . ': all in one group');
+        $sorts = array_map(fn ($page) => $M::sortOf($page), $pages);
+        same(range($sorts[0], $sorts[0] + count($pages) - 1), $sorts, $hub . ': side by side, in the group\'s order');
+        $hubbed = array_merge($hubbed, $pages);
+        same($hub, $M::hubOf($pages[1]), $hub . ': found by its pages');
+    }
+    same(count($hubbed), count(array_unique($hubbed)), 'a page in one hub at most');
+    same(9, count($M::HUBS), 'nine items with tabs');
+    same(['App\\Admin\\Resources\\ServerResource', 'App\\Admin\\Resources\\ProductResource'], array_values(array_diff($listed, $hubbed)), 'only Paymenter\'s Servers and Products stand alone');
+    $trait = (string) file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/Admin/InPaywarrMenu.php');
+    ok(str_contains($trait, 'PaywarrMenu::navigationItems(static::class') && str_contains($trait, 'PaywarrMenu::subNavigation(static::class)') && str_contains($trait, 'SubNavigationPosition::Top'), 'Paywarr\'s pages: one item per hub, tabs at the top');
+    ok(str_contains($calendar, "method_exists(\$menu, 'navigationItems')") && str_contains($calendar, "method_exists(\$menu, 'subNavigation')"), 'the calendar too');
     preg_match_all("/'(Paywarr: [^']+)'/", (string) file_get_contents(dirname(__DIR__, 2) . '/docker/smoke-test.cjs'), $named);
     same([], array_values(array_diff(array_unique($named[1]), array_map(fn ($g) => $M::PREFIX . $g, array_keys($M::GROUPS)))), 'the release check only names groups that exist');
     $urlOf = new ReflectionMethod($M, 'urlOf');
