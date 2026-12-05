@@ -146,6 +146,11 @@ failed="$(it plan.php)"
 [ "$failed" = '[]' ] || fail "plans per year: $failed"
 pass "the old plan carries on, next year's is made ready apart, copied and reset per year"
 
+echo "Gift pool, Shuffle and Random doors"
+failed="$(it pool.php IT_USER="$user")"
+[ "$failed" = '[]' ] || fail "gift pool and Shuffle: $failed"
+pass "saving the rules keeps the pool; Shuffle leaves opened and greeting doors; a Random door gives a pool gift"
+
 echo "In a browser"
 docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Calendar-pass-12345' 1 >/dev/null
 [ "$(it open.php IT_USER="$user" IT_DOOR=5)" = opened ] || fail "door 5 (a friend code) did not open"

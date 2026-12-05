@@ -3,6 +3,22 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.28.0 (2026-12-05)
+
+Paywarr Seasons 1.8.0: the computer can decide what is behind the Christmas
+calendar's doors.
+
+- **Gift pool** (Paywarr → Christmas calendar): one list of gifts with
+  chances, e.g. 1 free day 30%, 2 free requests 25%, 10% off 20%.
+- **Random doors**: a door that draws a gift from the pool for each customer
+  when they open it, so customers get different gifts behind the same door.
+  Gifts that are off are never drawn, and "Door 24 draws only Rare or better"
+  works on it too.
+- **Shuffle**: fills the year's doors from the pool in one go, either with
+  gifts drawn now (the same for everyone, shown in the list so you can change
+  them) or with Random doors. Doors customers opened already, and
+  greeting-only doors if you like, stay as they are.
+
 ## 2.27.0 (2026-12-05)
 
 Paywarr Stats 1.28.0 is now part of Paywarr.

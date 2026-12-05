@@ -16,7 +16,9 @@ class CalendarReport
     public static function giftText(array $door, array $off = []): string
     {
         $text = self::oneGift($door);
-        if ($door['type'] === 'surprise') {
+        if ($door['type'] === 'random') {
+            $text = 'Random from the gift pool, for each customer';
+        } elseif ($door['type'] === 'surprise') {
             $total = array_sum(array_column($door['choices'] ?? [], 'weight')) ?: 1;
             $text = 'Surprise: ' . implode(' / ', array_map(fn ($c) => self::oneGift($c) . ' (' . round($c['weight'] * 100 / $total) . '%, ' . Calendar::RARITIES[Calendar::rarity($c)] . ')', $door['choices'] ?? []));
         } else {

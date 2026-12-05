@@ -161,9 +161,37 @@ class ChristmasCalendar
         return Calendar::rules(self::storeGet(self::RULES_KEY));
     }
 
+    /** Saves who and which gifts; the gift pool stays unless $rules has one. */
     public static function saveRules(array $rules): void
     {
-        self::storePut(self::RULES_KEY, Calendar::rules($rules));
+        self::storePut(self::RULES_KEY, Calendar::rules($rules + ['pool' => self::rules()['pool']]));
+    }
+
+    /** Saves the gift pool (Random doors and "Shuffle" draw from it). */
+    public static function savePool(array $pool): void
+    {
+        if (!Calendar::validPool($pool)) {
+            throw new \InvalidArgumentException('Not a valid gift pool.');
+        }
+        self::storePut(self::RULES_KEY, Calendar::rules(['pool' => $pool] + self::rules()));
+    }
+
+    /**
+     * "Shuffle" for a year's plan: new gifts from the pool behind the doors
+     * no customer opened yet (and not behind greeting-only doors with
+     * $keepGreetings). $perCustomer: Random doors; else gifts drawn now.
+     *
+     * @return array{shuffled: int, kept: int}
+     */
+    public static function shufflePlan(int $year, bool $perCustomer, bool $keepGreetings): array
+    {
+        $plan = self::plan($year);
+        $counts = self::openedCounts($year)['doors'];
+        $days = array_values(array_filter(array_keys($plan), fn (int $day) => ($counts[$day] ?? 0) === 0 && !($keepGreetings && $plan[$day]['type'] === 'note')));
+        $plan = Calendar::shuffle($plan, self::rules(), $days, $perCustomer, fn (int $min, int $max) => random_int($min, $max));
+        self::storePut(self::PLAN_KEY . '-' . $year, array_map(fn (array $door) => Calendar::clean($door), $plan));
+
+        return ['shuffled' => count($days), 'kept' => 24 - count($days)];
     }
 
     /** A year's plan (this year by default) is the ready plan again. */
@@ -373,7 +401,7 @@ class ChristmasCalendar
             if ($service === null && !$rules['everyone']) {
                 throw new CalendarRefused('subscribers');
             }
-            $door = self::plan($year)[$day];
+            $door = Calendar::withPool(self::plan($year)[$day], $rules['pool']);
             $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
             $got = self::give($user, $service, $gift, $now->getTimestamp());
             if ($gift['type'] === 'note' && $door['type'] !== 'note') {

@@ -24,6 +24,7 @@ class Calendar
         'friend' => 'A code for a friend (% off their first period)',
         'code' => 'A discount code for the customer (% off one period)',
         'surprise' => 'A surprise: one of several gifts, by chance',
+        'random' => 'Random: a gift from the gift pool, drawn for each customer',
         'note' => 'A greeting only (no gift)',
     ];
 
@@ -33,6 +34,19 @@ class Calendar
     /** Gifts that go onto a subscription: someone without one gets the greeting. */
     public const NEEDS_SUBSCRIPTION = ['days', 'requests'];
 
+    /** Not a gift of its own: a greeting, or a door that draws one. */
+    public const NOT_GIFTS = ['note', 'surprise', 'random'];
+
+    /** The gift pool when none is saved: what a Random door draws from, and what "Shuffle" fills doors with. */
+    public const DEFAULT_POOL = [
+        ['type' => 'days', 'amount' => 1, 'weight' => 30],
+        ['type' => 'requests', 'amount' => 2, 'weight' => 25],
+        ['type' => 'discount', 'amount' => 10, 'weight' => 20],
+        ['type' => 'code', 'amount' => 20, 'weight' => 10],
+        ['type' => 'friend', 'amount' => 25, 'weight' => 10],
+        ['type' => 'days', 'amount' => 5, 'weight' => 5],
+    ];
+
     /** Gifts given in percent. */
     public const PERCENT = ['discount', 'friend', 'code'];
 
@@ -40,7 +54,7 @@ class Calendar
     public const IMAGE_DIR = 'seasons-calendar';
 
     /** Who opens doors when nothing is chosen: paying customers only, every product, every gift. */
-    public const DEFAULT_RULES = ['trial' => false, 'free' => false, 'everyone' => false, 'products' => [], 'off' => [], 'catch_up' => true, 'eve_rare' => false];
+    public const DEFAULT_RULES = ['trial' => false, 'free' => false, 'everyone' => false, 'products' => [], 'off' => [], 'catch_up' => true, 'eve_rare' => false, 'pool' => self::DEFAULT_POOL];
 
     /** The ready plan: small gifts most days, a bigger one on the 24th. */
     public const READY_PLAN = [
@@ -100,6 +114,9 @@ class Calendar
         if (!isset(self::TYPES[$type]) || !self::validExtras($door) || !self::validRarity($door)) {
             return false;
         }
+        if ($type === 'random') {
+            return true;
+        }
         if ($type === 'surprise') {
             $choices = $door['choices'] ?? null;
             if (!is_array($choices) || count($choices) < 2 || count($choices) > 6) {
@@ -107,7 +124,7 @@ class Calendar
             }
             foreach ($choices as $choice) {
                 $weight = (int) ($choice['weight'] ?? 0);
-                if (!is_array($choice) || ($choice['type'] ?? '') === 'surprise' || !self::validGift($choice) || $weight < 1 || $weight > 100) {
+                if (!is_array($choice) || !self::validGift($choice) || $weight < 1 || $weight > 100) {
                     return false;
                 }
             }
@@ -128,7 +145,7 @@ class Calendar
             return false;
         }
 
-        return isset(self::TYPES[$type]) && $type !== 'surprise' && match (true) {
+        return isset(self::TYPES[$type]) && !in_array($type, ['surprise', 'random'], true) && match (true) {
             $type === 'note' => true,
             in_array($type, self::PERCENT, true) => $amount >= 1 && $amount <= 100,
             default => $amount >= 1 && $amount <= 365,
@@ -172,13 +189,11 @@ class Calendar
     public static function clean(array $door): array
     {
         $type = (string) $door['type'];
-        $clean = ['type' => $type, 'amount' => in_array($type, ['note', 'surprise'], true) ? 0 : (int) $door['amount'],
+        $clean = ['type' => $type, 'amount' => in_array($type, self::NOT_GIFTS, true) ? 0 : (int) $door['amount'],
             'text' => mb_substr(trim((string) ($door['text'] ?? '')), 0, 300)];
         if ($type === 'surprise') {
-            $clean['choices'] = array_values(array_map(fn (array $c) => ['type' => (string) $c['type'],
-                'amount' => $c['type'] === 'note' ? 0 : (int) $c['amount'], 'weight' => (int) $c['weight']]
-                + (isset(self::RARITIES[(string) ($c['rarity'] ?? '')]) ? ['rarity' => (string) $c['rarity']] : []), $door['choices']));
-        } elseif (isset(self::RARITIES[(string) ($door['rarity'] ?? '')])) {
+            $clean['choices'] = self::cleanChoices($door['choices']);
+        } elseif ($type !== 'random' && isset(self::RARITIES[(string) ($door['rarity'] ?? '')])) {
             $clean['rarity'] = (string) $door['rarity'];
         }
         foreach (['image' => self::imagePath(trim((string) ($door['image'] ?? ''))), 'link' => self::safeLink((string) ($door['link'] ?? ''))] as $key => $value) {
@@ -193,16 +208,54 @@ class Calendar
         return $clean;
     }
 
-    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool} */
+    /** A surprise's (or the pool's) gifts, cleaned: kind, amount, weight and a chosen rarity. */
+    private static function cleanChoices(array $choices): array
+    {
+        return array_values(array_map(fn (array $c) => ['type' => (string) $c['type'],
+            'amount' => $c['type'] === 'note' ? 0 : (int) $c['amount'], 'weight' => (int) $c['weight']]
+            + (isset(self::RARITIES[(string) ($c['rarity'] ?? '')]) ? ['rarity' => (string) $c['rarity']] : []), $choices));
+    }
+
+    /** Whether a gift pool can be used: 2 to 10 gifts, each with a weight from 1 to 100. */
+    public static function validPool(mixed $pool): bool
+    {
+        if (!is_array($pool) || count($pool) < 2 || count($pool) > 10) {
+            return false;
+        }
+        foreach ($pool as $gift) {
+            $weight = (int) ($gift['weight'] ?? 0);
+            if (!is_array($gift) || !self::validGift($gift) || $weight < 1 || $weight > 100) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * A Random door as the surprise it is: the gift pool's gifts to draw
+     * from. Other doors stay as they are.
+     */
+    public static function withPool(array $door, array $pool): array
+    {
+        if (($door['type'] ?? '') !== 'random') {
+            return $door;
+        }
+
+        return ['type' => 'surprise', 'amount' => 0, 'choices' => self::validPool($pool) ? self::cleanChoices($pool) : self::DEFAULT_POOL] + $door;
+    }
+
+    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool, pool: array} */
     public static function rules(?array $stored): array
     {
         $stored ??= [];
         $off = array_values(array_unique(array_filter(array_map('strval', (array) ($stored['off'] ?? [])),
-            fn ($type) => isset(self::TYPES[$type]) && !in_array($type, ['note', 'surprise'], true))));
+            fn ($type) => isset(self::TYPES[$type]) && !in_array($type, self::NOT_GIFTS, true))));
 
         return ['trial' => (bool) ($stored['trial'] ?? false), 'free' => (bool) ($stored['free'] ?? false), 'everyone' => (bool) ($stored['everyone'] ?? false),
             'products' => array_values(array_unique(array_filter(array_map('intval', (array) ($stored['products'] ?? [])), fn ($id) => $id > 0))),
-            'off' => $off, 'catch_up' => (bool) ($stored['catch_up'] ?? true), 'eve_rare' => (bool) ($stored['eve_rare'] ?? false)];
+            'off' => $off, 'catch_up' => (bool) ($stored['catch_up'] ?? true), 'eve_rare' => (bool) ($stored['eve_rare'] ?? false),
+            'pool' => self::validPool($stored['pool'] ?? null) ? self::cleanChoices($stored['pool']) : self::DEFAULT_POOL];
     }
 
     /**
@@ -315,6 +368,7 @@ class Calendar
     public static function odds(array $plan, array $rules): array
     {
         $odds = array_fill_keys(array_keys(self::RARITIES), 0.0);
+        $plan = array_map(fn (array $door) => self::withPool($door, $rules['pool'] ?? self::DEFAULT_POOL), $plan);
         foreach ($plan as $day => $door) {
             if ($door['type'] === 'surprise') {
                 $choices = self::drawable($door, $rules['off'] ?? [], true, (int) $day === 24 && !empty($rules['eve_rare']));
@@ -335,6 +389,51 @@ class Calendar
         $doors = max(1, count($plan));
 
         return array_map(fn ($n) => round($n * 100 / $doors, 1), $odds);
+    }
+
+    /**
+     * "Shuffle": doors $days of a plan get new gifts from the pool. $perCustomer:
+     * each becomes a Random door (drawn when a customer opens it); else a gift
+     * is drawn now, the same for everyone, with a text that says what it is.
+     * Gifts that are off are not drawn; door 24 draws only Rare or better
+     * where that is on. Pictures and links stay.
+     *
+     * @param  int[]  $days
+     * @param  callable(int, int): int  $random
+     */
+    public static function shuffle(array $plan, array $rules, array $days, bool $perCustomer, callable $random): array
+    {
+        $pool = ['type' => 'surprise', 'choices' => $rules['pool'] ?? self::DEFAULT_POOL];
+        foreach ($days as $day) {
+            if (!isset($plan[$day])) {
+                continue;
+            }
+            $extras = array_intersect_key($plan[$day], ['image' => 1, 'link' => 1, 'link_text' => 1]);
+            if ($perCustomer) {
+                $plan[$day] = ['type' => 'random', 'amount' => 0, 'text' => 'A gift picked just for you.'] + $extras;
+
+                continue;
+            }
+            $gift = self::pick($pool, $rules['off'] ?? [], true, $random, $day === 24 && !empty($rules['eve_rare']));
+            $plan[$day] = $gift + ['text' => self::giftLine($gift)] + $extras;
+        }
+
+        return $plan;
+    }
+
+    /** A plain text for a gift drawn by "Shuffle" (the admin can change it). */
+    public static function giftLine(array $gift): string
+    {
+        $n = (int) ($gift['amount'] ?? 0);
+
+        return match ((string) ($gift['type'] ?? '')) {
+            'days' => $n === 1 ? 'A free day.' : $n . ' free days.',
+            'requests' => $n === 1 ? 'A free request.' : $n . ' free requests.',
+            'discount' => $n . '% off your next invoice.',
+            'friend' => 'A code that gives a friend ' . $n . '% off their first period.',
+            'code' => 'A code just for you: ' . $n . '% off a period.',
+            default => 'A Christmas greeting from us.',
+        };
     }
 
     /** Whether the calendar is open on a day: December. */
@@ -401,6 +500,7 @@ class Calendar
             };
         };
         $off = $rules['off'] ?? [];
+        $plan = array_map(fn (array $door) => self::withPool($door, $rules['pool'] ?? self::DEFAULT_POOL), $plan);
         foreach ($plan as $day => $door) {
             if ((int) $day > min(24, $upTo)) {
                 continue;
