@@ -3,6 +3,7 @@
 namespace Paymenter\Extensions\Others\PaywarrSeasons\Admin\Pages;
 
 use App\Models\Product;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
@@ -15,20 +16,27 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Html;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Throwable;
 
 /**
  * Paywarr: Mail and offers → Christmas calendar: who opens doors and which
- * gifts are on, the 24 doors (a ready plan, each door can be changed, with a
- * picture and a link) and how many customers opened each.
+ * gifts are on, the 24 doors of a year (a ready plan, each door can be
+ * changed, with a picture and a link; next year's can be made ready ahead,
+ * or copied) and how many customers opened each. "Preview" shows a December
+ * day with what one customer can expect by then; "Customer's gifts" shows
+ * what a customer got, when, on which subscription and where it is kept.
  */
 class SeasonsCalendar extends Page implements HasTable
 {
@@ -83,6 +91,40 @@ class SeasonsCalendar extends Page implements HasTable
 
     protected static ?string $slug = 'paywarr-seasons-calendar';
 
+    /** The year shown (this year when empty); last year to two years ahead. */
+    public ?int $year = null;
+
+    /** The December day "Preview" shows; null: none. */
+    public ?int $previewDay = null;
+
+    /** The customer "Customer's gifts" shows; null: none. */
+    public ?int $giftsFor = null;
+
+    private function year(): int
+    {
+        $now = (int) ChristmasCalendar::now()->format('Y');
+
+        return $this->year !== null && $this->year >= $now - 1 && $this->year <= $now + 2 ? $this->year : $now;
+    }
+
+    /** The years to choose from: last year to two years ahead. */
+    private static function years(): array
+    {
+        $now = (int) ChristmasCalendar::now()->format('Y');
+        $years = [];
+        foreach (range($now - 1, $now + 2) as $y) {
+            $years[$y] = $y . ($y === $now ? ' (this year)' : ($y < $now ? ' (looking back)' : ''));
+        }
+
+        return $years;
+    }
+
+    /** Doors of this year and later can be changed; last year's are kept as they were. */
+    private function editable(): bool
+    {
+        return self::canEdit() && $this->year() >= (int) ChristmasCalendar::now()->format('Y');
+    }
+
     public static function canAccess(): bool
     {
         return (bool) Auth::user()?->hasPermission('admin.services.view');
@@ -99,13 +141,16 @@ class SeasonsCalendar extends Page implements HasTable
             ? 'On.'
             : 'Off: turn on "Christmas calendar" in Extensions → Paywarr Seasons.';
         $rules = ChristmasCalendar::rules();
-        $t = Calendar::totals(ChristmasCalendar::plan());
-        $year = (int) ChristmasCalendar::now()->format('Y');
+        $year = $this->year();
+        $plan = ChristmasCalendar::plan($year);
+        $t = Calendar::totals($plan);
         $people = ChristmasCalendar::openedCounts($year)['people'];
+        $now = (int) ChristmasCalendar::now()->format('Y');
+        $own = in_array($year, ChristmasCalendar::planYears(), true);
+        $odds = Calendar::odds($plan, $rules);
 
-        $odds = Calendar::odds(ChristmasCalendar::plan(), $rules);
-
-        return $state . ' Who opens doors: ' . self::whoText($rules) . '. Door N opens on December N'
+        return $state . ' The plan for ' . $year . ($year === $now ? ' (this year)' : ($year > $now ? ': customers see it from December 1, ' . $year : ', as it was')) . ', '
+            . ($own ? 'its own.' : 'carried on from an earlier year (or the ready plan) until a door is changed or a plan is copied.') . ' Who opens doors: ' . self::whoText($rules) . '. Door N opens on December N'
             . ($rules['catch_up'] ? ', and missed doors stay open until December 31' : ' and closes when the day is over (missed doors are gone)') . ' (the shop\'s time zone). '
             . 'The odds customers see: ' . implode(', ', array_map(fn ($key, $name) => $name . ' ' . $odds[$key] . '%', array_keys(Calendar::RARITIES), Calendar::RARITIES))
             . ($rules['eve_rare'] ? '; door 24 draws only Rare or better' : '') . '. '
@@ -166,34 +211,106 @@ class SeasonsCalendar extends Page implements HasTable
                 ->modalHeading('Who and which gifts')
                 ->modalSubmitActionLabel('Save')
                 ->action(function (array $data) {
+                    abort_unless(self::canEdit(), 403);
                     ChristmasCalendar::saveRules($data);
                     Notification::make()->title('Saved')->success()->send();
                     $this->resetTable();
                 }),
+            Action::make('year')->label(fn () => 'Year: ' . $this->year())->icon('ri-calendar-line')->color('gray')
+                ->fillForm(fn () => ['year' => $this->year()])
+                ->schema([Select::make('year')->label('Show the plan for')->options(fn () => self::years())->required()
+                    ->helperText('Next year\'s plan can be made ready now; customers see it from December 1 that year.')])
+                ->modalSubmitActionLabel('Show')
+                ->action(function (array $data) {
+                    $this->year = isset(self::years()[(int) $data['year']]) ? (int) $data['year'] : null;
+                    $this->previewDay = null;
+                    $this->resetTable();
+                }),
+            Action::make('copy')->label('Copy a plan')->icon('ri-file-copy-line')->color('gray')
+                ->visible(fn () => $this->editable())
+                ->schema([Select::make('from')->label(fn () => 'Copy into ' . $this->year() . ' the plan of')
+                    ->options(fn () => array_diff_key(self::years(), [$this->year() => 1]))->required()])
+                ->modalDescription('Every door of this year\'s plan gets the gift, text, picture and link of the other year\'s. Doors customers opened already keep what they got.')
+                ->modalSubmitActionLabel('Copy')
+                ->action(function (array $data) {
+                    abort_unless($this->editable() && isset(self::years()[(int) $data['from']]), 403);
+                    ChristmasCalendar::copyPlan((int) $data['from'], $this->year());
+                    Notification::make()->title('Copied')->success()->send();
+                    $this->resetTable();
+                }),
             Action::make('ready')->label('Use the ready plan')->icon('ri-refresh-line')->color('gray')
-                ->visible(fn () => self::canEdit())
+                ->visible(fn () => $this->editable())
                 ->requiresConfirmation()
-                ->modalDescription('Every door gets the gift and text of the ready plan again. Doors customers opened already keep what they got.')
+                ->modalDescription('Every door of this year\'s plan gets the gift and text of the ready plan again. Doors customers opened already keep what they got.')
                 ->action(function () {
-                    ChristmasCalendar::useReadyPlan();
+                    abort_unless($this->editable(), 403);
+                    ChristmasCalendar::useReadyPlan($this->year());
                     Notification::make()->title('The ready plan is back')->success()->send();
                     $this->resetTable();
+                }),
+            Action::make('preview')->label('Preview')->icon('ri-eye-line')->color('gray')
+                ->fillForm(fn () => ['day' => $this->previewDay ?? max(1, min(24, (int) ChristmasCalendar::now()->format('j')))])
+                ->schema([Select::make('day')->label('December')->options(array_combine(range(1, 31), range(1, 31)))->required()
+                    ->helperText('Which doors are open that day, and what one customer who opened every one of them can expect. Nothing is given.')])
+                ->modalSubmitActionLabel('Show')
+                ->action(function (array $data) {
+                    $day = (int) $data['day'];
+                    $this->previewDay = $day >= 1 && $day <= 31 ? $day : null;
+                }),
+            Action::make('gifts')->label('Customer\'s gifts')->icon('ri-user-search-line')->color('gray')
+                ->schema([TextInput::make('customer')->label('Customer')->placeholder('ID or email')->required()->maxLength(190)])
+                ->modalSubmitActionLabel('Show')
+                ->action(function (array $data) {
+                    $who = trim((string) $data['customer']);
+                    $user = ctype_digit($who) ? User::find((int) $who) : User::where('email', $who)->first();
+                    if ($user === null) {
+                        Notification::make()->title('No customer with that ID or email')->warning()->send();
+
+                        return;
+                    }
+                    $this->giftsFor = (int) $user->id;
+                }),
+            Action::make('hide')->label('Hide preview and gifts')->icon('ri-close-line')->color('gray')->link()
+                ->visible(fn () => $this->previewDay !== null || $this->giftsFor !== null)
+                ->action(function () {
+                    $this->previewDay = null;
+                    $this->giftsFor = null;
                 }),
         ];
     }
 
     public function content(Schema $schema): Schema
     {
-        return $schema->components([EmbeddedTable::make()]);
+        return $schema->components([
+            Section::make(fn () => 'Preview: December ' . $this->previewDay . ', ' . $this->year())
+                ->visible(fn () => $this->previewDay !== null)
+                ->schema([Html::make(fn () => new HtmlString(CalendarReport::preview(ChristmasCalendar::plan($this->year()), ChristmasCalendar::rules(), (int) $this->previewDay)))]),
+            Section::make(fn () => 'Customer\'s gifts in ' . $this->year())
+                ->visible(fn () => $this->giftsFor !== null)
+                ->schema([Html::make(fn () => new HtmlString($this->giftsHtml()))]),
+            EmbeddedTable::make(),
+        ]);
+    }
+
+    /** What the chosen customer got this year, when, on which subscription, the discount, and where it is all kept. */
+    private function giftsHtml(): string
+    {
+        $user = $this->giftsFor !== null ? User::find($this->giftsFor) : null;
+        if ($user === null) {
+            return '<p>The customer is gone.</p>';
+        }
+        $year = $this->year();
+
+        return CalendarReport::gifts($user, $year, ChristmasCalendar::opened($user, $year), ChristmasCalendar::discountStatus($user));
     }
 
     public function table(Table $table): Table
     {
         return $table
             ->records(function () {
-                $counts = ChristmasCalendar::openedCounts((int) ChristmasCalendar::now()->format('Y'))['doors'];
+                $counts = ChristmasCalendar::openedCounts($this->year())['doors'];
                 $rows = [];
-                foreach (ChristmasCalendar::plan() as $day => $door) {
+                foreach (ChristmasCalendar::plan($this->year()) as $day => $door) {
                     $rows['d' . $day] = $door + ['day' => $day, 'opened' => $counts[$day] ?? 0];
                 }
 
@@ -202,7 +319,7 @@ class SeasonsCalendar extends Page implements HasTable
             ->paginated(false)
             ->columns([
                 TextColumn::make('day')->label('Door'),
-                TextColumn::make('type')->label('Gift')->state(fn (array $record) => self::giftText($record))->badge()
+                TextColumn::make('type')->label('Gift')->state(fn (array $record) => CalendarReport::giftText($record, ChristmasCalendar::rules()['off']))->badge()
                     ->color(fn (array $record) => in_array($record['type'], ChristmasCalendar::rules()['off'], true) ? 'gray'
                         : match ($record['type']) { 'days' => 'success', 'requests' => 'info', 'discount' => 'warning', 'friend', 'code' => 'primary', 'surprise' => 'danger', default => 'gray' }),
                 TextColumn::make('text')->label('Text the customer sees')->wrap(),
@@ -210,7 +327,7 @@ class SeasonsCalendar extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('edit')->label('Edit')->icon('ri-pencil-line')
-                    ->visible(fn () => self::canEdit())
+                    ->visible(fn () => $this->editable())
                     ->fillForm(fn (array $record) => array_intersect_key($record, array_flip(['type', 'amount', 'rarity', 'text', 'choices', 'image', 'link', 'link_text']))
                         + ['choices' => [['type' => 'days', 'amount' => 1, 'weight' => 70], ['type' => 'requests', 'amount' => 2, 'weight' => 30]]])
                     ->schema([
@@ -236,11 +353,12 @@ class SeasonsCalendar extends Page implements HasTable
                         TextInput::make('link_text')->label('Text on the link')->maxLength(60)->placeholder('Open')
                             ->visible(fn ($get) => trim((string) $get('link')) !== ''),
                     ])
-                    ->modalHeading(fn (array $record) => 'Door ' . $record['day'])
+                    ->modalHeading(fn (array $record) => 'Door ' . $record['day'] . ', ' . $this->year())
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $record, array $data) {
+                        abort_unless($this->editable(), 403);
                         try {
-                            ChristmasCalendar::saveDoor((int) $record['day'], self::doorFromForm($data));
+                            ChristmasCalendar::saveDoor((int) $record['day'], self::doorFromForm($data), $this->year());
                             Notification::make()->title('Saved')->success()->send();
                         } catch (Throwable $e) {
                             Notification::make()->title('Not saved')->body('Check the gift, the amounts and the link (http or https).')->danger()->send();
@@ -279,32 +397,5 @@ class SeasonsCalendar extends Page implements HasTable
 
         return ['type' => (string) ($data['type'] ?? ''), 'amount' => (int) ($data['amount'] ?? 0), 'rarity' => (string) ($data['rarity'] ?? ''), 'text' => (string) ($data['text'] ?? ''),
             'choices' => $choices, 'image' => is_string($image) ? $image : '', 'link' => (string) ($data['link'] ?? ''), 'link_text' => (string) ($data['link_text'] ?? '')];
-    }
-
-    private static function giftText(array $door): string
-    {
-        $text = self::oneGift($door);
-        if ($door['type'] === 'surprise') {
-            $total = array_sum(array_column($door['choices'] ?? [], 'weight')) ?: 1;
-            $text = 'Surprise: ' . implode(' / ', array_map(fn ($c) => self::oneGift($c) . ' (' . round($c['weight'] * 100 / $total) . '%, ' . Calendar::RARITIES[Calendar::rarity($c)] . ')', $door['choices'] ?? []));
-        } else {
-            $text .= ' · ' . Calendar::RARITIES[Calendar::rarity($door)];
-        }
-        $extras = array_filter([isset($door['image']) ? 'picture' : null, isset($door['link']) ? 'link' : null]);
-        $off = in_array($door['type'], ChristmasCalendar::rules()['off'], true) ? ' (off: greeting only)' : '';
-
-        return $text . $off . ($extras ? ' + ' . implode(' and ', $extras) : '');
-    }
-
-    private static function oneGift(array $gift): string
-    {
-        return match ($gift['type']) {
-            'days' => $gift['amount'] . ' free day(s)',
-            'requests' => $gift['amount'] . ' free request(s)',
-            'discount' => $gift['amount'] . '% off the next invoice',
-            'friend' => 'Friend code, ' . $gift['amount'] . '% off',
-            'code' => 'Code for the customer, ' . $gift['amount'] . '% off',
-            default => 'Greeting only',
-        };
     }
 }

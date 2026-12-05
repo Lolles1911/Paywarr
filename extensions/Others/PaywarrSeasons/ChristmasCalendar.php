@@ -27,7 +27,8 @@ use Throwable;
  * access and gift cards, only some products, or everyone with an account.
  *
  * Stored in Paymenter's properties table:
- *   the plan              model "paywarr-seasons" 0, key "calendar-plan"
+ *   the plan of a year    model "paywarr-seasons" 0, key "calendar-plan-<year>"
+ *                         ("calendar-plan": the plan from before plans per year)
  *   who and which gifts   model "paywarr-seasons" 0, key "calendar-rules"
  *   doors a customer opened  on the user, key "seasons_calendar_<year>"
  *   a discount            on the user, key "seasons_calendar_discount"
@@ -107,21 +108,51 @@ class ChristmasCalendar
 
     /* ---------------- stored ---------------- */
 
-    /** @return array<int, array<string, mixed>> */
-    public static function plan(): array
+    /**
+     * The plan of a year (this year by default): its own, else the newest
+     * earlier year's, else the plan from before plans per year, else the
+     * ready plan. So a plan carries on into the next December until that
+     * year gets its own.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function plan(?int $year = null): array
     {
-        return Calendar::plan(self::storeGet(self::PLAN_KEY));
+        $year ??= (int) self::now()->format('Y');
+        $years = array_filter(self::planYears(), fn (int $y) => $y <= $year);
+
+        return Calendar::plan(self::storeGet($years ? self::PLAN_KEY . '-' . max($years) : self::PLAN_KEY));
     }
 
-    /** Saves one door; null for every door puts the ready plan back. */
-    public static function saveDoor(int $day, array $door): void
+    /** The years with a plan of their own. @return int[] */
+    public static function planYears(): array
+    {
+        try {
+            $keys = Property::where('model_type', 'paywarr-seasons')->where('model_id', 0)->where('key', 'like', self::PLAN_KEY . '-%')->pluck('key')->all();
+        } catch (Throwable $e) {
+            return [];
+        }
+        $years = array_map(fn ($key) => (int) substr((string) $key, strlen(self::PLAN_KEY) + 1), $keys);
+
+        return array_values(array_filter($years, fn (int $y) => $y >= 2000 && $y <= 2100));
+    }
+
+    /** Saves one door of a year's plan (this year by default). */
+    public static function saveDoor(int $day, array $door, ?int $year = null): void
     {
         if (!isset(Calendar::READY_PLAN[$day]) || !Calendar::valid($door)) {
             throw new \InvalidArgumentException('Not a valid door.');
         }
-        $plan = self::plan();
+        $year ??= (int) self::now()->format('Y');
+        $plan = self::plan($year);
         $plan[$day] = Calendar::clean($door);
-        self::storePut(self::PLAN_KEY, $plan);
+        self::storePut(self::PLAN_KEY . '-' . $year, $plan);
+    }
+
+    /** A year's plan becomes a copy of another year's (or the ready plan, with $from null). */
+    public static function copyPlan(?int $from, int $to): void
+    {
+        self::storePut(self::PLAN_KEY . '-' . $to, $from === null ? Calendar::plan(null) : self::plan($from));
     }
 
     /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool} */
@@ -135,9 +166,10 @@ class ChristmasCalendar
         self::storePut(self::RULES_KEY, Calendar::rules($rules));
     }
 
-    public static function useReadyPlan(): void
+    /** A year's plan (this year by default) is the ready plan again. */
+    public static function useReadyPlan(?int $year = null): void
     {
-        Property::where('model_type', 'paywarr-seasons')->where('model_id', 0)->where('key', self::PLAN_KEY)->delete();
+        self::copyPlan(null, $year ?? (int) self::now()->format('Y'));
     }
 
     /** The doors a customer opened in a year: day => what they got. */
@@ -341,7 +373,7 @@ class ChristmasCalendar
             if ($service === null && !$rules['everyone']) {
                 throw new CalendarRefused('subscribers');
             }
-            $door = self::plan()[$day];
+            $door = self::plan($year)[$day];
             $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
             $got = self::give($user, $service, $gift, $now->getTimestamp());
             if ($gift['type'] === 'note' && $door['type'] !== 'note') {
@@ -500,7 +532,7 @@ class ChristmasCalendar
         $refused = (string) request()->query('refused', '');
         $error = $refused !== '' ? self::refusal($refused, (int) request()->query('door', 0)) : '';
         $imageUrl = fn (string $path) => Storage::disk('public')->url($path);
-        $plan = self::plan();
+        $plan = self::plan((int) $now->format('Y'));
         $e = fn ($v) => e((string) $v);
         $discount = self::pendingDiscount($user);
         $side = self::countdown($now)

@@ -8,8 +8,10 @@ require __DIR__ . '/shims.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaywarrSeasons.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
 
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 
@@ -252,6 +254,27 @@ ok(str_contains($html, 'id="xc-door-4" class="xc-door xc-today xc-ready"') && st
 ok(str_contains($html, 'id="xc-door-9" class="xc-door xc-shut"') && str_contains($html, '🔒 9 Dec'), 'a locked door shows its date in text, not only on hover');
 $won = ChristmasCalendar::winnings([5 => ['type' => 'friend', 'amount' => 25, 'code' => 'XMAS-AB"C', 'got' => 'A code']]);
 ok(str_contains($won, 'data-xc-copy="XMAS-AB&quot;C"') && str_contains($won, '>Copy code</button>') && str_contains($won, 'role="status"'), 'a code has a copy button, escaped, and the result is announced');
+
+// What one customer can expect by a December day, for the admin's preview.
+$est = Calendar::estimate($ready, Calendar::DEFAULT_RULES, 4);
+same(['doors' => 4, 'days' => 1.0, 'requests' => 2.0, 'discounts' => 1.0, 'best_discount' => 10, 'friend' => 0.0, 'code' => 0.0, 'greetings' => 1.0], $est, 'by December 4 with the ready plan');
+$est = Calendar::estimate($ready, Calendar::DEFAULT_RULES, 31);
+same([24, 14.3, 17.9, 4.0, 25, 3.0, 1.0], [$est['doors'], $est['days'], $est['requests'], $est['discounts'], $est['best_discount'], $est['friend'], $est['code']], 'all 24 doors, door 21 a surprise by its odds');
+same(0, Calendar::estimate($ready, ['off' => ['discount']] + Calendar::DEFAULT_RULES, 31)['best_discount'], 'a gift that is off is not expected');
+same(0.0, Calendar::estimate($ready, Calendar::DEFAULT_RULES, 31, false)['days'], 'without a subscription: no free days');
+$preview = CalendarReport::preview($ready, Calendar::DEFAULT_RULES, 4);
+ok(str_contains($preview, 'customers can open doors 1 to 4') && str_contains($preview, 'up to 10%') && substr_count($preview, '<li ') === 4, 'the preview of December 4');
+ok(str_contains(CalendarReport::preview($ready, ['catch_up' => false] + Calendar::DEFAULT_RULES, 4), 'door 4 only'), 'the preview without missed doors');
+
+// A customer's gifts, for the admin.
+$gifts = CalendarReport::gifts((object) ['id' => 7, 'first_name' => 'Ann', 'last_name' => '<b>', 'email' => 'ann@example.com'], 2026,
+    [5 => ['type' => 'friend', 'amount' => 25, 'code' => 'XMAS-<X>', 'got' => 'A code <i>', 'at' => 1796457600, 'service_id' => 12], 1 => ['type' => 'days', 'amount' => 1, 'text' => 'Old door']],
+    ['percent' => 15, 'until' => 1801000000, 'state' => 'used', 'used_at' => 1796500000, 'invoice_id' => 44]);
+ok(str_contains($gifts, 'Ann &lt;b&gt;') && str_contains($gifts, 'XMAS-&lt;X&gt;') && str_contains($gifts, 'A code &lt;i&gt;') && !str_contains($gifts, '<i>'), 'the customer\'s gifts are escaped');
+ok(str_contains($gifts, '#12') && str_contains($gifts, '15% used on invoice #44') && str_contains($gifts, 'seasons_calendar_2026'), 'with the subscription, the used discount and where it is kept');
+ok(str_contains($gifts, 'Old door') && str_contains($gifts, '<td style="text-align:left;padding:.3rem .9rem .3rem 0;vertical-align:top">–</td></tr>'), 'a door from before 1.6: no time or subscription');
+ok(str_contains(CalendarReport::gifts((object) ['id' => 7, 'email' => ''], 2026, [], null), 'none'), 'no doors and no discount');
+same('7 free day(s) · Epic (off: greeting only)', CalendarReport::giftText(['type' => 'days', 'amount' => 7], ['days']), 'a door whose gift is off says so');
 
 same('Door 7 opens on December 7.', PaywarrSeasons::t('Door :day opens on December :day.', ['day' => 7]), 'texts take values');
 same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the longer name is replaced first');

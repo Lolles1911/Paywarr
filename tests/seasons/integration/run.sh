@@ -6,7 +6,8 @@
 #   - a failure between the gift and the door's record keeps neither;
 #   - a door's discount goes on a renewal line once: not when the invoice is
 #     rolled back, not on a line made outside a transaction, once when two
-#     renewals are made at the same time, and on Paymenter's own daily run.
+#     renewals are made at the same time, and on Paymenter's own daily run;
+#   - each year has its own plan, and the plan from before carries on.
 #
 #   bash tests/seasons/integration/run.sh [image]   (default ghcr.io/lolles1911/paywarr:latest)
 #
@@ -129,6 +130,11 @@ now="$(state)"
 jq -e '.pending_lines[0].text | contains("Christmas calendar: -15%")' <<<"$now" >/dev/null || fail "the line should say why it is cheaper: $now"
 [ "$(jq -r '.discount.state' <<<"$now")" = used ] && [ "$(jq -r '.discount.invoice_id' <<<"$now")" = "$(jq -r '.pending_lines[0].invoice' <<<"$now")" ] || fail "the discount should be used on that invoice: $now"
 pass "Paymenter's daily run: the renewal is 15% cheaper, the discount used on it"
+
+echo "Plans per year"
+failed="$(it plan.php)"
+[ "$failed" = '[]' ] || fail "plans per year: $failed"
+pass "the old plan carries on, next year's is made ready apart, copied and reset per year"
 
 if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR\|discount not given" | grep -v "api.paymenter.org\|cURL error\|Could not resolve" | sed -n '1,5p' | grep .; then
   fail "errors in Paymenter's log (above)"
