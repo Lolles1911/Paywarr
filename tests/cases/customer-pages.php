@@ -926,3 +926,11 @@ test('dashboard: requests left in words; the old My page leads to the dashboard;
     $dashboard = file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/dashboard.blade.php');
     ok(strpos($dashboard, "hook('pages.dashboard.paywarr')") < strpos($dashboard, 'livewire:invoices.widget'), 'Paywarr first, the account at the bottom');
 });
+test('dashboard: staff get "Open admin" at the top, customers never', function () {
+    $ext = (new ReflectionClass(\Paymenter\Extensions\Servers\Wizarr\Wizarr::class))->newInstanceWithoutConstructor();
+    $bar = fn ($user) => (new ReflectionMethod($ext, 'dashboardStaffBar'))->invoke($ext, $user);
+    same('', $bar((object) ['id' => 1, 'role_id' => null]), 'a customer: nothing');
+    same('', $bar((object) ['id' => 1]), 'no role at all: nothing');
+    $html = $bar((object) ['id' => 2, 'role_id' => 1]);
+    ok(str_contains($html, 'Open admin') && str_contains($html, '/admin'), 'staff: a button into admin');
+});

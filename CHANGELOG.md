@@ -3,6 +3,12 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.20.1 (2026-12-05)
+
+- **Open admin** at the top of the dashboard for staff (anyone with an admin
+  role), now that the logo and signing in lead to the dashboard. Customers
+  never see it.
+
 ## 2.20.0 (2026-12-05)
 
 - **One home for customers: the dashboard.** My <site name> and the dashboard
