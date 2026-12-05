@@ -18,8 +18,8 @@ from the stylesheet. The theme's own pages:
 - **Front page:** the headline, "How to get started" in three steps, and the
   subscriptions as tiles.
 - **Shop:** the category page, the product page, the checkout and the cart.
-- **Client area:** the dashboard (with Paywarr's requests and its other
-  sections), services, invoices, tickets and the account page, with the
+- **Client area:** the dashboard (Paywarr's customer home on top, the
+  account compact below; the logo opens it for signed-in customers), services, invoices, tickets and the account page, with the
   member card in the side menu.
 - **Sign-in pages:** sign in and register. The register page has the
   `auth.register` hook for "Create an account with Discord", and the front

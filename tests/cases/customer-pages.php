@@ -888,3 +888,41 @@ test('CSV: a header and rows Excel opens (UTF-8, semicolons, quotes)', function 
     $text = \Paymenter\Extensions\Servers\Wizarr\Admin\Csv::text(['Name', 'Note'], [['Ølgod', 'a; b'], ['x', ['y', 'z']]]);
     same("\xEF\xBB\xBFName;Note\nØlgod;\"a; b\"\nx;\"y, z\"\n", $text, 'as Excel reads it');
 });
+test('dashboard: what needs doing, most urgent first, only the customer\'s own', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $now = strtotime('2026-12-05 12:00:00');
+    $prop = fn (string $k, string $v) => (object) ['key' => $k, 'value' => $v];
+    $svc = fn (int $id, string $status, string $created, array $props = []) => (object) ['id' => $id, 'status' => $status, 'created_at' => $created,
+        'product' => (object) ['name' => 'Plan ' . $id], 'properties' => $props];
+    $invoices = [['number' => '7', 'total' => '69,00 kr', 'due_at' => $now - 3 * 86400, 'url' => '/invoices/7'],
+        ['number' => '8', 'total' => '69,00 kr', 'due_at' => $now + 2 * 86400, 'url' => '/invoices/8']];
+    $services = [
+        $svc(1, 'active', '2024-12-05 09:00:00'),
+        $svc(2, 'suspended', '2026-06-01 09:00:00'),
+        $svc(3, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 36 * 3600))]),
+        $svc(4, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 10 * 86400))]),
+        $svc(5, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 86400)), $prop('trial_converted_to', '9')]),
+    ];
+    $actions = $W::dashboardActions(null, $services, $invoices, $now);
+    same(['danger', 'warning', 'warning', 'warning', 'party'], array_column($actions, 3), 'overdue invoice, waiting invoice, paused, trial ending, anniversary');
+    ok(str_contains($actions[0][1], 'overdue') && $actions[0][2][1] === '/invoices/7', 'the overdue invoice with its own link');
+    ok(str_contains($actions[3][1], 'Plan 3') && str_contains($actions[3][1], '2 days'), 'only the trial that ends within 3 days: ' . $actions[3][1]);
+    ok(str_contains($actions[4][1], '2 years'), 'two years since the first subscription, today');
+    same([], $W::dashboardActions(null, [$svc(1, 'active', '2026-01-01 09:00:00')], [], $now), 'nothing to do: no banner');
+});
+test('dashboard: requests left in words; the old My page leads to the dashboard; shown once per page', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same(['Unlimited requests'], $W::requestsLeftTexts(['unlimited' => true]), 'unlimited');
+    same(['Movie requests left: 2', 'Show requests left: 1'], $W::requestsLeftTexts(['parts' => [['label' => 'movies', 'remaining' => 2], ['label' => 'tv', 'remaining' => 1]]]), 'per part');
+    same([], $W::requestsLeftTexts(null), 'no quota');
+    $code = file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/Concerns/Dashboard.php');
+    ok(str_contains($code, "self::\$dashboardShown || !Auth::check()"), 'shown once, and only signed in');
+    ok(str_contains($code, "'Cache-Control' => 'private, no-store'"), 'the fetched part is never kept by a browser or proxy');
+    $routes = file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/routes.php');
+    ok(preg_match('~dashboard/more.*\n.*\[\'web\', \'auth\', \'throttle:30,1\'\]~', $routes) === 1, 'the fetched part needs a signed-in customer');
+    foreach (['navigation/index', 'navigation/footer'] as $view) {
+        ok(str_contains(file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/components/' . $view . '.blade.php'), "auth()->check() ? route('dashboard') : route('home')"), $view . ': the logo leads to the dashboard when signed in');
+    }
+    $dashboard = file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/dashboard.blade.php');
+    ok(strpos($dashboard, "hook('pages.dashboard.paywarr')") < strpos($dashboard, 'livewire:invoices.widget'), 'Paywarr first, the account at the bottom');
+});

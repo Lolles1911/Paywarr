@@ -34,6 +34,7 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $expected = [
         'GET paywarr/invitations/{code} extensions.wizarr.public-invite',
         'POST paywarr/invitations/{code} extensions.wizarr.public-invite.submit',
+        'GET paywarr/dashboard/more extensions.wizarr.dashboard.more',
         'GET paywarr/discord extensions.wizarr.discord',
         'GET paywarr/discord/connect extensions.wizarr.discord.connect',
         'POST paywarr/discord/disconnect extensions.wizarr.discord.disconnect',
