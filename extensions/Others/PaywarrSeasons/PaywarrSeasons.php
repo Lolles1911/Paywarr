@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Throwable;
 
 /**
@@ -20,7 +21,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr Seasons',
     description: 'Seasonal effects on every page: snow, autumn leaves, Halloween, New Year and more. Automatic by date, or chosen. And a Christmas calendar for subscribers.',
-    version: '1.5.0',
+    version: '1.6.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -39,7 +40,12 @@ class PaywarrSeasons extends Extension
         'christmas' => 'Christmas: snow and stars',
     ];
 
+    /** Pages where money is handled: "Everywhere except paying" leaves these quiet. */
+    public const BILLING_ROUTES = ['cart', 'products.checkout', 'invoices', 'invoices.show', 'account.credits', 'account.payment-methods', 'services.upgrade'];
+
     private static array $translations = [];
+
+    private static ?string $scriptVersion = null;
 
     public function getConfig($values = [])
     {
@@ -71,6 +77,18 @@ class PaywarrSeasons extends Extension
                     ['value' => 'lots', 'label' => 'Lots'],
                 ],
                 'description' => 'How many flakes, leaves or hearts. Fewer on a phone.',
+            ],
+            [
+                'name' => 'pages',
+                'label' => 'Pages',
+                'type' => 'select',
+                'default' => 'all',
+                'options' => [
+                    ['value' => 'all', 'label' => 'Every page'],
+                    ['value' => 'no_billing', 'label' => 'Every page except paying (cart, checkout, invoices, credit, payment methods, upgrades)'],
+                    ['value' => 'home', 'label' => 'The front page only'],
+                ],
+                'description' => 'Where the effect shows. Visitors can still turn it off, and those who ask their device for less motion never see it.',
             ],
             [
                 'name' => 'pile',
@@ -105,6 +123,8 @@ class PaywarrSeasons extends Extension
 
     public function boot()
     {
+        // The script as its own file: the browser keeps it, and a new version has a new address.
+        Route::get('/paywarr-seasons/{version}/seasons.js', [self::class, 'script'])->where('version', '[a-f0-9]{16}')->name('paywarr-seasons.script');
         Event::listen('footer', fn () => $this->footer());
         ChristmasCalendar::register($this);
     }
@@ -189,15 +209,41 @@ class PaywarrSeasons extends Extension
         return $this->effectFor($now);
     }
 
-    /** The footer hook: the settings and the script, on every page. */
+    /** The footer hook: the settings and the script, on the pages chosen. */
     public function footer(): array
     {
         $effect = $this->currentEffect();
-        if ($effect === '') {
+        if ($effect === '' || !self::showsOn((string) ($this->config('pages') ?: 'all'), (string) (request()->route()?->getName() ?? ''))) {
             return [];
         }
 
         return ['view' => $this->html($effect)];
+    }
+
+    /** Whether the effect shows on the page with this route name, for the "Pages" setting. */
+    public static function showsOn(string $pages, string $route): bool
+    {
+        return match ($pages) {
+            'home' => $route === 'home',
+            'no_billing' => !in_array($route, self::BILLING_ROUTES, true),
+            default => true,
+        };
+    }
+
+    /** The script's version: the start of its SHA-256, so its address changes when it does. */
+    public static function scriptVersion(): string
+    {
+        return self::$scriptVersion ??= substr((string) hash_file('sha256', __DIR__ . '/seasons.js'), 0, 16);
+    }
+
+    /** GET /paywarr-seasons/{version}/seasons.js: kept a year; an old version gets today's, kept briefly. */
+    public static function script(string $version)
+    {
+        return response((string) file_get_contents(__DIR__ . '/seasons.js'), 200, [
+            'Content-Type' => 'application/javascript; charset=utf-8',
+            'Cache-Control' => hash_equals(self::scriptVersion(), $version) ? 'public, max-age=31536000, immutable' : 'public, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function html(string $effect): string
@@ -212,9 +258,11 @@ class PaywarrSeasons extends Extension
             'labels' => ['off' => self::t('Turn seasonal effects off'), 'on' => self::t('Turn seasonal effects on')],
         ];
         $json = json_encode($settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
-        $script = (string) file_get_contents(__DIR__ . '/seasons.js');
+        $src = function_exists('route') ? route('paywarr-seasons.script', ['version' => self::scriptVersion()], false) : '/paywarr-seasons/' . self::scriptVersion() . '/seasons.js';
 
-        return '<script>window.PaywarrSeasons = ' . $json . ';</script><script>' . $script . '</script>';
+        // The marker tells the script this page wants the effect (a page without it, reached by wire:navigate, stops it).
+        return '<span hidden data-paywarr-seasons></span><script>window.PaywarrSeasons = ' . $json . ';</script>'
+            . '<script src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '"></script>';
     }
 
     /** A text in the visitor's language (lang/<locale>.json), English otherwise; :name is replaced. */

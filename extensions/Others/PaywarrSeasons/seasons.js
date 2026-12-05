@@ -10,8 +10,9 @@
  * Every particle has a depth: near ones are bigger and faster, and when the
  * page scrolls they move with it (the near ones more), so the effect sits in
  * the page instead of on the glass.
- * Runs once per page load; with Livewire's wire:navigate the script runs
- * again on every page and only re-attaches what the new page dropped.
+ * Loaded as its own file (kept by the browser). With Livewire's
+ * wire:navigate it re-attaches what the new page dropped, and stops on a
+ * page without the effect (no [data-paywarr-seasons] marker).
  * Visitors who ask their device for less motion see nothing.
  */
 (() => {
@@ -810,7 +811,7 @@
     }
 
     function start() {
-        if (raf || reduce.matches || isOff() || !MAKERS[S.cfg.effect]) return;
+        if (raf || !canvas || !canvas.isConnected || reduce.matches || isOff() || !MAKERS[S.cfg.effect]) return;
         reset();
         last = 0;
         scrollY = window.scrollY;
@@ -834,6 +835,14 @@
     }
 
     S.ensure = () => {
+        if (!document.querySelector('[data-paywarr-seasons]')) {
+            // This page has no effect (another page, or turned off): nothing runs.
+            stop();
+            canvas?.remove();
+            button?.remove();
+            return;
+        }
+        S.cfg = window.PaywarrSeasons || S.cfg;
         if (!canvas || !canvas.isConnected) {
             canvas = document.createElement('canvas');
             canvas.setAttribute('aria-hidden', 'true');
@@ -867,6 +876,14 @@
         resize();
         if (raf) reset();
     });
-    reduce.addEventListener?.('change', () => (reduce.matches ? stop() : start()));
+    reduce.addEventListener?.('change', () => {
+        if (reduce.matches) {
+            stop();
+            button?.remove();
+        } else {
+            S.ensure();
+        }
+    });
+    document.addEventListener('livewire:navigated', () => S.ensure());
     S.ensure();
 })();

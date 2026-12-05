@@ -378,6 +378,58 @@ class Calendar
     }
 
     /**
+     * What one customer can expect from doors 1 to $upTo (the doors open by
+     * December $upTo, all opened): a surprise by its weights, a gift that is
+     * off (or needs a subscription the customer doesn't have) as a greeting,
+     * door 24 rare only where chosen. Discounts: the biggest is the one that
+     * counts (they are not added up), with how many doors give one.
+     *
+     * @return array{doors: int, days: float, requests: float, discounts: float, best_discount: int, friend: float, code: float, greetings: float}
+     */
+    public static function estimate(array $plan, array $rules, int $upTo, bool $subscriber = true): array
+    {
+        $sum = ['doors' => 0, 'days' => 0.0, 'requests' => 0.0, 'discounts' => 0.0, 'best_discount' => 0, 'friend' => 0.0, 'code' => 0.0, 'greetings' => 0.0];
+        $add = function (array $gift, float $chance) use (&$sum): void {
+            $amount = (int) ($gift['amount'] ?? 0);
+            match ((string) $gift['type']) {
+                'days' => $sum['days'] += $amount * $chance,
+                'requests' => $sum['requests'] += $amount * $chance,
+                'discount' => [$sum['discounts'] += $chance, $sum['best_discount'] = max($sum['best_discount'], $amount)],
+                'friend' => $sum['friend'] += $chance,
+                'code' => $sum['code'] += $chance,
+                default => $sum['greetings'] += $chance,
+            };
+        };
+        $off = $rules['off'] ?? [];
+        foreach ($plan as $day => $door) {
+            if ((int) $day > min(24, $upTo)) {
+                continue;
+            }
+            $sum['doors']++;
+            if ($door['type'] !== 'surprise') {
+                $add(self::pick($door, $off, $subscriber, fn () => 1), 1.0);
+
+                continue;
+            }
+            $choices = self::drawable($door, $off, $subscriber, (int) $day === 24 && !empty($rules['eve_rare']));
+            $total = array_sum(array_column($choices, 'weight'));
+            if ($total < 1) {
+                $add(['type' => 'note'], 1.0);
+
+                continue;
+            }
+            foreach ($choices as $choice) {
+                $add($choice, (int) $choice['weight'] / $total);
+            }
+        }
+        foreach (['days', 'requests', 'discounts', 'friend', 'code', 'greetings'] as $key) {
+            $sum[$key] = round($sum[$key], 1);
+        }
+
+        return $sum;
+    }
+
+    /**
      * The discount to keep when another one is opened: the larger, with the
      * later end if they are the same.
      *
@@ -392,6 +444,30 @@ class Calendar
         }
 
         return ['percent' => (int) $pending['percent'], 'until' => (int) $pending['until']];
+    }
+
+    /**
+     * Whether an invoice line may take a door's discount: a line for the
+     * customer's own Paywarr subscription, made inside a transaction (so the
+     * discount is marked used together with it), on a pending invoice of
+     * the same customer, and either the renewal (the subscription is active
+     * and the invoice is due the day it expires, as Paymenter's daily run
+     * makes it) or the first order (the subscription is still pending).
+     * Upgrades, lines added by hand and free lines are left alone.
+     *
+     * @param  array{in_transaction: bool, paywarr: bool, price: float, invoice_status: string, same_user: bool, service_status: string, due: string, expires: string}  $line
+     */
+    public static function discountLine(array $line): bool
+    {
+        if (!$line['in_transaction'] || !$line['paywarr'] || $line['price'] <= 0 || $line['invoice_status'] !== 'pending' || !$line['same_user']) {
+            return false;
+        }
+
+        return match ($line['service_status']) {
+            'active' => $line['due'] !== '' && $line['due'] === $line['expires'],
+            'pending' => true,
+            default => false,
+        };
     }
 
     /** A discount applied to a price: rounded to cents, never below 0. */

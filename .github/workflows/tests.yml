@@ -37,6 +37,9 @@ jobs:
           npx playwright install --with-deps chromium
           bash run.sh
 
+      - name: install.sh on a made-up Paymenter folder
+        run: bash tests/install-test.sh
+
       - name: Scripts parse
         run: |
           bash -n install.sh
@@ -45,6 +48,7 @@ jobs:
           php -l tools/seerr-check.php
           for f in $(find extensions/Others themes/paywarr -name '*.php'); do php -l "$f"; done
           node --check extensions/Others/PaywarrSeasons/seasons.js
+          node --check tests/seasons/integration/browser.cjs
           node -e 'JSON.parse(require("fs").readFileSync("public/paywarr/manifest.json")); console.log("manifest ok")'
 
   # Static analysis (PHPStan with Larastan), inside the Paymenter image the
@@ -60,3 +64,30 @@ jobs:
           v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
           [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$v" /src/tools/phpstan.sh --error-format=github
+
+  # The Christmas calendar in a real Paymenter (the public image with this
+  # checkout's Seasons and Paywarr), on MariaDB and on SQLite: doors opened at
+  # the same moment, a failure while opening, the discount on renewals, plans
+  # per year, and the customer's and admin's pages in Chromium.
+  seasons-integration:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        db: [mariadb, sqlite]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Playwright and Chromium
+        working-directory: tests/seasons/integration
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+
+      - name: Christmas calendar in Paymenter (${{ matrix.db }})
+        env:
+          DB: ${{ matrix.db }}
+        run: bash tests/seasons/integration/run.sh

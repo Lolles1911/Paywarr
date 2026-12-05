@@ -39,6 +39,9 @@ Dates follow the shop's time zone (Paymenter's own setting).
 - **Out of the way:** clicks go straight through, there are fewer particles on
   a phone, and visitors who ask their device for less motion never see it.
   A small button in the bottom left corner turns it off for that browser.
+  The script is a file of its own that the browser keeps (its address
+  changes with each new version), and it stops when Paymenter moves to a page
+  where the effect doesn't show.
 
 ## Settings
 
@@ -46,6 +49,7 @@ Dates follow the shop's time zone (Paymenter's own setting).
 |---|---|
 | **Effect** | *Automatic, by date*, *Off*, or one effect all year round |
 | **Amount** | Calm, Normal or Lots |
+| **Pages** | *Every page* (default), *Every page except paying* (cart, checkout, invoices, credit, payment methods, upgrades), or *The front page only* |
 | **Let it settle at the bottom** | Snow drifts and things that land and stay (on by default) |
 | **A waffle sweeps it up** | The waffle with the broom (on by default) |
 | **Christmas calendar** | A door a day in December for subscribers (off by default) → [Christmas calendar](christmas-calendar.md) |
@@ -54,6 +58,10 @@ Dates follow the shop's time zone (Paymenter's own setting).
 ## Moving from the separate Paywarr Seasons repo
 
 Nothing to do: the extension has the same folder and name, so its settings and
-the calendar's doors are kept. Its version goes on from 1.3.0.
+the calendar's doors are kept. Its version goes on from 1.3.0. Paywarr Seasons
+is only made here now: 1.6.0 (in Paywarr 2.25.0) has everything from the
+separate repo and more, so that repo and its image are no longer needed. A
+calendar plan from before stays and is used for every year until a year gets
+its own.
 
 [← Paywarr](../README.md)

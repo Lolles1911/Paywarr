@@ -8,8 +8,10 @@ require __DIR__ . '/shims.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaywarrSeasons.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
 
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 
@@ -75,7 +77,12 @@ $cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</scrip
 same([true, true], [$cfg['pile'], $cfg['sweeper']], 'settling and the sweeping waffle are on by default');
 $cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons(['pile' => '0', 'sweeper' => '0'])->html('winter')), true);
 same([false, false], [$cfg['pile'], $cfg['sweeper']], 'both can be turned off');
-ok(str_contains($html, 'requestAnimationFrame'), 'the script is on the page');
+ok(preg_match('#<script src="/paywarr-seasons/[a-f0-9]{16}/seasons\.js"></script>$#', $html) === 1 && !str_contains($html, 'requestAnimationFrame'), 'the script is its own file, with its version in the address');
+same(substr(hash_file('sha256', __DIR__ . '/../../extensions/Others/PaywarrSeasons/seasons.js'), 0, 16), PaywarrSeasons::scriptVersion(), 'the version follows the file');
+ok(str_starts_with($html, '<span hidden data-paywarr-seasons></span>'), 'the page carries the marker the script looks for');
+same([true, true, true], array_map(fn ($r) => PaywarrSeasons::showsOn('all', $r), ['home', 'cart', '']), 'every page');
+same([true, true, false, false, false, true], array_map(fn ($r) => PaywarrSeasons::showsOn('no_billing', $r), ['home', 'dashboard', 'cart', 'products.checkout', 'invoices.show', 'seasons.calendar']), 'every page except paying');
+same([true, false, false], array_map(fn ($r) => PaywarrSeasons::showsOn('home', $r), ['home', 'dashboard', '']), 'the front page only');
 same('normal', json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons(['amount' => '<x>'])->html('winter')), true)['amount'], 'an unknown amount is normal');
 same(true, json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter')), true)['toggle'], 'the visitor button is on by default');
 $GLOBALS['locale'] = 'da';
@@ -122,6 +129,24 @@ same(['percent' => 20, 'until' => $now + 9], Calendar::betterDiscount(['percent'
 same(['percent' => 25, 'until' => $now + 5], Calendar::betterDiscount(['percent' => 20, 'until' => $now + 9], 25, $now + 5, $now), 'a bigger one replaces it');
 same(['percent' => 10, 'until' => $now + 5], Calendar::betterDiscount(['percent' => 50, 'until' => $now - 1], 10, $now + 5, $now), 'an expired one is replaced');
 same([90.0, 0.0, 6.69, 99.99], [Calendar::discounted(100, 10), Calendar::discounted(10, 100), Calendar::discounted(9.99, 33), Calendar::discounted(99.99, 0)], 'a discounted price, in cents');
+
+// Which invoice lines take a door's discount.
+$line = ['in_transaction' => true, 'paywarr' => true, 'price' => 50.0, 'invoice_status' => 'pending', 'same_user' => true,
+    'service_status' => 'active', 'due' => '2027-01-05', 'expires' => '2027-01-05'];
+ok(Calendar::discountLine($line), 'the renewal: due the day the subscription runs out');
+ok(Calendar::discountLine(['service_status' => 'pending', 'due' => '2026-12-12', 'expires' => ''] + $line), 'the first order');
+foreach ([
+    'outside a transaction (could not be marked used with it)' => ['in_transaction' => false],
+    'another extension\'s product' => ['paywarr' => false],
+    'a free line' => ['price' => 0.0],
+    'a paid invoice' => ['invoice_status' => 'paid'],
+    'another customer\'s invoice' => ['same_user' => false],
+    'an upgrade or a line by hand (not due at the renewal)' => ['due' => '2026-12-20'],
+    'a suspended subscription' => ['service_status' => 'suspended'],
+    'an active subscription without a renewal date' => ['due' => '', 'expires' => ''],
+] as $what => $change) {
+    ok(!Calendar::discountLine($change + $line), 'no discount on ' . $what);
+}
 
 // The page with the doors.
 $url = fn (int $d) => '/christmas-calendar/open/' . $d;
@@ -222,6 +247,39 @@ same(100.0, round(array_sum(Calendar::odds($ready, Calendar::DEFAULT_RULES)), 0)
 same(4.2, Calendar::odds(array_fill(1, 23, ['type' => 'note', 'amount' => 0]) + [24 => $eve], ['eve_rare' => true] + Calendar::DEFAULT_RULES)['legendary'], 'door 24 rare only: its legendary gift counts fully');
 $box = ChristmasCalendar::oddsBox($odds, ['eve_rare' => true] + Calendar::DEFAULT_RULES);
 ok(str_contains($box, 'Legendary') && str_contains($box, 'Door 24 draws only Rare or better.'), 'the odds box');
+
+// Today's door, earlier ones and copying a code.
+$hero = ChristmasCalendar::hero([1 => ['type' => 'note']], $day('2026-12-04'), Calendar::DEFAULT_RULES);
+ok(str_contains($hero, 'href="#xc-door-4"') && str_contains($hero, '2 from earlier days'), 'December 4, door 1 open: a link to door 4, and doors 2 and 3 from earlier days');
+ok(!str_contains(ChristmasCalendar::hero([4 => ['type' => 'note']], $day('2026-12-04'), Calendar::DEFAULT_RULES), 'xc-door-4'), 'today\'s door opened: no link');
+ok(!str_contains(ChristmasCalendar::hero([], $day('2026-12-04'), Calendar::DEFAULT_RULES, false), 'xc-door-'), 'someone who cannot open doors: no link');
+ok(!str_contains(ChristmasCalendar::hero([], $day('2026-12-28'), Calendar::DEFAULT_RULES), 'xc-door-'), 'after the 24th: no link');
+$html = ChristmasCalendar::doors($ready, [], $day('2026-12-04'), true, null, $url, 't');
+ok(str_contains($html, 'id="xc-door-4" class="xc-door xc-today xc-ready"') && str_contains($html, 'id="xc-door-24"'), 'every door can be jumped to');
+ok(str_contains($html, 'id="xc-door-9" class="xc-door xc-shut"') && str_contains($html, '🔒 9 Dec'), 'a locked door shows its date in text, not only on hover');
+$won = ChristmasCalendar::winnings([5 => ['type' => 'friend', 'amount' => 25, 'code' => 'XMAS-AB"C', 'got' => 'A code']]);
+ok(str_contains($won, 'data-xc-copy="XMAS-AB&quot;C"') && str_contains($won, '>Copy code</button>') && str_contains($won, 'role="status"'), 'a code has a copy button, escaped, and the result is announced');
+
+// What one customer can expect by a December day, for the admin's preview.
+$est = Calendar::estimate($ready, Calendar::DEFAULT_RULES, 4);
+same(['doors' => 4, 'days' => 1.0, 'requests' => 2.0, 'discounts' => 1.0, 'best_discount' => 10, 'friend' => 0.0, 'code' => 0.0, 'greetings' => 1.0], $est, 'by December 4 with the ready plan');
+$est = Calendar::estimate($ready, Calendar::DEFAULT_RULES, 31);
+same([24, 14.3, 17.9, 4.0, 25, 3.0, 1.0], [$est['doors'], $est['days'], $est['requests'], $est['discounts'], $est['best_discount'], $est['friend'], $est['code']], 'all 24 doors, door 21 a surprise by its odds');
+same(0, Calendar::estimate($ready, ['off' => ['discount']] + Calendar::DEFAULT_RULES, 31)['best_discount'], 'a gift that is off is not expected');
+same(0.0, Calendar::estimate($ready, Calendar::DEFAULT_RULES, 31, false)['days'], 'without a subscription: no free days');
+$preview = CalendarReport::preview($ready, Calendar::DEFAULT_RULES, 4);
+ok(str_contains($preview, 'customers can open doors 1 to 4') && str_contains($preview, 'up to 10%') && substr_count($preview, '<li ') === 4, 'the preview of December 4');
+ok(str_contains(CalendarReport::preview($ready, ['catch_up' => false] + Calendar::DEFAULT_RULES, 4), 'door 4 only'), 'the preview without missed doors');
+
+// A customer's gifts, for the admin.
+$gifts = CalendarReport::gifts((object) ['id' => 7, 'first_name' => 'Ann', 'last_name' => '<b>', 'email' => 'ann@example.com'], 2026,
+    [5 => ['type' => 'friend', 'amount' => 25, 'code' => 'XMAS-<X>', 'got' => 'A code <i>', 'at' => 1796457600, 'service_id' => 12], 1 => ['type' => 'days', 'amount' => 1, 'text' => 'Old door']],
+    ['percent' => 15, 'until' => 1801000000, 'state' => 'used', 'used_at' => 1796500000, 'invoice_id' => 44]);
+ok(str_contains($gifts, 'Ann &lt;b&gt;') && str_contains($gifts, 'XMAS-&lt;X&gt;') && str_contains($gifts, 'A code &lt;i&gt;') && !str_contains($gifts, '<i>'), 'the customer\'s gifts are escaped');
+ok(str_contains($gifts, '#12') && str_contains($gifts, '15% used on invoice #44') && str_contains($gifts, 'seasons_calendar_2026'), 'with the subscription, the used discount and where it is kept');
+ok(str_contains($gifts, 'Old door') && str_contains($gifts, '<td style="text-align:left;padding:.3rem .9rem .3rem 0;vertical-align:top">–</td></tr>'), 'a door from before 1.6: no time or subscription');
+ok(str_contains(CalendarReport::gifts((object) ['id' => 7, 'email' => ''], 2026, [], null), 'none'), 'no doors and no discount');
+same('7 free day(s) · Epic (off: greeting only)', CalendarReport::giftText(['type' => 'days', 'amount' => 7], ['days']), 'a door whose gift is off says so');
 
 same('Door 7 opens on December 7.', PaywarrSeasons::t('Door :day opens on December :day.', ['day' => 7]), 'texts take values');
 same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the longer name is replaced first');

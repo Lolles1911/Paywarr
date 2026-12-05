@@ -928,7 +928,9 @@ trait Requests
         $list = array_values(array_filter($ext->extraRequestList(ExtensionHelper::getServiceProperties($target)), fn ($e) => (int) $e['until'] > $now));
         $list[] = ['n' => $n, 'until' => $now + max(1, $days) * 86400, 'from' => 0];
         $this->setProperty($target, self::PROP_EXTRA_REQUESTS, 'Extra requests', json_encode($list));
-        $ext->syncSeerrQuietly($target, 'active');
+        // Inside a transaction (the Christmas calendar opens a door in one), Seerr hears of it once it is saved.
+        $sync = fn () => $ext->syncSeerrQuietly($target, 'active');
+        $target->getConnection()->afterCommit($sync);
 
         return $target;
     }

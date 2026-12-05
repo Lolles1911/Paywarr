@@ -36,39 +36,69 @@ if [ ! -d "$EXTENSIONS/Gateways/Stripe" ]; then
   exit 1
 fi
 
-# The whole folder: PHP classes, routes.php, resources/views and lang.
-rm -rf "$TARGET"
-mkdir -p "$TARGET"
-cp -r "$SOURCE"/. "$TARGET"/
-# Match Paymenter's saved extension identifier for upgrades and Paywarr Stats.
-mv "$TARGET/Paywarr.php" "$TARGET/Wizarr.php"
+# One install at a time (where flock exists).
+if command -v flock >/dev/null 2>&1; then
+  exec 9<"$EXTENSIONS"
+  flock -w 120 9 || { echo "Another install is running. Try again when it is done." >&2; exit 1; }
+fi
 
-# Same owner as the extensions Paymenter put there itself.
-chown -R --reference="$EXTENSIONS/Gateways/Stripe" "$TARGET"
-chmod -R 755 "$TARGET"
+# place SOURCE TARGET OWNER [FROM:TO]: a copy of SOURCE at TARGET, owned like
+# OWNER, with file FROM renamed to TO. The copy is made beside TARGET (hidden,
+# so Paymenter does not see it) and swapped in when it is complete: stopped
+# half-way, the old TARGET is still there, or put back.
+STAGED=""
+SWAPPED_OLD=""
+SWAPPED_TARGET=""
+finish() {
+  if [ -n "$SWAPPED_OLD" ] && [ -e "$SWAPPED_OLD" ] && [ ! -e "$SWAPPED_TARGET" ]; then
+    mv -T "$SWAPPED_OLD" "$SWAPPED_TARGET" && echo "Stopped: the previous $SWAPPED_TARGET is back." >&2
+  fi
+  [ -z "$STAGED" ] || rm -rf "$STAGED"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+place() {
+  local source=$1 target=$2 owner=$3 rename=${4:-} dir
+  dir="$(dirname "$target")"
+  mkdir -p "$dir"
+  STAGED="$(mktemp -d "$dir/.paywarr-new.XXXXXX")"
+  cp -r "$source"/. "$STAGED"/
+  if [ -n "$rename" ]; then mv "$STAGED/${rename%%:*}" "$STAGED/${rename#*:}"; fi
+  chown -R --reference="$owner" "$STAGED"
+  chmod -R u=rwX,go=rX "$STAGED"
+  SWAPPED_TARGET="$target"
+  SWAPPED_OLD=""
+  if [ -e "$target" ]; then
+    SWAPPED_OLD="$dir/.paywarr-old.$$.$(basename "$target")"
+    rm -rf "$SWAPPED_OLD"
+    mv -T "$target" "$SWAPPED_OLD"
+  fi
+  mv -T "$STAGED" "$target"
+  STAGED=""
+  if [ -n "$SWAPPED_OLD" ]; then rm -rf "$SWAPPED_OLD"; fi
+  SWAPPED_OLD=""
+}
 
+# The whole folder: PHP classes, routes.php, resources/views and lang. Paywarr.php
+# becomes Wizarr.php: Paymenter's saved extension identifier for upgrades and Paywarr Stats.
+place "$SOURCE" "$TARGET" "$EXTENSIONS/Gateways/Stripe" Paywarr.php:Wizarr.php
 echo "Installed to $TARGET."
 
 # Paywarr Seasons (Admin → Extensions → Install Extension) and the Paywarr theme
 # (Admin → Settings → Theme), where this Paymenter has the folders for them.
 if [ -d "$EXTENSIONS/Others" ]; then
-  rm -rf "$EXTENSIONS/Others/PaywarrSeasons"
-  cp -r "$SOURCE_ROOT/extensions/Others/PaywarrSeasons" "$EXTENSIONS/Others/PaywarrSeasons"
-  chown -R --reference="$EXTENSIONS/Gateways/Stripe" "$EXTENSIONS/Others/PaywarrSeasons"
+  place "$SOURCE_ROOT/extensions/Others/PaywarrSeasons" "$EXTENSIONS/Others/PaywarrSeasons" "$EXTENSIONS/Gateways/Stripe"
   echo "Installed Paywarr Seasons to $EXTENSIONS/Others/PaywarrSeasons."
 fi
 if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
-  rm -rf "$PAYMENTER/themes/paywarr" "$PAYMENTER/public/paywarr"
-  cp -r "$SOURCE_ROOT/themes/paywarr" "$PAYMENTER/themes/paywarr"
-  cp -r "$SOURCE_ROOT/public/paywarr" "$PAYMENTER/public/paywarr"
-  chown -R --reference="$PAYMENTER/themes" "$PAYMENTER/themes/paywarr" "$PAYMENTER/public/paywarr"
+  place "$SOURCE_ROOT/themes/paywarr" "$PAYMENTER/themes/paywarr" "$PAYMENTER/themes"
+  place "$SOURCE_ROOT/public/paywarr" "$PAYMENTER/public/paywarr" "$PAYMENTER/themes"
   echo "Installed the Paywarr theme to $PAYMENTER/themes/paywarr."
 fi
 # Paywarr Admin Theme: the admin's look and scripts, the dashboard and the list tabs.
 if [ -d "$PAYMENTER/public" ]; then
-  rm -rf "$PAYMENTER/public/paywarr-admin"
-  cp -r "$SOURCE_ROOT/public/paywarr-admin" "$PAYMENTER/public/paywarr-admin"
-  chown -R --reference="$PAYMENTER/public" "$PAYMENTER/public/paywarr-admin"
+  place "$SOURCE_ROOT/public/paywarr-admin" "$PAYMENTER/public/paywarr-admin" "$PAYMENTER/public"
   sh "$SOURCE_ROOT/tools/paywarr-admin-theme.sh" "$PAYMENTER"
 fi
 sh "$SOURCE_ROOT/tools/paymenter-server-label.sh" "$PAYMENTER"
