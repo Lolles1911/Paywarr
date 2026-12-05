@@ -241,6 +241,18 @@ same(4.2, Calendar::odds(array_fill(1, 23, ['type' => 'note', 'amount' => 0]) + 
 $box = ChristmasCalendar::oddsBox($odds, ['eve_rare' => true] + Calendar::DEFAULT_RULES);
 ok(str_contains($box, 'Legendary') && str_contains($box, 'Door 24 draws only Rare or better.'), 'the odds box');
 
+// Today's door, earlier ones and copying a code.
+$hero = ChristmasCalendar::hero([1 => ['type' => 'note']], $day('2026-12-04'), Calendar::DEFAULT_RULES);
+ok(str_contains($hero, 'href="#xc-door-4"') && str_contains($hero, '2 from earlier days'), 'December 4, door 1 open: a link to door 4, and doors 2 and 3 from earlier days');
+ok(!str_contains(ChristmasCalendar::hero([4 => ['type' => 'note']], $day('2026-12-04'), Calendar::DEFAULT_RULES), 'xc-door-4'), 'today\'s door opened: no link');
+ok(!str_contains(ChristmasCalendar::hero([], $day('2026-12-04'), Calendar::DEFAULT_RULES, false), 'xc-door-'), 'someone who cannot open doors: no link');
+ok(!str_contains(ChristmasCalendar::hero([], $day('2026-12-28'), Calendar::DEFAULT_RULES), 'xc-door-'), 'after the 24th: no link');
+$html = ChristmasCalendar::doors($ready, [], $day('2026-12-04'), true, null, $url, 't');
+ok(str_contains($html, 'id="xc-door-4" class="xc-door xc-today xc-ready"') && str_contains($html, 'id="xc-door-24"'), 'every door can be jumped to');
+ok(str_contains($html, 'id="xc-door-9" class="xc-door xc-shut"') && str_contains($html, '🔒 9 Dec'), 'a locked door shows its date in text, not only on hover');
+$won = ChristmasCalendar::winnings([5 => ['type' => 'friend', 'amount' => 25, 'code' => 'XMAS-AB"C', 'got' => 'A code']]);
+ok(str_contains($won, 'data-xc-copy="XMAS-AB&quot;C"') && str_contains($won, '>Copy code</button>') && str_contains($won, 'role="status"'), 'a code has a copy button, escaped, and the result is announced');
+
 same('Door 7 opens on December 7.', PaywarrSeasons::t('Door :day opens on December :day.', ['day' => 7]), 'texts take values');
 same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the longer name is replaced first');
 

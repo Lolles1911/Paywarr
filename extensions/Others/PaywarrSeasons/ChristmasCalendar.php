@@ -510,7 +510,7 @@ class ChristmasCalendar
             . self::winnings($opened, $imageUrl)
             . self::oddsBox(Calendar::odds($plan, $rules), $rules);
         $html = '<div class="container mt-10 xc" style="max-width:76rem">' . self::styles()
-            . self::hero($opened, $now, $rules)
+            . self::hero($opened, $now, $rules, $subscriber)
             . ($notice !== '' ? '<p class="xc-msg xc-msg-ok">' . $e($notice) . '</p>' : '')
             . ($error !== '' ? '<p class="xc-msg xc-msg-no">' . $e($error) . '</p>' : '')
             . '<div class="xc-main"><section>'
@@ -522,8 +522,8 @@ class ChristmasCalendar
         return view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title]);
     }
 
-    /** The top: the title, how it works, the counts and how far the customer is. */
-    public static function hero(array $opened, DateTimeImmutable $now, array $rules): string
+    /** The top: the title, how it works, the counts, how far the customer is, and a way to today's door. */
+    public static function hero(array $opened, DateTimeImmutable $now, array $rules, bool $subscriber = true): string
     {
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $year = (int) $now->format('Y');
@@ -531,6 +531,8 @@ class ChristmasCalendar
         $count = count(array_intersect_key($opened, array_flip(range(1, 24))));
         $missed = count(array_filter(range(1, 24), fn ($d) => !isset($opened[$d]) && Calendar::missed($d, $now, $rules['catch_up'])));
         $ready = count(array_filter(range(1, 24), fn ($d) => !isset($opened[$d]) && Calendar::canOpen($d, $now, $rules['catch_up'])));
+        $todayReady = $subscriber && $today >= 1 && $today <= 24 && !isset($opened[$today]) && Calendar::canOpen($today, $now, $rules['catch_up']);
+        $earlier = $ready - ($todayReady ? 1 : 0);
         $stat = fn (string $label, string $value, string $sub) => '<div class="xc-stat"><div class="xc-label">' . $e($label) . '</div><div class="xc-big">' . $e($value) . '</div><div class="xc-sub">' . $e($sub) . '</div></div>';
 
         return '<header class="xc-hero"><div class="xc-hero-top"><div>'
@@ -541,9 +543,10 @@ class ChristmasCalendar
                 : PaywarrSeasons::t('Twenty-four doors, one a day. Each door unlocks at midnight and closes when its day is over.')) . '</p></div>'
             . '<div class="xc-stats">'
             . $stat(PaywarrSeasons::t('Opened'), $count . ' / 24', PaywarrSeasons::t('this December'))
-            . ($rules['catch_up'] ? $stat(PaywarrSeasons::t('Ready'), (string) $ready, PaywarrSeasons::t('to open')) : $stat(PaywarrSeasons::t('Missed'), (string) $missed, PaywarrSeasons::t('gone for good')))
+            . ($rules['catch_up'] ? $stat(PaywarrSeasons::t('Ready'), (string) $ready, $earlier > 0 ? PaywarrSeasons::t(':n from earlier days', ['n' => $earlier]) : PaywarrSeasons::t('to open')) : $stat(PaywarrSeasons::t('Missed'), (string) $missed, PaywarrSeasons::t('gone for good')))
             . $stat(PaywarrSeasons::t('Today'), $today > 0 ? $today . ' ' . PaywarrSeasons::t('Dec') : '–', $today > 0 && $today <= 24 ? PaywarrSeasons::t('door :day', ['day' => $today]) : '')
             . '</div></div>'
+            . ($todayReady ? '<p class="xc-jump"><a href="#xc-door-' . $today . '">' . $e(PaywarrSeasons::t('Go to today\'s door')) . ' ↓</a></p>' : '')
             . '<div class="xc-progress"><div class="xc-progress-head"><span class="xc-label">' . $e(PaywarrSeasons::t('Doors opened')) . '</span><strong>' . $e(PaywarrSeasons::t(':n of 24', ['n' => $count])) . '</strong></div>'
             . '<div class="xc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="24" aria-valuenow="' . $count . '"><span style="width:' . round($count * 100 / 24, 1) . '%"></span></div></div></header>';
     }
@@ -568,21 +571,22 @@ class ChristmasCalendar
         $html .= '<div class="xc-grid">';
         for ($day = 1; $day <= 24; $day++) {
             $classes = 'xc-door' . ($day === 24 ? ' xc-24' : '') . ($day === $today ? ' xc-today' : '');
+            $id = ' id="xc-door-' . $day . '"';
             $eve = $day === 24 ? '<span class="xc-eve">★ ' . $e(PaywarrSeasons::t('Christmas Eve')) . '</span>' : '';
             if (isset($opened[$day])) {
                 $o = $opened[$day];
                 $rarity = Calendar::rarity($o);
-                $html .= '<div class="' . $classes . ' xc-open' . ($just === $day ? ' xc-just' : '') . '" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">' . $eve
+                $html .= '<div' . $id . ' class="' . $classes . ' xc-open' . ($just === $day ? ' xc-just' : '') . '" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">' . $eve
                     . '<div class="xc-n">' . $day . '</div><div class="xc-what"><span class="xc-icon">' . (!empty($o['surprise']) ? self::ICONS['surprise'] : '') . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . '</span>'
                     . $e(self::giftLabel($o)) . '</div><span class="xc-pill xc-rar">' . $e(PaywarrSeasons::t(Calendar::RARITIES[$rarity])) . '</span></div>';
             } elseif ($subscriber && Calendar::canOpen($day, $now, $catchUp)) {
-                $html .= '<form method="post" action="' . $e($openUrl($day)) . '" class="' . $classes . ' xc-ready">' . $eve . '<input type="hidden" name="_token" value="' . $e($csrf) . '">'
+                $html .= '<form method="post" action="' . $e($openUrl($day)) . '"' . $id . ' class="' . $classes . ' xc-ready">' . $eve . '<input type="hidden" name="_token" value="' . $e($csrf) . '">'
                     . '<div class="xc-n">' . $day . '</div><span class="xc-pill xc-go">' . $e(PaywarrSeasons::t('Open')) . '</span>'
                     . '<button type="submit" aria-label="' . $e(PaywarrSeasons::t('Open door :day', ['day' => $day])) . '"></button></form>';
             } elseif (Calendar::missed($day, $now, $catchUp)) {
-                $html .= '<div class="' . $classes . ' xc-missed">' . $eve . '<div class="xc-n">' . $day . '</div><span class="xc-pill xc-gone">⦸ ' . $e(PaywarrSeasons::t('Missed')) . '</span></div>';
+                $html .= '<div' . $id . ' class="' . $classes . ' xc-missed">' . $eve . '<div class="xc-n">' . $day . '</div><span class="xc-pill xc-gone">⦸ ' . $e(PaywarrSeasons::t('Missed')) . '</span></div>';
             } else {
-                $html .= '<div class="' . $classes . ' xc-shut" title="' . $e(PaywarrSeasons::t('Opens on December :day', ['day' => $day])) . '">' . $eve . '<div class="xc-n">' . $day . '</div><span class="xc-pill">🔒 ' . $day . ' ' . $e(PaywarrSeasons::t('Dec')) . '</span></div>';
+                $html .= '<div' . $id . ' class="' . $classes . ' xc-shut" title="' . $e(PaywarrSeasons::t('Opens on December :day', ['day' => $day])) . '">' . $eve . '<div class="xc-n">' . $day . '</div><span class="xc-pill">🔒 ' . $day . ' ' . $e(PaywarrSeasons::t('Dec')) . '</span></div>';
             }
         }
 
@@ -625,13 +629,17 @@ class ChristmasCalendar
                 . $e(self::giftLabel($o)) . '</span><span class="xc-tag" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">' . $e(PaywarrSeasons::t(Calendar::RARITIES[$rarity])) . '</span></div>'
                 . (($o['text'] ?? '') !== '' ? '<p>' . $e($o['text']) . '</p>' : '')
                 . ($got !== '' && $got !== ($o['text'] ?? '') ? '<p class="xc-got">' . $e($got) . '</p>' : '')
-                . (($o['code'] ?? '') !== '' ? '<code>' . $e($o['code']) . '</code>' : '')
+                . (($o['code'] ?? '') !== '' ? '<div class="xc-code"><code>' . $e($o['code']) . '</code> <button type="button" class="xc-copy" data-xc-copy="' . $e($o['code']) . '" data-done="' . $e(PaywarrSeasons::t('Copied')) . '">'
+                    . $e(PaywarrSeasons::t('Copy code')) . '</button><span class="xc-copied" role="status"></span></div>' : '')
                 . ($image !== null ? '<img class="xc-pic" src="' . $e($imageUrl($image)) . '" alt="" loading="lazy">' : '')
                 . ($link !== null ? '<a class="xc-link" href="' . $e($link) . '" target="_blank" rel="noopener noreferrer">' . $e(($o['link_text'] ?? '') !== '' ? $o['link_text'] : PaywarrSeasons::t('Open')) . ' ↗</a>' : '')
                 . '</div></li>';
         }
 
-        return $html . '</ul></div>';
+        // Copy a code: the button says so for a moment, and a screen reader hears it.
+        return $html . '</ul></div><script>document.addEventListener("click",function(ev){var b=ev.target.closest&&ev.target.closest("[data-xc-copy]");if(!b)return;'
+            . 'var say=function(t){var s=b.parentNode.querySelector(".xc-copied");if(s)s.textContent=t};'
+            . 'if(navigator.clipboard){navigator.clipboard.writeText(b.dataset.xcCopy).then(function(){say(b.dataset.done)},function(){})}})</script>';
     }
 
     /** "The odds": how likely each rarity is behind a door. */
@@ -737,7 +745,13 @@ class ChristmasCalendar
 .xc-won-top{display:flex;justify-content:space-between;gap:.5rem;align-items:flex-start;font-size:.88rem;color:#fff}
 .xc-won p{margin:.3rem 0 0;font-size:.8rem;color:#c3cbc7;line-height:1.4}
 .xc-won .xc-got{color:var(--xc-dim)}
-.xc-won code{display:inline-block;margin-top:.35rem;padding:.15rem .45rem;border-radius:.35rem;background:rgba(0,0,0,.35);font-weight:700;user-select:all}
+.xc-code{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.35rem}
+.xc-copy{font-size:.72rem;font-weight:700;padding:.2rem .55rem;border-radius:.4rem;border:1px solid var(--xc-line);background:rgba(255,255,255,.06);color:#fff;cursor:pointer}
+.xc-copy:focus-visible,.xc-jump a:focus-visible{outline:3px solid #facc15;outline-offset:2px}
+.xc-copied{font-size:.72rem;color:#86efac}
+.xc-jump{margin:1rem 0 0}.xc-jump a{font-weight:800;color:#facc15;text-decoration:underline}
+.xc-door{scroll-margin-top:6rem}
+.xc-won code{display:inline-block;padding:.15rem .45rem;border-radius:.35rem;background:rgba(0,0,0,.35);font-weight:700;user-select:all}
 .xc-tag{flex:none;font-size:.62rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.15rem .5rem;border-radius:999px;color:var(--xc-r);border:1px solid color-mix(in srgb,var(--xc-r) 60%,transparent)}
 .xc-pic{display:block;width:100%;max-height:9rem;object-fit:cover;border-radius:.5rem;margin-top:.45rem}
 .xc-link{display:inline-block;margin-top:.35rem;font-weight:700;text-decoration:underline;font-size:.82rem}
