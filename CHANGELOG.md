@@ -3,6 +3,13 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.21.1 (2026-12-05)
+
+- **Fixed:** the front page answered with an error (500) when a subscription
+  includes additional media servers. They are saved as a list, and the price
+  cards read them as text. If the price cards' details can't be read again,
+  the front page shows prices and descriptions, and the error goes to the log.
+
 ## 2.21.0 (2026-12-05)
 
 - **A new front page** in the Paywarr theme:
