@@ -1,4 +1,6 @@
 /* Paywarr Admin Theme (Filament 5): the dark admin, the dashboard and Dashboard Studio. */
+/* Dark only (AdminTheme::FORCE_DARK): no light/dark switch. */
+.fi-theme-switcher{display:none!important}
 html.dark .fi-body{--studio-bg:#0c1019;--studio-panel:#151c2a;--studio-line:#303c50;--studio-text:#e8eef9;--studio-muted:#aab8cf;--studio-accent:#91b9ff;background:var(--studio-bg);color-scheme:dark}
 html.dark :is(.fi-topbar,.fi-sidebar,.fi-sidebar-header,.fi-topbar nav){background:#111725;border-color:var(--studio-line)}
 html.dark .fi-topbar{box-shadow:0 1px 0 var(--studio-line)}

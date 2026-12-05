@@ -60,7 +60,8 @@ widgets you can move and resize (Gridstack), charts (ECharts), motion and
 icons, the business figures and, for staff who may see services, the
 Paywarr cards. The lists of invoices, orders, products, services, tickets
 and users get tabs. Permissions are Paymenter's own: a widget or tab shows
-only what the signed-in staff member may see.
+only what the signed-in staff member may see. The admin is always dark with
+the theme (the light/dark switch is hidden), so dialogs and pages match.
 
 What is in the image:
 

@@ -17,6 +17,21 @@ release on GitHub (`.github/release-notes.sh` puts it there).
 - Paywarr Stats 1.16.0 follows the same choice. See
   [docs/media-servers.md](docs/media-servers.md#tautulli-instead-of-tracearr-plex).
 
+Fixes:
+
+- **Paywarr Admin Theme:** the admin is always dark. With the browser set to
+  light, pages were half dark (headings hard to read) and dialogs white. The
+  light/dark switch is hidden.
+- **Invite to the shop:** when an invited user gets a subscription some other
+  way, or is gone from the media server, the daily clean-up forgets the
+  invitation and takes back the "keep" it set.
+- **Checks** warns when Paymenter's "Must verify email" (Settings → Mail) is
+  off: a user invited to the shop is only handed over to a confirmed address.
+  Paywarr does not turn it on.
+- The image's smoke test no longer fails now and then on the theme step (a
+  scheduler run could put old settings back in the cache while the test ran;
+  a real start runs the theme check before anything else).
+
 ## 2.18.0 (2026-12-04)
 
 - **A new Christmas calendar page.** A header with the doors opened, the

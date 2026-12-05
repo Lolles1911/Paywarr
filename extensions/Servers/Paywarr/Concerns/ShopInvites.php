@@ -78,7 +78,7 @@ trait ShopInvites
                 continue;
             }
             $invites[$key] = ['email' => $email, 'user_id' => (int) $row['id'], 'server_id' => (int) $row['server_id'],
-                'username' => $name, 'server' => (string) $row['server'], 'at' => $now];
+                'username' => $name, 'server' => (string) $row['server'], 'at' => $now, 'keep' => $keep];
             if ($keep) {
                 self::setCleanupKeep($key, true);
             }
@@ -136,6 +136,45 @@ trait ShopInvites
         }
 
         return false;
+    }
+
+    /**
+     * From the daily clean-up: invitations to users that got a subscription
+     * some other way (or are gone from the media server) are forgotten, and
+     * the "keep" the invitation set is taken back. Only for media servers
+     * whose users could be read ($usersOf: "backend" => users).
+     *
+     * @return string[] what was done
+     */
+    public static function forgetSettledShopInvites(array $usersOf): array
+    {
+        $invites = self::shopInvites();
+        $done = [];
+        foreach ($invites as $key => $invite) {
+            $backend = substr($key, 0, (int) strrpos($key, '|'));
+            if (!isset($usersOf[$backend])) {
+                continue;
+            }
+            $user = null;
+            foreach ($usersOf[$backend] as $u) {
+                if ((string) $u['id'] === substr($key, strlen($backend) + 1)) {
+                    $user = $u;
+                }
+            }
+            if ($user !== null && $user['owner'] === null) {
+                continue;
+            }
+            unset($invites[$key]);
+            if (!empty($invite['keep'])) {
+                self::setCleanupKeep($key, false);
+            }
+            $done[] = 'Forgot the shop invitation to ' . $invite['username'] . ' on ' . $invite['server'] . ($user === null ? ' (the user is gone)' : ' (has a subscription now)');
+        }
+        if ($done) {
+            self::storePut('shop_invites', $invites);
+        }
+
+        return $done;
     }
 
     /** Every subscription on a Wizarr server: who owns which user. */

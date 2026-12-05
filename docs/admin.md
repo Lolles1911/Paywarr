@@ -90,10 +90,12 @@ when (links are left out).
     Discord): anyone can type someone else's address. Otherwise they get a
     normal invitation, and the customer's log says so; link the user under
     Customers → Access if it is theirs. Turn on **Must verify email** under
-    Settings → Mail so customers confirm before they buy. **Keep them** (on by
-    default) stops the clean-up until they buy. Users without a mail address,
-    and those invited already, are skipped; the list shows "Invited to the
-    shop" and the date.
+    Settings → Mail so customers confirm before they buy (Checks says so while
+    it is off). **Keep them** (on by default) stops the clean-up until they
+    buy. Users without a mail address, and those invited already, are
+    skipped; the list shows "Invited to the shop" and the date. When a user
+    gets a subscription some other way (or is gone), the daily clean-up
+    forgets the invitation and takes back the keep it set.
   - **Keep**, **Disable** (Plex: removes the share) and **Delete** (watch
     history on the server is lost).
 
@@ -115,7 +117,9 @@ when (links are left out).
   is fixed: a media server that does not answer, an unverified media server, a
   product without a media server or with libraries that are gone, a server
   without a public address, Discord half set up, a trial product without a
-  per-user limit, paid subscriptions that got no invitation.
+  per-user limit, paid subscriptions that got no invitation, customers who
+  need not confirm their email address (a warning only: Paywarr does not
+  turn it on).
 
 The dashboard shows a Paywarr line when customers or servers need a look.
 

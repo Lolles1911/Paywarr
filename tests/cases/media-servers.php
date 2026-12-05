@@ -703,6 +703,20 @@ test('Media server users: invite to the shop; a purchase with the same confirmed
     same($rows['anna']['id'] . ':anna:plex', grantProp($anna, 'wizarr_users'), 'anna\'s user belongs to the new subscription');
     same($before, count(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite')), 'no new Plex invitation: the same share');
 });
+test('shop invitations: forgotten by the clean-up once the user has a subscription some other way, or is gone', function () {
+    \App\Models\Property::$rows = [];
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $invite = fn (int $id, string $name, bool $keep) => ['email' => $name . '@example.com', 'user_id' => $id, 'server_id' => 7, 'username' => $name, 'server' => 'Plex', 'at' => 1, 'keep' => $keep];
+    $W::storePut('shop_invites', ['b|1' => $invite(1, 'waiting', true), 'b|2' => $invite(2, 'bought', true), 'b|3' => $invite(3, 'gone', false), 'other|4' => $invite(4, 'unseen', false)]);
+    $W::storePut('cleanup_keep', ['b|1' => 1, 'b|2' => 1, 'b|3' => 1]);
+    $user = fn (int $id, ?array $owner) => ['id' => $id, 'username' => 'u' . $id, 'server' => 'Plex', 'type' => 'plex', 'disabled' => false, 'owner' => $owner];
+    $done = ext()->runCleanup([['key' => 'b', 'ok' => true, 'server_id' => 7, 'users' => [$user(1, null), $user(2, ['service' => 5])], 'invitations' => []],
+        ['key' => 'other', 'ok' => false, 'server_id' => 8, 'users' => [], 'invitations' => []]], time(), fn () => null);
+    same(['b|1', 'other|4'], array_keys($W::shopInvites()), 'still waiting, and one on a media server that could not be read, stay');
+    same(['b|1', 'b|3'], array_keys($W::cleanupKeep()), 'the keep the invitation set is taken back; one set by hand stays');
+    same(2, count(array_filter($done, fn ($d) => str_starts_with($d, 'Forgot the shop invitation'))), 'logged: ' . implode('; ', $done));
+    \App\Models\Property::$rows = [];
+});
 test('Silo: an administrator or the owner is never listed', function () {
     same([true, true, true, false], [
         \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'admin']),
