@@ -952,6 +952,11 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
     same(['types' => ['plex', 'silo'], 'streams' => 2, 'trial_days' => 7, 'requests' => true, 'extra_users' => 0, 'popular' => false], $rows[1], 'everything a product includes');
     same([true, 3], [$rows[2]['popular'], $rows[2]['extra_users']], 'the most customers, among the subscriptions');
     same(false, $W::storefrontRows([$products[0]], [10 => 'plex'], [1 => 4])[1]['popular'], 'no "most popular" without a choice');
+    // Additional servers as Paymenter saves them: a list from the multi-select, or JSON (2.21.0 showed a 500 on the front page).
+    foreach ([['11'], [11], '["11"]', '11, 12'] as $saved) {
+        $row = $W::storefrontRows([(object) ['id' => 5, 'server_id' => 10, 'settings' => $set(['additional_server_ids' => $saved])]], [10 => 'plex', 11 => 'silo', 12 => 'emby'], []);
+        same(is_string($saved) && str_contains($saved, '12') ? ['plex', 'silo', 'emby'] : ['plex', 'silo'], $row[5]['types'], 'additional servers saved as ' . json_encode($saved));
+    }
     $home = file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/home.blade.php');
     ok(str_contains($home, "->where('hidden', false)"), 'hidden products stay hidden');
     ok(str_contains($home, "prefers-reduced-motion: reduce"), 'nothing moves for visitors who asked for less motion');

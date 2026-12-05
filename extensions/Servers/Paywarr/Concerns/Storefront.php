@@ -31,11 +31,14 @@ trait Storefront
                 $products = Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with('settings')->get();
                 $active = Service::where('status', 'active')->whereIn('product_id', $products->pluck('id'))
                     ->selectRaw('product_id, count(*) as n')->groupBy('product_id')->pluck('n', 'product_id')->all();
-            } catch (Throwable) {
-                return []; // No database yet (installing).
-            }
 
-            return self::storefrontRows($products, $types, $active);
+                return self::storefrontRows($products, $types, $active);
+            } catch (Throwable $e) {
+                // No database yet (installing), or settings it can't read: the front page shows prices and descriptions only.
+                report($e);
+
+                return [];
+            }
         });
     }
 
@@ -60,10 +63,8 @@ trait Storefront
             if ((int) ($s['extra_requests'] ?? 0) > 0 || (int) ($s['gift_months'] ?? 0) > 0) {
                 continue; // top-ups and gift cards are not subscriptions
             }
-            $ids = [(int) $product->server_id];
-            foreach (preg_split('/[\s,]+/', (string) ($s['additional_server_ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $id) {
-                $ids[] = (int) $id;
-            }
+            // Additional servers are saved as a list (multi-select), JSON or "1,2".
+            $ids = [(int) $product->server_id, ...self::idList($s['additional_server_ids'] ?? null)];
             $rows[(int) $product->id] = [
                 'types' => array_values(array_unique(array_filter(array_map(fn ($id) => $types[$id] ?? '', $ids)))),
                 'streams' => max(0, (int) ($s['max_streams'] ?? 0)),
