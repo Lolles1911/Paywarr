@@ -111,7 +111,7 @@ trait Grants
                 continue;
             }
             foreach (self::GRANT_PROPS as $prop) {
-                if (in_array($prop, [self::PROP_SERVER_LABEL, self::PROP_SERVER_URL, self::PROP_SERVER_CONNECTION], true)) {
+                if (in_array($prop, [self::PROP_SERVER_LABEL, self::PROP_SERVER_URL, self::PROP_SERVER_CONNECTION, self::PROP_USER_IDS], true)) {
                     continue; // a label alone is no grant
                 }
                 if ($name === $prop) {
@@ -728,6 +728,8 @@ trait Grants
             'type' => strtolower((string) ($wizarrUser['server_type'] ?? '')),
             // Not stored; tells which server a user is on.
             'server' => (string) ($wizarrUser['server'] ?? ''),
+            // The media server's own ID (Jellyfin/Emby GUID, Plex account, Silo account): kept in wizarr_user_ids.
+            'remote' => (string) ($wizarrUser['remote_id'] ?? ''),
         ];
     }
 
@@ -746,9 +748,109 @@ trait Grants
 
         $label = $this->grant === '' ? 'Media server users' : 'Media server users (' . $this->grantServerName() . ')';
         $this->setProperty($service, $this->key(self::PROP_USERS), $label, $encoded === '' ? null : $encoded);
+        $this->rememberUserIds($service, $users);
         if ($encoded !== '' && !empty(ExtensionHelper::getServiceProperties($service)[self::PROP_LINK_FAILED])) {
             $this->setProperty($service, self::PROP_LINK_FAILED, '', null);
         }
+    }
+
+    /**
+     * The media server's own IDs of $users, as "localId:id,..." (only users
+     * still recorded). A user without one now keeps the one recorded before.
+     *
+     * @param  array<int, array{id: int, remote?: string}>  $users
+     */
+    private function rememberUserIds(Service $service, array $users): void
+    {
+        $before = $this->parseUserIds((string) ($this->grantView(ExtensionHelper::getServiceProperties($service))[self::PROP_USER_IDS] ?? ''));
+        $ids = [];
+        foreach ($users as $user) {
+            $remote = (string) ($user['remote'] ?? '') !== '' ? (string) $user['remote'] : ($before[(int) $user['id']] ?? '');
+            if ($remote !== '') {
+                $ids[] = (int) $user['id'] . ':' . rawurlencode($remote);
+            }
+        }
+        $encoded = implode(',', $ids);
+        if ($encoded !== implode(',', array_map(fn ($id, $remote) => $id . ':' . rawurlencode($remote), array_keys($before), $before))) {
+            $label = $this->grant === '' ? 'Media server user IDs' : 'Media server user IDs (' . $this->grantServerName() . ')';
+            $this->setProperty($service, $this->key(self::PROP_USER_IDS), $label, $encoded === '' ? null : $encoded);
+        }
+    }
+
+    /** The hourly run: never stops the rest of it. */
+    private function recordMissingUserIdsQuietly(): void
+    {
+        try {
+            $this->recordMissingUserIds();
+        } catch (Throwable $e) {
+            Log::warning('Paywarr could not record media server user IDs.', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /** @return array<int, string> local user ID => the media server's own ID */
+    private function parseUserIds(string $encoded): array
+    {
+        $ids = [];
+        foreach (array_filter(explode(',', $encoded)) as $entry) {
+            [$id, $remote] = array_pad(explode(':', $entry, 2), 2, '');
+            if (ctype_digit($id) && $remote !== '') {
+                $ids[(int) $id] = rawurldecode($remote);
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Records the media server's own IDs for subscriptions from before they
+     * were kept: a few per run (hourly), only users still found with the
+     * same ID and name. Nothing to do: no media server is asked.
+     *
+     * @return int subscriptions done
+     */
+    public function recordMissingUserIds(?iterable $services = null, int $limit = 25): int
+    {
+        $services ??= Service::whereIn('status', ['active', 'suspended'])
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('properties', fn ($p) => $p->where('key', 'like', 'wizarr_users%')->where('value', '!=', ''))
+            ->get();
+        $done = 0;
+        foreach ($services as $service) {
+            // One that can't be completed now (a Plex share not accepted yet) is tried again in a week, not every hour.
+            if ($done >= $limit || Cache::has('paywarr:user-ids-tried:' . $service->id)) {
+                continue;
+            }
+            $ext = $this->forServiceServer($service);
+            $properties = ExtensionHelper::getServiceProperties($service);
+            $tried = false;
+            foreach ($ext->grantKeys($properties) as $grant) {
+                $ext->withGrant($grant, function () use ($ext, $service, $properties, &$tried) {
+                    $view = $ext->grantView($properties);
+                    $recorded = $ext->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
+                    if (!$recorded || !array_diff(array_column($recorded, 'id'), array_keys($ext->parseUserIds((string) ($view[self::PROP_USER_IDS] ?? ''))))) {
+                        return;
+                    }
+                    $tried = true;
+                    try {
+                        $ext->assertGrantConnection($properties);
+                        $remote = [];
+                        foreach ($ext->client()->users() as $user) {
+                            $remote[(int) $user['id'] . ':' . $user['username']] = (string) ($user['remote_id'] ?? '');
+                        }
+                        // Only a user found with the same ID and name: an ID alone may be someone else's now.
+                        $ext->rememberUserIds($service, array_map(fn ($user) => $user + ['remote' => $remote[$user['id'] . ':' . $user['username']] ?? ''], $recorded));
+                    } catch (Throwable $e) {
+                        Log::info('Paywarr: the media server IDs of service ' . $service->id . ' could not be read: ' . $e->getMessage());
+                    }
+                });
+            }
+            if ($tried) {
+                $done++;
+                Cache::put('paywarr:user-ids-tried:' . $service->id, true, 7 * 86400);
+            }
+        }
+
+        return $done;
     }
 
     /** @return array<int, array{id: int, username: string, type: string, server?: string}> */

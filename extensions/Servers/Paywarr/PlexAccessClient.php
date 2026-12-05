@@ -48,16 +48,21 @@ class PlexAccessClient extends OwnClient
      */
     public function users(): array
     {
+        $shares = [];
         try {
-            $this->adoptShares($this->plex->shares($this->machine()));
+            $shares = $this->plex->shares($this->machine());
+            $this->adoptShares($shares);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::info('Paywarr: Plex friends from outside Paywarr not read: ' . $e->getMessage());
         }
+        // The Plex account ID of each accepted share (Tracearr's external_user_id).
+        $accounts = array_column($shares, 'user_id', 'share_id');
         $rows = [];
         foreach ($this->state()['plex_access'] ?? [] as $id => $access) {
             $rows[] = [
                 'id' => (int) $id, 'username' => (string) ($access['username'] ?? '') ?: $access['email'], 'email' => $access['email'],
                 'server' => 'Plex', 'server_type' => 'plex', 'enabled' => $access['share'] !== null,
+                'remote_id' => $access['share'] !== null ? (string) ($accounts[$access['share']] ?? '') : '',
             ] + (isset($access['adopted_at']) ? ['created_at' => date('c', (int) $access['adopted_at'])] : []);
         }
 

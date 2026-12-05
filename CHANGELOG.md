@@ -3,6 +3,17 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.24.0 (2026-12-05)
+
+- **The media server's own user ID is kept.** Next to each customer's media
+  server user, Paywarr now also records the server's own ID for it: Jellyfin's
+  and Emby's user ID, the Plex account ID, the Silo account ID. Paywarr Stats
+  1.20 uses it to find the customer in Tracearr even when two people have the
+  same username on two servers. Subscriptions from before get it by
+  themselves: the hourly run fills in a few at a time, only for users still
+  found with the same ID and name. It is a property of its own ("Media server
+  user IDs"), so nothing that reads the users changes.
+
 ## 2.23.0 (2026-12-05)
 
 - **Tabs in the admin: 11 Paywarr items in the sidebar instead of about 40.**

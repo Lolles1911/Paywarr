@@ -151,6 +151,8 @@ class OwnClient implements MediaAccessClient
             'server' => $this->label(),
             'server_type' => $this->type,
             'enabled' => empty($user['Policy']['IsDisabled']),
+            // The server's own ID for the user (Tracearr's external_user_id).
+            'remote_id' => (string) $user['Id'],
         ], $remote, $ids);
     }
 
