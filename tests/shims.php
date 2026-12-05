@@ -475,6 +475,11 @@ namespace Illuminate\Support\Facades {
             return true;
         }
 
+        public static function has($key): bool
+        {
+            return isset(self::$store[$key]);
+        }
+
         public static function forget($key): bool
         {
             unset(self::$store[$key]);

@@ -124,6 +124,7 @@ class SiloClient implements MediaAccessClient
                 'server' => $this->name,
                 'server_type' => 'silo',
                 'enabled' => (bool) ($account['enabled'] ?? true),
+                'remote_id' => (string) (int) $account['id'],
             ];
         }
 

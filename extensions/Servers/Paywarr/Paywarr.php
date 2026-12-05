@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.23.0',
+    version: '2.24.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -228,7 +228,13 @@ class Wizarr extends Server
     /** Properties that exist once per media server (grant), see key(). */
     private const PROP_SERVER_CONNECTION = 'paywarr_server_connection';
 
-    private const GRANT_PROPS = ['wizarr_invitation_id', 'wizarr_invite_code', 'wizarr_invite_url', 'wizarr_invite_expires', 'wizarr_users', 'wizarr_server', 'wizarr_server_url', self::PROP_SERVER_CONNECTION];
+    /**
+     * The media server's own ID of each user in wizarr_users: "localId:id,...".
+     * Apart from wizarr_users, so readers of that keep working.
+     */
+    private const PROP_USER_IDS = 'wizarr_user_ids';
+
+    private const GRANT_PROPS = ['wizarr_invitation_id', 'wizarr_invite_code', 'wizarr_invite_url', 'wizarr_invite_expires', 'wizarr_users', 'wizarr_server', 'wizarr_server_url', self::PROP_SERVER_CONNECTION, self::PROP_USER_IDS];
 
     /** How many servers can have their own buttons in the client area. */
     private const MAX_GRANT_BUTTONS = 8;
@@ -1345,6 +1351,7 @@ class Wizarr extends Server
                 $this->queueHeartbeat();
                 $this->reconcileSeerr();
                 $this->processTrials();
+                $this->recordMissingUserIdsQuietly();
                 $this->sampleArrOperations();
                 $this->reportHealth($retry);
             })

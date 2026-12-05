@@ -374,6 +374,7 @@ test('Silo: once the account exists the client area shows it, with reset and "Op
     same(['text:Status=Active', 'text:Username=mette', 'button:Reset password', 'button:Open the media library'], labels($actions), 'active');
     same('https://watch.example.com', array_slice(acts($actions), -1)[0]['url'], 'Open goes to Silo\'s public address');
     same($account . ':mette:silo', grantProp($service, 'wizarr_users'), 'the account recorded');
+    same($account . ':' . $account, grantProp($service, 'wizarr_user_ids'), 'Silo\'s own ID is its account ID');
 
     $url = silo()->resetPassword($service, siloSettings(), $service->propertyArray());
     ok(str_starts_with($url, 'https://silo.example.com/reset-password#'), 'Silo\'s reset link: ' . $url);
@@ -653,6 +654,7 @@ test('own Plex: friends shared outside Paywarr are taken in, can be linked, paus
     $service = service();
     $settings = ownSettings(['library_ids' => ['202']]);
     same('anna (Plex)', $ext->adminLinkUser($service, (int) $found['anna']['id'], [$service]), 'linked to a subscription');
+    same($found['anna']['id'] . ':9001', grantProp($service, 'wizarr_user_ids'), 'with anna\'s Plex account ID');
     $ext->suspendServer($service, $settings, props($service));
     ok(!in_array(501, array_column(state()['plex']['shares'], 'id'), true), 'unpaid: the old share is removed');
     $ext->unsuspendServer($service, $settings, props($service));
@@ -793,6 +795,44 @@ test('own: the customer makes their user with the product\'s libraries; checked 
     ok(str_ends_with((string) grantProp($service, 'wizarr_users'), ':mette:jellyfin'), 'recorded on the subscription: ' . grantProp($service, 'wizarr_users'));
     same(['text:Status=Active', 'text:Username=mette', 'button:Reset password', 'button:Open the media library'], labels(own()->getActions($service, ownSettings(), $service->propertyArray())), 'the client area shows it');
 });
+test('own: the media server\'s own user ID is kept beside the user, and filled in later for older subscriptions', function () {
+    \App\Models\Property::$rows = [];
+    $service = ownSubscribed();
+    $guid = ownUser('jellyfin', 'mette')['Id'];
+    $local = explode(':', (string) grantProp($service, 'wizarr_users'))[0];
+    same($local . ':' . $guid, grantProp($service, 'wizarr_user_ids'), 'Jellyfin\'s ID, by Paywarr\'s own');
+    ok(str_ends_with((string) grantProp($service, 'wizarr_users'), ':mette:jellyfin'), 'the users themselves as before');
+
+    // A subscription from before: no IDs. The hourly run fills them in.
+    $drop = function () use ($service) {
+        foreach (array_keys($service->propertyArray()) as $key) {
+            if (str_starts_with((string) $key, 'wizarr_user_ids')) {
+                $service->properties()->where('key', $key)->delete();
+            }
+        }
+        $service->refresh();
+    };
+    $drop();
+    \Illuminate\Support\Facades\Cache::$store = [];
+    same(null, grantProp($service, 'wizarr_user_ids'), 'none yet');
+    same(1, own()->recordMissingUserIds([$service]), 'one subscription done');
+    same($local . ':' . $guid, grantProp($service, 'wizarr_user_ids'), 'filled in');
+    same(0, own()->recordMissingUserIds([$service]), 'nothing left: the media server isn\'t asked');
+
+    // The same local ID but another name: someone else now, so no ID.
+    $drop();
+    foreach (array_keys($service->propertyArray()) as $key) {
+        if (str_starts_with((string) $key, 'wizarr_users')) {
+            $service->properties()->updateOrCreate(['key' => $key], ['name' => 'Media server users', 'value' => $local . ':someone:jellyfin']);
+        }
+    }
+    $service->refresh();
+    \Illuminate\Support\Facades\Cache::$store = [];
+    own()->recordMissingUserIds([$service]);
+    same(null, grantProp($service, 'wizarr_user_ids'), 'an ID alone is not trusted');
+    same(0, own()->recordMissingUserIds([$service]), 'tried: not again for a week');
+});
+
 test('own: overdue disables the same user, paid enables it, ended deletes it; administrators are never touched', function () {
     \App\Models\Property::$rows = [];
     $service = ownSubscribed();
