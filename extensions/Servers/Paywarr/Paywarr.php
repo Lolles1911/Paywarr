@@ -926,8 +926,10 @@ class Wizarr extends Server
                 if (!$discord->isMember((string) $this->config('discord_guild_id'), $discord->botUserId())) {
                     return 'The server answered. Invite the Discord bot to your Discord server.';
                 }
-            } elseif ($this->anyDiscordSetting()) {
-                return 'The server answered. Discord settings are incomplete. Complete the connection in Paywarr Settings.';
+            } elseif ($filled = $this->filledDiscordSettings()) {
+                // Often a browser's password filling put something in a Discord field.
+                return 'The server answered, but some Discord fields are filled in and others not (filled: ' . implode(', ', $filled) . '). '
+                    . 'Without Discord, empty those fields (the browser may have filled them in); with Discord, fill in all four.';
             }
 
             return true;

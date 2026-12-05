@@ -36,6 +36,10 @@ Paywarr Seasons 1.7.0, What's new for customers, and a QR code to the guides.
   together per customer, so a customer who had clicked around (the dashboard,
   requests, the calendar's doors) could be refused elsewhere. Each page now
   has its own count, with the same limits as before.
+- **Clearer "Discord settings are incomplete".** Saving a server without
+  Discord could fail because a browser filled the saved password into a
+  Discord field. The message now names the fields that have a value (never
+  the value) and says to empty them when you don't use Discord.
 - Tested in a real Paymenter on MariaDB and SQLite, also in a browser.
 
 ## 2.25.0 (2026-12-05)
