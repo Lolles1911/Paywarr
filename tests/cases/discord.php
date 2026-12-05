@@ -61,7 +61,10 @@ test('Test Connection checks the Discord settings too', function () {
     ok(is_string($result) && str_contains($result, 'bot token'), 'bad token: ' . json_encode($result));
 
     $result = ext(['discord_guild_id' => '100000000000000111'])->testConfig();
-    ok(is_string($result) && str_contains($result, 'incomplete'), 'half filled in: ' . json_encode($result));
+    ok(is_string($result) && str_contains($result, 'filled: Discord server ID)') && str_contains($result, 'empty those fields'), 'half filled in: ' . json_encode($result));
+    // A browser filled the saved password into a Discord field: named, never shown.
+    $result = ext(['discord_client_secret' => 'my-shop-password'])->testConfig();
+    ok(is_string($result) && str_contains($result, 'Client Secret') && !str_contains($result, 'my-shop-password'), 'the field named, not its value: ' . json_encode($result));
 
     // A digit lost while editing the server (happened on a live install): Discord says so.
     $result = ext(discordSettings(['discord_guild_id' => '10000000000000011']))->testConfig();

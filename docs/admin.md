@@ -312,6 +312,16 @@ the invoice is cancelled, the subscription gets its old free product and
 renewal back (one made by the move stays, at 0), and a suspended one is opened
 again.
 
+## What's new
+
+Paywarr → **What's new** (in the *Mail* tab): news for customers, e.g. a new
+guide or a new server. **New news** with a title, a text (an empty line starts
+a paragraph), an optional link (a page in the shop such as `/paywarr/help`, or
+an `https://` address) with its text, and when it is published: news with a
+later time waits until then. **Edit** and **Delete** in the list. Customers
+see it on their page and in their menu and dashboard (see What customers see)
+at once; news with a later time within 5 minutes of it.
+
 ## Campaigns, movie nights, challenges, friend pass
 
 - **Campaigns**: **New campaign** with a title, a percentage, start and end.

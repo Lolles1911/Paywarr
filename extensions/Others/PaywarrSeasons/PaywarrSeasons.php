@@ -21,7 +21,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr Seasons',
     description: 'Seasonal effects on every page: snow, autumn leaves, Halloween, New Year and more. Automatic by date, or chosen. And a Christmas calendar for subscribers.',
-    version: '1.6.0',
+    version: '1.7.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -127,6 +127,7 @@ class PaywarrSeasons extends Extension
         Route::get('/paywarr-seasons/{version}/seasons.js', [self::class, 'script'])->where('version', '[a-f0-9]{16}')->name('paywarr-seasons.script');
         Event::listen('footer', fn () => $this->footer());
         ChristmasCalendar::register($this);
+        EventHooks::register($this);
     }
 
     /** The shop's time zone. */
@@ -194,8 +195,19 @@ class PaywarrSeasons extends Extension
         return new DateTimeImmutable(sprintf('%04d-%02d-%02d', $year, $month, $day), new DateTimeZone('UTC'));
     }
 
-    /** The effect to show now, or '' for none. */
+    /** The effect to show now, or '' for none: a planned one (admin → Effects) first, else the setting. */
     public function currentEffect(?DateTimeInterface $now = null): string
+    {
+        $planned = Events::effect(EventStore::all('effect'), $now?->getTimestamp() ?? time());
+        if ($planned !== null) {
+            return (string) $planned['effect'];
+        }
+
+        return $this->settingEffect($now);
+    }
+
+    /** The effect the settings give (without planned ones), or '' for none. */
+    public function settingEffect(?DateTimeInterface $now = null): string
     {
         $choice = (string) ($this->config('effect') ?: 'auto');
         if ($choice === 'off') {
@@ -209,11 +221,36 @@ class PaywarrSeasons extends Extension
         return $this->effectFor($now);
     }
 
-    /** The footer hook: the settings and the script, on the pages chosen. */
+    /**
+     * The effect on a day (Y-m-d, the shop's time zone), for the preview: a
+     * planned one on any part of it, else the setting's at noon; with why.
+     *
+     * @return array{effect: string, why: string}
+     */
+    public function effectOnDate(string $date): array
+    {
+        try {
+            $start = new DateTimeImmutable($date . ' 00:00', self::zone());
+        } catch (Throwable $e) {
+            $start = new DateTimeImmutable('today', self::zone());
+        }
+        $planned = Events::effectOnDay(EventStore::all('effect'), $start->getTimestamp(), $start->modify('+1 day')->getTimestamp());
+        if ($planned !== null) {
+            return ['effect' => (string) $planned['effect'], 'why' => $start->format('Y-m-d') . ': planned, "' . ($planned['name'] ?: self::EFFECTS[$planned['effect']]) . '"'];
+        }
+        $effect = $this->settingEffect($start->modify('+12 hours'));
+        $choice = (string) ($this->config('effect') ?: 'auto');
+
+        return ['effect' => $effect, 'why' => $start->format('Y-m-d') . ': ' . ($effect === '' ? 'no effect' : ($choice === 'auto' ? 'automatic' : 'chosen in the settings'))];
+    }
+
+    /** The footer hook: the settings and the script, on the pages chosen (a planned effect can choose its own). */
     public function footer(): array
     {
-        $effect = $this->currentEffect();
-        if ($effect === '' || !self::showsOn((string) ($this->config('pages') ?: 'all'), (string) (request()->route()?->getName() ?? ''))) {
+        $planned = Events::effect(EventStore::all('effect'), time());
+        $effect = $planned !== null ? (string) $planned['effect'] : $this->settingEffect();
+        $pages = $planned !== null && !in_array($planned['pages'] ?? 'setting', ['', 'setting'], true) ? (string) $planned['pages'] : (string) ($this->config('pages') ?: 'all');
+        if ($effect === '' || !self::showsOn($pages, (string) (request()->route()?->getName() ?? ''))) {
             return [];
         }
 
@@ -246,17 +283,21 @@ class PaywarrSeasons extends Extension
         ]);
     }
 
-    public function html(string $effect): string
+    /** The marker, the settings and the script. $override: 'amount', and for the preview 'preview' and 'toggle'. */
+    public function html(string $effect, array $override = []): string
     {
-        $amount = (string) ($this->config('amount') ?: 'normal');
+        $amount = (string) (($override['amount'] ?? '') ?: ($this->config('amount') ?: 'normal'));
         $settings = [
             'effect' => $effect,
             'amount' => in_array($amount, ['calm', 'normal', 'lots'], true) ? $amount : 'normal',
             'pile' => filter_var($this->config('pile') ?? true, FILTER_VALIDATE_BOOLEAN),
             'sweeper' => filter_var($this->config('sweeper') ?? true, FILTER_VALIDATE_BOOLEAN),
-            'toggle' => filter_var($this->config('visitor_toggle') ?? true, FILTER_VALIDATE_BOOLEAN),
+            'toggle' => (bool) ($override['toggle'] ?? filter_var($this->config('visitor_toggle') ?? true, FILTER_VALIDATE_BOOLEAN)),
             'labels' => ['off' => self::t('Turn seasonal effects off'), 'on' => self::t('Turn seasonal effects on')],
         ];
+        if (!empty($override['preview'])) {
+            $settings['preview'] = true;
+        }
         $json = json_encode($settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
         $src = function_exists('route') ? route('paywarr-seasons.script', ['version' => self::scriptVersion()], false) : '/paywarr-seasons/' . self::scriptVersion() . '/seasons.js';
 

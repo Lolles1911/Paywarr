@@ -740,15 +740,13 @@ trait Discord
         return true;
     }
 
-    private function anyDiscordSetting(): bool
+    /** The Discord settings that have a value, by their label (never the value). */
+    private function filledDiscordSettings(): array
     {
-        foreach (self::DISCORD_SETTINGS as $key) {
-            if (trim((string) $this->config($key)) !== '') {
-                return true;
-            }
-        }
+        $labels = ['discord_guild_id' => 'Discord server ID', 'discord_client_id' => 'Discord application: Client ID',
+            'discord_client_secret' => 'Discord application: Client Secret', 'discord_bot_token' => 'Discord bot token'];
 
-        return false;
+        return array_values(array_map(fn ($key) => $labels[$key], array_filter(self::DISCORD_SETTINGS, fn ($key) => trim((string) $this->config($key)) !== '')));
     }
 
     private ?DiscordClient $discordClient = null;

@@ -13,7 +13,6 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
-use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -24,8 +23,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Others\PaywarrSeasons\Admin\InPaywarrMenu;
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
@@ -41,6 +40,7 @@ use Throwable;
  */
 class SeasonsCalendar extends Page implements HasTable
 {
+    use InPaywarrMenu;
     use InteractsWithTable;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-gift-line';
@@ -48,43 +48,6 @@ class SeasonsCalendar extends Page implements HasTable
     protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Mail and offers';
 
     protected static ?int $navigationSort = 1290;
-
-    /** Its group and place in Paywarr's menu (PaywarrMenu); the defaults above without it. */
-    public static function getNavigationGroup(): string|\UnitEnum|null
-    {
-        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
-
-        return (class_exists($menu) ? $menu::groupOf(static::class) : null) ?? parent::getNavigationGroup();
-    }
-
-    public static function getNavigationSort(): ?int
-    {
-        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
-
-        return (class_exists($menu) ? $menu::sortOf(static::class) : null) ?? parent::getNavigationSort();
-    }
-
-    /** With Paywarr 2.23+: one sidebar item with its neighbours ("Events"), and them as tabs. */
-    public static function getNavigationItems(): array
-    {
-        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
-
-        return method_exists($menu, 'navigationItems')
-            ? $menu::navigationItems(static::class, fn (): array => parent::getNavigationItems())
-            : parent::getNavigationItems();
-    }
-
-    public function getSubNavigation(): array
-    {
-        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
-
-        return (method_exists($menu, 'subNavigation') ? $menu::subNavigation(static::class) : []) ?: parent::getSubNavigation();
-    }
-
-    public static function getSubNavigationPosition(): SubNavigationPosition
-    {
-        return SubNavigationPosition::Top;
-    }
 
     protected static ?string $navigationLabel = 'Christmas calendar';
 
@@ -124,16 +87,6 @@ class SeasonsCalendar extends Page implements HasTable
     private function editable(): bool
     {
         return self::canEdit() && $this->year() >= (int) ChristmasCalendar::now()->format('Y');
-    }
-
-    public static function canAccess(): bool
-    {
-        return (bool) Auth::user()?->hasPermission('admin.services.view');
-    }
-
-    private static function canEdit(): bool
-    {
-        return (bool) Auth::user()?->hasPermission('admin.services.update');
     }
 
     public function getSubheading(): ?string

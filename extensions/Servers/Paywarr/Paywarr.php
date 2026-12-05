@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.25.0',
+    version: '2.26.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -123,6 +123,7 @@ class Wizarr extends Server
     use Concerns\TracearrExtras;
     use Concerns\ShowAlerts;
     use Concerns\Help;
+    use Concerns\WhatsNew;
     use Concerns\Checklist;
     use Concerns\SwitchServer;
     use Concerns\CartReminder;
@@ -925,8 +926,10 @@ class Wizarr extends Server
                 if (!$discord->isMember((string) $this->config('discord_guild_id'), $discord->botUserId())) {
                     return 'The server answered. Invite the Discord bot to your Discord server.';
                 }
-            } elseif ($this->anyDiscordSetting()) {
-                return 'The server answered. Discord settings are incomplete. Complete the connection in Paywarr Settings.';
+            } elseif ($filled = $this->filledDiscordSettings()) {
+                // Often a browser's password filling put something in a Discord field.
+                return 'The server answered, but some Discord fields are filled in and others not (filled: ' . implode(', ', $filled) . '). '
+                    . 'Without Discord, empty those fields (the browser may have filled them in); with Discord, fill in all four.';
             }
 
             return true;
@@ -1295,6 +1298,8 @@ class Wizarr extends Server
             if (Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
                 $children[] = ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report'), 'spa' => false];
             }
+            $unseen = $this->unseenNewsFor($user);
+            $children[] = ['name' => $unseen > 0 ? self::t('What\'s new (:count)', ['count' => $unseen]) : self::t('What\'s new'), 'url' => $this->whatsNewUrl(), 'spa' => false];
             $children[] = ['name' => self::t('Service status'), 'url' => $this->statusPageUrl(), 'spa' => false];
             $items[] = ['name' => $nb(self::t('My :name', ['name' => $this->siteName()])), 'url' => $this->hubUrl(), 'children' => $children, 'spa' => false, 'icon' => 'ri-apps-2', 'priority' => 8];
             if ($this->requestKinds($user) !== []) {
