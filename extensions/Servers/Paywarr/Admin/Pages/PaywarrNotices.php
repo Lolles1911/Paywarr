@@ -70,7 +70,7 @@ class PaywarrNotices extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Shown on top of the client area to the customers it concerns, and on the public page /status. Paywarr opens and closes outage notices automatically for servers monitored through Tracearr or Silo.';
+        return 'Shown on top of the client area to the customers it concerns, and on the public page /status. Paywarr opens and closes outage notices automatically for servers monitored through Tracearr, Tautulli or Silo.';
     }
 
     private static function canChange(): bool
@@ -174,7 +174,7 @@ class PaywarrNotices extends Page implements HasTable
 
         return $schema->components([
             \Filament\Schemas\Components\Section::make('Uptime')->description('Checked every minute; each bar is a day.')
-                ->schema([\Filament\Schemas\Components\Html::make(new \Illuminate\Support\HtmlString($rows ?: '<p style="opacity:.7">No checks yet. Configure Tracearr or a Silo connection.</p>'))]),
+                ->schema([\Filament\Schemas\Components\Html::make(new \Illuminate\Support\HtmlString($rows ?: '<p style="opacity:.7">No checks yet. Configure Tracearr, Tautulli or a Silo connection.</p>'))]),
             EmbeddedTable::make(),
         ]);
     }

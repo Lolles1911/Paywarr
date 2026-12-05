@@ -11,8 +11,9 @@ use Throwable;
  * Clean-up of the media servers: a user that belongs to no subscription for
  * "cleanup_disable_days" days is switched off, and "cleanup_delete_days"
  * days after that deleted; expired invitations that belong to nobody are
- * removed a week after they expired. Users you keep (Paywarr → Media server
- * users → Keep) are never touched. Everything done is logged. Part of Wizarr
+ * removed a week after they expired, and shop invitations to users who got
+ * a subscription some other way are forgotten. Users you keep (Paywarr →
+ * Media server users → Keep) are never touched. Everything done is logged. Part of Wizarr
  * (Paywarr).
  */
 trait Cleanup
@@ -78,8 +79,9 @@ trait Cleanup
         $keep = self::cleanupKeep();
         $testing = $act !== null;
         $act ??= fn (array $b, string $action, int $id) => $action === 'invitation' ? $this->instanceForServer((int) $b['server_id'])->adminDeleteInvitation($id) : $this->instanceForServer((int) $b['server_id'])->adminUserAction($id, $action);
-        $done = [];
         $seen = [];
+        // Shop invitations first: they are tidied whether or not users are switched off.
+        $done = self::forgetSettledShopInvites(array_column(array_filter($inventory, fn ($b) => !empty($b['ok'])), 'users', 'key'));
         foreach ($inventory as $backend) {
             if (empty($backend['ok'])) {
                 // Can't see its users: what is followed stays as it is.

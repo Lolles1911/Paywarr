@@ -127,8 +127,8 @@ trait Challenges
     private function challengePlays(int $since, array $silo): array
     {
         $plays = [];
-        if (($tracearr = $this->tracearrOrAny()) !== null) {
-            foreach ($tracearr->history($since, 20000) as $p) {
+        if (($source = $this->playSource()) !== null) {
+            foreach ($source->history($since, 20000) as $p) {
                 $type = (string) ($p['media_type'] ?? '');
                 $plays[] = [strtolower((string) ($p['server_type'] ?? '')) . '|' . strtolower((string) ($p['user']['username'] ?? '')), $type,
                     $type === 'episode' ? ($p['show_title'] ?? '') . '|' . ($p['media_title'] ?? '') : (string) ($p['media_title'] ?? ''),

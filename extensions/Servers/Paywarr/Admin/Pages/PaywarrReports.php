@@ -128,7 +128,7 @@ class PaywarrReports extends Page
                 ]),
             ]),
             Grid::make(['default' => 1, 'lg' => 2])->schema([
-                Section::make('Watching')->description($r['watching'] === null ? 'Set up Tracearr in Paywarr Settings.' : null)->columns(3)->schema($r['watching'] === null ? [] : [
+                Section::make('Watching')->description($r['watching'] === null ? 'Set up Tracearr or Tautulli in Paywarr Settings → Connections.' : null)->columns(3)->schema($r['watching'] === null ? [] : [
                     TextEntry::make('plays')->label('Plays')->state((string) $r['watching']['plays']),
                     TextEntry::make('hours')->label('Hours watched')->state((string) $r['watching']['hours']),
                     TextEntry::make('viewers')->label('Viewers')->state((string) $r['watching']['viewers']),

@@ -63,7 +63,16 @@ for path in / /login; do
   [ "${page##*$'\n'}" = 200 ] || { echo "With the Paywarr theme $path answered ${page##*$'\n'}."; exit 1; }
   echo "$page" | grep -q '/paywarr/assets/app-' || { echo "The Paywarr theme's stylesheet is not on $path."; exit 1; }
 done
-curl -s --noproxy '*' -m 10 "http://127.0.0.1:$PORT/" | grep -q 'Moved headline' || { echo "The theme's settings did not move to the Paywarr theme."; exit 1; }
+# Paymenter keeps every setting in one cache entry. Here (unlike at a real start, where the theme check
+# runs before the web server, queue and scheduler) a scheduler run may boot during the check and put the
+# settings it read before it back in the cache; the database above is right, so empty the cache and look again.
+moved=no
+for _ in 1 2 3 4 5; do
+  artisan tinker --execute='\Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+  if curl -s --noproxy '*' -m 10 "http://127.0.0.1:$PORT/" | grep -q 'Moved headline'; then moved=yes; break; fi
+  sleep 2
+done
+[ "$moved" = yes ] || { echo "The theme's settings did not move to the Paywarr theme."; exit 1; }
 
 # Old default colours (violet and pink) stored by an earlier Save are removed; a colour someone chose stays.
 artisan tinker --execute='foreach (["theme_paywarr_night-primary" => "hsl(266, 85%, 72%)", "theme_paywarr_night-secondary" => "hsl(325,80%,70%)", "theme_paywarr_night-muted" => "hsl(10, 20%, 50%)"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null

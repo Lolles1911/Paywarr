@@ -3,6 +3,35 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.19.0 (2026-12-05)
+
+- **Tautulli instead of Tracearr, for Plex.** Paywarr settings → Connections
+  has a Tautulli card and **Watch data**: Tracearr (the default) or Tautulli.
+  With Tautulli, stream limits, My devices, posters (Continue watching, New,
+  Popular, "Because you watched"), New on the server, new episodes, new
+  device mails, At risk, free access, challenges, the monthly report, the
+  library in numbers and service status work for Plex users. Tracearr's
+  sharing rules, and Jellyfin, Emby and Silo plays, need Tracearr.
+- Tautulli's key stays on the server: posters are fetched by the title's
+  Plex ID only, and errors never include the key.
+- Paywarr Stats 1.16.0 follows the same choice. See
+  [docs/media-servers.md](docs/media-servers.md#tautulli-instead-of-tracearr-plex).
+
+Fixes:
+
+- **Paywarr Admin Theme:** the admin is always dark. With the browser set to
+  light, pages were half dark (headings hard to read) and dialogs white. The
+  light/dark switch is hidden.
+- **Invite to the shop:** when an invited user gets a subscription some other
+  way, or is gone from the media server, the daily clean-up forgets the
+  invitation and takes back the "keep" it set.
+- **Checks** warns when Paymenter's "Must verify email" (Settings → Mail) is
+  off: a user invited to the shop is only handed over to a confirmed address.
+  Paywarr does not turn it on.
+- The image's smoke test no longer fails now and then on the theme step (a
+  scheduler run could put old settings back in the cache while the test ran;
+  a real start runs the theme check before anything else).
+
 ## 2.18.0 (2026-12-04)
 
 - **A new Christmas calendar page.** A header with the doors opened, the

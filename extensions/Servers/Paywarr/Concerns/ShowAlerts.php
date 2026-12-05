@@ -75,9 +75,9 @@ trait ShowAlerts
     {
         $now ??= time();
         $mode = (string) ($this->config('new_episodes') ?? 'daily') ?: 'daily';
-        $tracearr = $this->tracearrOrAny();
+        $source = $this->playSource();
         $last = self::storeGet('show_alerts_last');
-        if ($tracearr === null || $mode === 'off' || self::mailIsOff('new_episodes')) {
+        if ($source === null || $mode === 'off' || self::mailIsOff('new_episodes')) {
             return [];
         }
         if ($last === null) {
@@ -89,8 +89,8 @@ trait ShowAlerts
             return [];
         }
         try {
-            $episodes = $tracearr->recentlyAddedEpisodes((int) $last);
-            $plays = $episodes ? $tracearr->history($now - 60 * 86400, 20000) : [];
+            $episodes = $source->recentlyAddedEpisodes((int) $last);
+            $plays = $episodes ? $source->history($now - 60 * 86400, 20000) : [];
         } catch (Throwable $e) {
             Log::info('Paywarr: new episodes not checked: ' . $e->getMessage());
 

@@ -64,7 +64,7 @@ connection details. Then create a product. See the
 - **Status**: a notice when a server is down, planned maintenance with
   reminders and a "We are back at …" page.
 - **Admin pages**: customers, users, invitations, messages, monthly reports,
-  checks and updates. With Tracearr,
+  checks and updates. With Tracearr (or Tautulli for Plex),
   a limit on streams at once.
 - **[Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats)**: My stats
   for customers, and an overview for you (in the Docker image already).

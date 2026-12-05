@@ -45,7 +45,7 @@ trait TracearrExtras
     {
         return Cache::remember('paywarr:tr-libraries', 6 * 3600, function () {
             try {
-                return $this->tracearrOrAny()?->libraries() ?? [];
+                return $this->playSource()?->libraries() ?? [];
             } catch (Throwable $e) {
                 return [];
             }
@@ -200,7 +200,7 @@ trait TracearrExtras
         if ($targets === [] || !($libraries = $this->trLibraries())) {
             return [];
         }
-        $servers = Cache::remember('paywarr:catalog-tracearr-servers', 300, fn () => $this->tracearrOrAny()?->servers() ?? []);
+        $servers = Cache::remember('paywarr:catalog-tracearr-servers', 300, fn () => $this->playSource()?->servers() ?? []);
 
         return self::catalogLibraries($libraries, $servers, $targets);
     }
@@ -247,8 +247,8 @@ trait TracearrExtras
     public function checkNewDevices(?int $now = null): array
     {
         $now ??= time();
-        $tracearr = $this->tracearrOrAny();
-        if ($tracearr === null || self::mailIsOff('new_device')) {
+        $source = $this->playSource();
+        if ($source === null || self::mailIsOff('new_device')) {
             return [];
         }
         $owners = [];
@@ -260,7 +260,7 @@ trait TracearrExtras
         }
         $first = !self::storeGet('devices_learned');
         try {
-            $plays = $tracearr->history($first ? $now - 90 * 86400 : $now - 2 * 3600, $first ? 20000 : 2000);
+            $plays = $source->history($first ? $now - 90 * 86400 : $now - 2 * 3600, $first ? 20000 : 2000);
         } catch (Throwable $e) {
             return [];
         }

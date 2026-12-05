@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
  * (public/paywarr-admin) in every admin page's <head>. Called from Paymenter's
  * AdminPanelProvider, where tools/paywarr-admin-theme.sh adds it, so it works
  * before the first Paywarr server exists. The dashboard and the list tabs are
- * put in place by the same script.
+ * put in place by the same script. The admin is always dark with the theme.
  */
 class AdminTheme
 {
@@ -25,12 +25,22 @@ class AdminTheme
         'visual-engine.js',
     ];
 
+    /**
+     * The theme is dark only: in light mode the page stayed half dark and the
+     * dialogs white. As Filament's own "forced dark mode", before Filament's
+     * scripts start; they read the choice from the same place (Paymenter's
+     * published app.js by the older name "theme", the page by the newer).
+     */
+    public const FORCE_DARK = "try{localStorage.setItem('theme','dark');localStorage.setItem('filament:theme:mode','dark')}catch(e){}document.documentElement.classList.add('dark')";
+
     public static function tags(): string
     {
         $tags = '';
         if (!is_file(public_path('paywarr-admin/admin.css'))) {
             return $tags;
         }
+        $nonce = \Illuminate\Support\Facades\Vite::cspNonce();
+        $tags .= '<script' . ($nonce ? ' nonce="' . e($nonce) . '"' : '') . '>' . self::FORCE_DARK . '</script>';
         foreach (self::FILES as $file) {
             $path = public_path('paywarr-admin/' . $file);
             if (!is_file($path)) {

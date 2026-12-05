@@ -155,9 +155,9 @@ trait FreeAccess
     {
         return Cache::remember('paywarr:free:last:' . $days, 3600, function () use ($members, $days) {
             $last = [];
-            $tracearr = $this->tracearrOrAny();
-            if ($tracearr !== null) {
-                foreach ($tracearr->history(time() - $days * 86400, 50000) as $play) {
+            $source = $this->playSource();
+            if ($source !== null) {
+                foreach ($source->history(time() - $days * 86400, 50000) as $play) {
                     if ((int) ($play['duration_ms'] ?? 0) < 120000 && empty($play['watched'])) {
                         continue;
                     }

@@ -137,7 +137,9 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `docker/auth-test.sh`, `docker/auth-test.cjs` | Sign-in and session tests against an image, on SQLite or MariaDB |
 | `extensions/Servers/Paywarr/SiloClient.php` | The calls to Silo |
 | `extensions/Servers/Paywarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
+| `extensions/Servers/Paywarr/PlaySource.php` | What Paywarr asks of the watch data (Tracearr or Tautulli), in Tracearr's field names |
 | `extensions/Servers/Paywarr/TracearrClient.php` | The calls to Tracearr (streams, stopping one, rule breaks, recently added) |
+| `extensions/Servers/Paywarr/TautulliClient.php` | The same from Tautulli (Plex), translated to Tracearr's fields; `tests/stub_tautulli.py` stands in for it |
 | `extensions/Servers/Paywarr/SeerrException.php` | Error type |
 | `extensions/Servers/Paywarr/Admin/Pages/` | The Paywarr pages in Paymenter's admin |
 | `extensions/Servers/Paywarr/Admin/PaywarrInventory.php` | Media server data for the admin pages, cached for a minute |

@@ -973,6 +973,12 @@ trait Admin
         }
     }
 
+    /** Paymenter's "Must verify email" (Settings → Mail); true where it can't be read, so nothing is said then. */
+    protected function mailMustBeVerified(): bool
+    {
+        return !function_exists('config') || (bool) config('settings.mail_must_verify') || (bool) config('settings.mail_disable');
+    }
+
     public function adminHealth(array $inventory, iterable $servers, iterable $products, iterable $services): array
     {
         $rows = [];
@@ -1059,6 +1065,12 @@ trait Admin
             if ($this->isTrial($settings) && (int) ($product->per_user_limit ?? 0) === 0) {
                 $add('warning', 'Trial product "' . $product->name . '" has no "Per user limit"', 'Paywarr allows one trial per server, but a limit of 1 on the product is extra safety.', 'product:' . $product->id);
             }
+        }
+        if (!$this->mailMustBeVerified()) {
+            $waiting = count(self::shopInvites());
+            $add('warning', 'Customers don\'t have to confirm their email address',
+                'Anyone can sign up with someone else\'s address. A user invited to the shop is only handed over to a confirmed address'
+                . ($waiting ? ' (' . $waiting . ' invitation(s) wait)' : '') . '. Turn on "Must verify email" under Settings → Mail if your shop sends mail.', 'page:settings');
         }
         if (($since = self::queueStuckSince()) !== null) {
             $add('error', 'Paymenter\'s queue stands still', 'Since ' . date('M j, H:i', $since) . ' nothing in the queue has run: invitations and mails wait. On the server: systemctl restart paymenter (see journalctl -u paymenter for why it stopped).', '');

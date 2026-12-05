@@ -212,7 +212,7 @@ class PaywarrCustomers extends Page implements HasTable
             TextEntry::make('subscriptions')->label('Paywarr subscriptions')->state($services->count() . ' (' . $services->where('status', 'active')->count() . ' active)'),
             TextEntry::make('requests')->label('Requests')->state($requests ?: ['None'])->listWithLineBreaks(),
             TextEntry::make('note')->label('Note')->state((string) ($props[Wizarr::PROP_NOTE] ?? '') ?: '—')->columnSpan(3),
-            TextEntry::make('streams')->label('Streams and sharing (Tracearr)')->state($this->sharingLines($user, $services) ?: ['Nothing in the last 30 days'])->listWithLineBreaks()->columnSpanFull(),
+            TextEntry::make('streams')->label('Streams and sharing')->state($this->sharingLines($user, $services) ?: ['Nothing in the last 30 days'])->listWithLineBreaks()->columnSpanFull(),
             TextEntry::make('log')->label('What was done here')->state($log ?: ['Nothing yet'])->listWithLineBreaks()->columnSpanFull(),
         ])];
     }
@@ -238,7 +238,7 @@ class PaywarrCustomers extends Page implements HasTable
                 }
             }
         } catch (Throwable $e) {
-            $lines['0'] = 'Tracearr can\'t be read right now';
+            $lines['0'] = 'Tracearr or Tautulli can\'t be read right now';
         }
         krsort($lines, SORT_NATURAL);
 

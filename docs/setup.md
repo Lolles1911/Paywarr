@@ -115,7 +115,7 @@ you can recognize on products, such as **Plex Home** or **Silo**.
 Save and use **Test Connection**. See [Media servers](media-servers.md) for
 the credentials and URLs each connection needs. The Paywarr menu appears
 after you add your first server. Optional shop-wide settings for Discord,
-Seerr, Tracearr, Sonarr/Radarr and reminders live under
+Seerr, Tracearr or Tautulli, Sonarr/Radarr and reminders live under
 **Admin → Paywarr: Servers and products → Paywarr settings**.
 
 ### 7. Create the product

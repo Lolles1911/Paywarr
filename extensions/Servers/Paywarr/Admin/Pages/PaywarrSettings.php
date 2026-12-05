@@ -51,7 +51,9 @@ class PaywarrSettings extends Page
         'seerr_' => ['Seerr', 'Requests through your main Seerr instance'],
         'seerr2_' => ['Seerr 2', 'Optional Seerr instance for another media server'],
         'seerr3_' => ['Seerr 3', 'Optional Seerr instance for another media server'],
-        'tracearr_' => ['Tracearr', 'Playback statistics and stream limits'],
+        'play_' => ['Watch data', 'Choose Tracearr or Tautulli for plays, streams, devices and posters'],
+        'tracearr_' => ['Tracearr', 'Playback statistics, stream limits and sharing rules (Plex, Jellyfin, Emby, Silo)'],
+        'tautulli_' => ['Tautulli', 'Playback statistics and stream limits for Plex, instead of Tracearr'],
         'plex_' => ['Plex share audit', 'Review shared access to a Plex server'],
     ];
 

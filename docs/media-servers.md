@@ -137,4 +137,26 @@ separately (nothing is counted twice). Paywarr Stats 1.12.0 does the same.
 Without Silo in Tracearr, Paywarr asks Silo itself, as before. Tracearr matches
 Silo users by their username, as for the other servers.
 
+## Tautulli instead of Tracearr (Plex)
+
+With Plex and no Tracearr, Tautulli can tell Paywarr what is watched. In
+**Paywarr settings → Connections**, fill in **Tautulli** (internal URL and the
+API key from Tautulli → Settings → Web Interface → API) and set **Watch data**
+to **Tautulli (Plex only)**. The choice is yours; Tracearr stays the default.
+
+With Tautulli, these work for Plex users as with Tracearr: stream limits (the
+newest stream is stopped with a message on the screen; that needs Plex Pass),
+My devices (with stopping a stream), Continue watching, New and Popular,
+"Because you watched", New on the server, new episodes of your shows, "Was this
+you?" for a new device, At risk, free access, challenges, the monthly report,
+the library in numbers, service status and Paywarr Stats (it follows this
+choice when it has no Tracearr of its own).
+
+Not with Tautulli: Tracearr's rules (e.g. sharing between places) — the
+Sharing page shows stream limits only — Jellyfin, Emby and Silo plays, 4K
+counts and library sizes. Tautulli has no start time for a stream: Paywarr
+counts from when it first saw it (checked every minute). Posters come through
+Tautulli by the title's Plex ID only; Tautulli's key never reaches the browser
+or an error message.
+
 [← Paywarr](../README.md)

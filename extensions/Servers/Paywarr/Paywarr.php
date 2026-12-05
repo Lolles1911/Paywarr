@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.18.0',
+    version: '2.19.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -538,7 +538,7 @@ class Wizarr extends Server
                     ['value' => 'weekly', 'label' => 'Once a week, Sunday at 17:00'],
                     ['value' => 'off', 'label' => 'Off'],
                 ],
-                'description' => 'A mail with the new episodes of the shows a customer watched in the last 60 days (Tracearr). Customers can unsubscribe from "news from your shows".',
+                'description' => 'A mail with the new episodes of the shows a customer watched in the last 60 days (Tracearr or Tautulli). Customers can unsubscribe from "news from your shows".',
             ],
             [
                 'name' => 'pause_per_year',
@@ -612,7 +612,7 @@ class Wizarr extends Server
                     ['value' => '1', 'label' => 'Monday'], ['value' => '2', 'label' => 'Tuesday'], ['value' => '3', 'label' => 'Wednesday'],
                     ['value' => '4', 'label' => 'Thursday'], ['value' => '5', 'label' => 'Friday'], ['value' => '6', 'label' => 'Saturday'], ['value' => '7', 'label' => 'Sunday'],
                 ],
-                'description' => 'The movies and shows added that week, from Tracearr (and Silo), at 17:00. Posted in the announcements channel and/or mailed (below).',
+                'description' => 'The movies and shows added that week, from Tracearr or Tautulli (and Silo), at 17:00. Posted in the announcements channel and/or mailed (below).',
             ],
             [
                 'name' => 'news_mail',
@@ -644,6 +644,33 @@ class Wizarr extends Server
                 'description' => 'Tracearr: Settings -> Data & API -> API -> Generate key (starts with trr_pub_).',
             ],
             [
+                'name' => 'tautulli_url',
+                'label' => 'Tautulli URL (internal)',
+                'type' => 'text',
+                'required' => false,
+                'placeholder' => 'http://tautulli:8181',
+                'description' => 'Optional, for Plex without Tracearr. Choose Tautulli under "Watch data" to use it. Paywarr Stats uses it too, when it has none of its own.',
+            ],
+            [
+                'name' => 'tautulli_api_key',
+                'label' => 'Tautulli API key',
+                'type' => 'password',
+                'required' => false,
+                'encrypted' => true,
+                'description' => 'Tautulli: Settings -> Web Interface -> API (turn on "Enable API" and copy the key).',
+            ],
+            [
+                'name' => 'play_source',
+                'label' => 'Watch data from',
+                'type' => 'select',
+                'default' => 'tracearr',
+                'options' => [
+                    ['value' => 'tracearr', 'label' => 'Tracearr (Plex, Jellyfin, Emby, Silo)'],
+                    ['value' => 'tautulli', 'label' => 'Tautulli (Plex only)'],
+                ],
+                'description' => 'Where plays, streams, devices, posters and new titles come from. Tautulli has no sharing rules, so the Sharing page only shows stream limits with it.',
+            ],
+            [
                 'name' => 'plex_url',
                 'label' => 'Plex audit URL',
                 'type' => 'text',
@@ -668,7 +695,7 @@ class Wizarr extends Server
                     ['value' => 'stop', 'label' => 'Stop the newest, with a message on the screen, and warn the customer'],
                     ['value' => 'warn', 'label' => 'Only warn the customer'],
                 ],
-                'description' => 'For products with "Max streams at once". Checked every minute through Tracearr.',
+                'description' => 'For products with "Max streams at once". Checked every minute through Tracearr or Tautulli.',
             ],
             [
                 'name' => 'anniversary_months',
@@ -717,7 +744,7 @@ class Wizarr extends Server
                 'name' => 'showcase',
                 'label' => 'Show the selection to visitors',
                 'type' => 'checkbox',
-                'description' => 'A wall of posters (no titles) of what is new and popular, on the front page and on /catalog, so visitors see the selection before they buy. From Tracearr.',
+                'description' => 'A wall of posters (no titles) of what is new and popular, on the front page and on /catalog, so visitors see the selection before they buy. From Tracearr or Tautulli.',
             ],
             [
                 'name' => 'sonarr_url',
@@ -1022,7 +1049,7 @@ class Wizarr extends Server
                 'type' => 'number',
                 'required' => false,
                 'validation' => 'nullable|integer|min:1|max:20',
-                'description' => 'Optional. More at the same time on one subscription are stopped or warned about (the server\'s "Too many streams at once"). Needs Tracearr on the server. Empty: no limit.',
+                'description' => 'Optional. More at the same time on one subscription are stopped or warned about (the server\'s "Too many streams at once"). Needs Tracearr or Tautulli (Settings -> Connections). Empty: no limit.',
             ],
             [
                 'name' => 'free_access',

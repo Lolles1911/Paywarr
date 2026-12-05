@@ -713,6 +713,17 @@ test('queue watch: a job sent and not run for 15 minutes means Paymenter\'s queu
     \Illuminate\Support\Facades\Cache::put('paywarr:queue:ran', 0, 3600);
     ok(str_contains(implode(' ', array_column(ext()->adminHealth([], [], [], []), 'what')), 'queue stands still'), 'Checks says so');
 });
+test('Checks: says so when customers need not confirm their email address', function () {
+    $check = fn (bool $verify) => array_values(array_filter((new class ($verify) extends \Paymenter\Extensions\Servers\Wizarr\Wizarr {
+        public function __construct(private bool $verify) { parent::__construct([]); }
+        protected function mailMustBeVerified(): bool { return $this->verify; }
+    })->adminHealth([], [], [], []), fn ($r) => str_contains($r['what'], 'confirm their email')));
+    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('shop_invites', ['b|1' => ['email' => 'a@example.com']]);
+    same('warning', $check(false)[0]['level'] ?? null, 'a warning, not forced on');
+    ok(str_contains($check(false)[0]['detail'] ?? '', '1 invitation(s) wait'), 'with the shop invitations that need it');
+    same([], $check(true), 'nothing when it is on');
+    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('shop_invites', []);
+});
 
 /* ---------- loyalty: pause, come back, invite a friend ---------- */
 test('pause: the customer pauses themselves, within the limits, and resumes', function () {

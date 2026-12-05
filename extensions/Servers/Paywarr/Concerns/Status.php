@@ -118,9 +118,9 @@ trait Status
         $now ??= time();
         $state = self::storeGet('status_servers', []);
         $seen = [];
-        if ($tracearrServers === null && ($tracearr = $this->tracearrOrAny()) !== null) {
+        if ($tracearrServers === null && ($source = $this->playSource()) !== null) {
             try {
-                $tracearrServers = $tracearr->servers();
+                $tracearrServers = $source->servers();
             } catch (Throwable $e) {
                 $tracearrServers = null; // Tracearr itself is away: nothing to say about the servers
             }
