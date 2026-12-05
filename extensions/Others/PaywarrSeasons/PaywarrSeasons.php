@@ -91,7 +91,7 @@ class PaywarrSeasons extends Extension
                 'label' => 'Christmas calendar',
                 'type' => 'checkbox',
                 'default' => false,
-                'description' => 'Customers open a door a day from December 1 to 24 (missed doors until the 31st): free days, free requests, a discount, codes, surprises, pictures and links. Who opens doors (paying customers by default) and what is behind each door are set in Paywarr: Offers and events → Christmas calendar.',
+                'description' => 'Customers open a door a day from December 1 to 24 (missed doors until the 31st): free days, free requests, a discount, codes, surprises, pictures and links. Who opens doors (paying customers by default) and what is behind each door are set in Paywarr: Mail and offers → Christmas calendar.',
             ],
             [
                 'name' => 'visitor_toggle',

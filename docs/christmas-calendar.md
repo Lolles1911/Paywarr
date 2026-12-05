@@ -8,7 +8,7 @@ a picture and a link.
 ## Turning it on
 
 Admin → Extensions → Paywarr Seasons → **Christmas calendar** (off by default).
-It needs Paywarr. The doors are in the admin under **Paywarr: Offers and events
+It needs Paywarr. The doors are in the admin under **Paywarr: Mail and offers
 → Christmas calendar**. There is a ready plan for all 24 doors, and **Edit**
 changes one door: its gift, its text, a picture and a link. **Who and which
 gifts** chooses who may open doors and turns gifts off. **Use the ready plan**
