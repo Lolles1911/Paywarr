@@ -143,6 +143,8 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     ok(str_contains($calendar, '$menu::groupOf(static::class)') && str_contains($calendar, '$menu::sortOf(static::class)'), 'the calendar takes its place from the menu');
     ok($M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrPrices') < $M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrSettings'), 'groups in order');
     same(null, $M::groupOf('Nobody'), 'not ours');
+    preg_match_all("/'(Paywarr: [^']+)'/", (string) file_get_contents(dirname(__DIR__, 2) . '/docker/smoke-test.cjs'), $named);
+    same([], array_values(array_diff(array_unique($named[1]), array_map(fn ($g) => $M::PREFIX . $g, array_keys($M::GROUPS)))), 'the release check only names groups that exist');
     $urlOf = new ReflectionMethod($M, 'urlOf');
     eval('class MenuPageOff { public static function canViewAny() { return true; } public static function getUrl() { throw new RuntimeException("Route [x] not defined."); } }'
         . ' class MenuPageOn { public static function canViewAny() { return true; } public static function getUrl() { return "/admin/on"; } }'

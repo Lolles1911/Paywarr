@@ -3,6 +3,12 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.22.1 (2026-12-05)
+
+- The release check of the Docker image looked for the old group name
+  "Paywarr: Status and maintenance", so 2.22.0's image was not published. It
+  now looks for **Paywarr: Setup and status**. No change in Paywarr itself.
+
 ## 2.22.0 (2026-12-05)
 
 - **A tidier admin menu: four Paywarr groups instead of seven.**

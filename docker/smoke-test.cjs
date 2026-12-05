@@ -140,7 +140,7 @@ const { chromium } = require('playwright');
       // The Paywarr groups as open sections of links (also on the dashboard), the same groups as the sidebar.
       const section = page.locator('section.fi-section').filter({ has: page.getByRole('heading', { name: 'Paywarr: Customers', exact: true }) });
       await section.getByRole('link', { name: 'Invitations', exact: true }).waitFor({ state: 'visible' });
-      const group = page.locator('.fi-sidebar-group').filter({ hasText: 'Paywarr: Status and maintenance' });
+      const group = page.locator('.fi-sidebar-group').filter({ hasText: 'Paywarr: Setup and status' });
       await group.getByRole('link', { name: 'Connection status' }).waitFor({ state: 'visible' });
     }
     if (path === '/admin/paywarr-settings' && status === 200) {
