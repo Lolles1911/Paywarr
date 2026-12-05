@@ -940,6 +940,7 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
     same('plex', $W::serverType(['backend' => 'own', 'media_type' => 'plex']), 'Plex directly');
     same('jellyfin', $W::serverType(['backend' => 'own']), 'Jellyfin when no type is chosen');
     same('', $W::serverType([]), 'not set up');
+    same(['silo', 'plex', 'emby'], [$W::serverType(['connection_type' => 'silo']), $W::serverType(['connection_type' => 'plex']), $W::serverType(['connection_type' => 'emby', 'backend' => 'own'])], 'servers saved with "Connection type"');
     $set = fn (array $values) => $values; // the test shim reads settings as an array
     $products = [
         (object) ['id' => 1, 'server_id' => 10, 'settings' => $set(['max_streams' => '2', 'trial_days' => '7', 'seerr_included' => '1', 'additional_server_ids' => '11'])],
