@@ -21,7 +21,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr Seasons',
     description: 'Seasonal effects on every page: snow, autumn leaves, Halloween, New Year and more. Automatic by date, or chosen. And a Christmas calendar for subscribers.',
-    version: '1.6.0',
+    version: '1.7.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]

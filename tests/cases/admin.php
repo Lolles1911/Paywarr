@@ -53,7 +53,7 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
         'GET paywarr/invite extensions.wizarr.invite', 'POST paywarr/invite extensions.wizarr.invite',
         'POST paywarr/discord/interactions extensions.wizarr.discord.interactions', 'GET paywarr/news/off/{user} extensions.wizarr.news.off', 'GET|POST paywarr/account/{code} extensions.wizarr.account',
         'GET status extensions.wizarr.status-page',
-        'GET paywarr/help extensions.wizarr.help', 'POST paywarr/checklist/close extensions.wizarr.checklist.close',
+        'GET paywarr/help extensions.wizarr.help', 'GET paywarr/guide/{type} extensions.wizarr.guide', 'GET paywarr/whats-new extensions.wizarr.whats-new', 'POST paywarr/checklist/close extensions.wizarr.checklist.close',
         'GET paywarr/switch/{service} extensions.wizarr.switch', 'POST paywarr/switch/{service} extensions.wizarr.switch',
         'GET paywarr/nps/{user}/{score} extensions.wizarr.nps', 'POST paywarr/nps/{user}/{score} extensions.wizarr.nps', 'GET paywarr/why/{cancellation}/{reason} extensions.wizarr.why',
         'GET paywarr/movie-night extensions.wizarr.party', 'POST paywarr/movie-night extensions.wizarr.party', 'GET paywarr/challenge extensions.wizarr.challenge',
@@ -70,12 +70,12 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
         'old links keep their methods, restrictions and middleware',
     );
     $byName = array_column(array_map(fn ($r) => ['n' => $r->name, 'm' => $r->middleware], \Illuminate\Support\Facades\Route::$routes), 'm', 'n');
-    same(['web', 'auth', \App\Http\Middleware\MustVerfiyEmail::class, 'throttle:45,1'], $byName['extensions.wizarr.public-invite'], 'only signed-in users can open shared links');
-    same(['web', 'auth', \App\Http\Middleware\MustVerfiyEmail::class, 'throttle:12,1'], $byName['extensions.wizarr.public-invite.submit'], 'only signed-in users can claim shared links');
+    same(['web', 'auth', \App\Http\Middleware\MustVerfiyEmail::class, 'throttle:45,1,paywarr-public-invite'], $byName['extensions.wizarr.public-invite'], 'only signed-in users can open shared links');
+    same(['web', 'auth', \App\Http\Middleware\MustVerfiyEmail::class, 'throttle:12,1,paywarr-public-invite-submit'], $byName['extensions.wizarr.public-invite.submit'], 'only signed-in users can claim shared links');
     same(['web', 'guest'], $byName['extensions.wizarr.discord.login'], 'login only for guests');
     same(['web'], $byName['extensions.wizarr.discord.callback'], 'callback serves guests and logged-in customers');
-    same(['web', 'auth', 'throttle:40,1'], $byName['extensions.wizarr.status'], 'status check is throttled');
-    same([['web', 'auth'], ['web', 'auth'], ['web', 'auth', 'throttle:120,1'], ['service' => '[0-9]+']],
+    same(['web', 'auth', 'throttle:40,1,paywarr-status'], $byName['extensions.wizarr.status'], 'status check is throttled');
+    same([['web', 'auth'], ['web', 'auth'], ['web', 'auth', 'throttle:120,1,paywarr-report-poster'], ['service' => '[0-9]+']],
         [$byName['extensions.wizarr.report'], $byName['extensions.wizarr.report.submit'], $byName['extensions.wizarr.report.poster'], \Illuminate\Support\Facades\Route::$routes[8]->wheres], 'reports: logged in; posters throttled, by number');
     same([['web', 'auth'], ['web', 'auth']], [$byName['extensions.wizarr.requests'], $byName['extensions.wizarr.requests.submit']], 'the Requests tab: logged in');
     same(['web', 'auth'], \Illuminate\Support\Facades\Route::$routes[0]->middleware, 'logged-in customers only');

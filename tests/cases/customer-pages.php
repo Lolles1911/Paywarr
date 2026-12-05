@@ -180,6 +180,20 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     same(null, $urlOf->invoke(null, 'MenuPageNotYours'), 'not allowed: no link');
     same(null, $urlOf->invoke(null, 'Paymenter\\Extensions\\Others\\NotInstalled\\Page'), 'not installed: no link');
 });
+test('routes: every rate limit counts on its own (Laravel shares one count per user otherwise)', function () {
+    $root = dirname(__DIR__, 2);
+    $keys = [];
+    foreach (['extensions/Servers/Paywarr/routes.php', 'extensions/Others/PaywarrSeasons/ChristmasCalendar.php', 'extensions/Others/PaywarrSeasons/EventHooks.php'] as $file) {
+        preg_match_all("/'throttle:([^']*)'/", (string) file_get_contents("$root/$file"), $m);
+        foreach ($m[1] as $limit) {
+            $parts = explode(',', $limit);
+            ok(count($parts) === 3 && str_starts_with($parts[2], 'paywarr-'), "$file: throttle:$limit has its own key");
+            $keys[] = $parts[2] ?? '';
+        }
+    }
+    ok(count($keys) > 20, 'the limits were found');
+    same([], array_values(array_unique(array_diff_assoc($keys, array_unique($keys)))), 'no key used twice');
+});
 test('admin: nothing is folded away; sections and lists are always open', function () {
     $folded = [];
     foreach (['extensions/Servers/Paywarr', 'extensions/Others/PaywarrSeasons', 'admin-theme/overrides'] as $dir) {
@@ -861,6 +875,67 @@ test('help: Paywarr\'s guides and questions until edited; the edit wins', functi
     same(['Mit TV', [], 'Hej'], [\Paymenter\Extensions\Servers\Wizarr\Wizarr::helpContent()['guides'][0]['title'], \Paymenter\Extensions\Servers\Wizarr\Wizarr::helpContent()['faq'], \Paymenter\Extensions\Servers\Wizarr\Wizarr::helpContent()['intro']], 'your own texts');
     \App\Models\Property::$rows = [];
 });
+test('help: a guide page per media server, and QR codes that are only a link to it', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $guides = [['title' => 'TV', 'types' => ['jellyfin']], ['title' => 'Plex app', 'types' => ['plex']], ['title' => 'Everyone', 'types' => []]];
+    same(['TV', 'Everyone'], array_column($W::guidesFor($guides, 'jellyfin'), 'title'), 'Jellyfin: its own guides and those for everyone');
+    same(['TV', 'Plex app', 'Everyone'], array_column($W::guidesFor($guides, 'all'), 'title'), 'all: every guide');
+    $html = ext()->newDeviceHtml(['plex', 'jellyfin', 'nope']);
+    ok(str_contains($html, '/paywarr/guide/jellyfin') && str_contains($html, '/paywarr/guide/plex') && !str_contains($html, 'nope'), 'a code per known server type');
+    ok(strpos($html, 'guide/jellyfin') < strpos($html, 'guide/plex'), 'in a fixed order');
+    ok(str_contains(ext()->newDeviceHtml([]), '/paywarr/guide/all'), 'no type known: all guides');
+    ok(!preg_match('/password=|token=|invite|@/i', $html), 'nothing about the customer in the codes');
+    $svg = $W::qrSvg('https://shop.example/paywarr/guide/plex');
+    ok($svg === '' || (str_starts_with($svg, '<svg') && !str_contains($svg, '<?xml')), 'inline SVG, or nothing without the QR library');
+});
+test('what\'s new: published news newest first; what came since the last visit is new', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    \App\Models\Property::$rows = [];
+    $now = time();
+    $a = $W::saveNews(['title' => 'Old', 'published' => $now - 10 * 86400]);
+    $b = $W::saveNews(['title' => ' New <b>guide</b> ', 'text' => "One\n\nTwo <i>", 'link' => '/paywarr/help', 'published' => $now - 3600]);
+    $W::saveNews(['title' => 'Later', 'published' => $now + 86400]);
+    $W::saveNews(['title' => '   ', 'published' => $now]);
+    same(['Later', 'New <b>guide</b>', 'Old'], array_column($W::whatsNew(), 'title'), 'newest first; no empty titles');
+    $published = $W::publishedNews($W::whatsNew(), $now);
+    same(['New <b>guide</b>', 'Old'], array_column($published, 'title'), 'news published later waits');
+    same(1, $W::unseenNews($published, $now - 86400), 'one since yesterday');
+    same(0, $W::unseenNews($published, $now), 'none after looking');
+    $html = $W::whatsNewHtml($published, $now - 86400);
+    ok(str_contains($html, 'New &lt;b&gt;guide&lt;/b&gt;') && !str_contains($html, '<b>') && !str_contains($html, '<i>'), 'everything escaped');
+    same(1, substr_count($html, 'pw-news-new'), 'only the newer one is marked new');
+    ok(str_contains($html, 'href="/paywarr/help"') && !str_contains($html, 'target="_blank"'), 'a page in the shop opens in place');
+    $W::saveNews(['title' => 'Edited', 'published' => $now - 7200], $b['id']);
+    same(['Edited', 'Old'], array_column($W::publishedNews($W::whatsNew(), $now), 'title'), 'an edit replaces the item');
+    $W::deleteNews($a['id']);
+    same(['Later', 'Edited'], array_column($W::whatsNew(), 'title'), 'deleted');
+    ok(str_contains($W::whatsNewHtml([], $now), 'Nothing yet'), 'no news: says so');
+    \App\Models\Property::$rows = [];
+});
+test('what\'s new: the customer\'s count follows new news at once, and is gone after looking', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    \App\Models\Property::$rows = [];
+    $user = new \App\Models\User('news@example.com');
+    $user->id = 41;
+    $user->created_at = date('Y-m-d H:i:s', time() - 86400);
+    same(0, ext()->unseenNewsFor($user), 'nothing yet');
+    $W::saveNews(['title' => 'A new server', 'published' => time() - 60]);
+    same(1, ext()->unseenNewsFor($user), 'new news counts at once, not after the kept count runs out');
+    $user->properties()->updateOrCreate(['key' => $W::WHATS_NEW_SEEN], ['name' => 'seen', 'value' => (string) time()]);
+    \Illuminate\Support\Facades\Cache::forget('wizarr:news-unseen:41:' . \Illuminate\Support\Facades\Cache::get('wizarr:news-version', '0')); // as the page does
+    same(0, ext()->unseenNewsFor($user), 'after looking');
+    \App\Models\Property::$rows = [];
+});
+test('what\'s new: only http(s) links or paths in the shop', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    foreach (['/paywarr/help' => '/paywarr/help', 'https://example.com/a?b=1' => 'https://example.com/a?b=1', ' http://x.dk ' => 'http://x.dk',
+        'javascript:alert(1)' => '', '//evil.example' => '', 'data:text/html,x' => '', 'https://a b' => '', '/a"b' => '', 'ftp://x' => '', '' => ''] as $in => $out) {
+        same($out, $W::newsLink($in), "link $in");
+    }
+    $item = $W::saveNews(['title' => 'X', 'link' => 'javascript:alert(1)', 'published' => '2026-01-02 10:00']);
+    same(['', strtotime('2026-01-02 10:00')], [$item['link'], $item['published']], 'a bad link is dropped; the date from the form');
+    \App\Models\Property::$rows = [];
+});
 test('switching: between the product\'s servers once a month, the old user kept until the new one exists', function () {
     $now = time();
     $service = chosen('');
@@ -960,7 +1035,7 @@ test('dashboard: requests left in words; the old My page leads to the dashboard;
     ok(str_contains($code, "self::\$dashboardShown || !Auth::check()"), 'shown once, and only signed in');
     ok(str_contains($code, "'Cache-Control' => 'private, no-store'"), 'the fetched part is never kept by a browser or proxy');
     $routes = file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/routes.php');
-    ok(preg_match('~dashboard/more.*\n.*\[\'web\', \'auth\', \'throttle:30,1\'\]~', $routes) === 1, 'the fetched part needs a signed-in customer');
+    ok(preg_match('~dashboard/more.*\n.*\[\'web\', \'auth\', \'throttle:30,1,paywarr-dashboard-more\'\]~', $routes) === 1, 'the fetched part needs a signed-in customer');
     foreach (['navigation/index', 'navigation/footer'] as $view) {
         ok(str_contains(file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/components/' . $view . '.blade.php'), "auth()->check() ? route('dashboard') : route('home')"), $view . ': the logo leads to the dashboard when signed in');
     }

@@ -33,8 +33,8 @@ final class EventHooks
 
         Route::middleware(['web', 'auth'])->group(function () use ($extension) {
             Route::post('/paywarr-seasons/vote/{id}', [self::class, 'vote'])->where('id', '[a-f0-9]{12}')
-                ->middleware('throttle:10,1')->name('paywarr-seasons.vote');
-            Route::get('/paywarr-seasons/preview', fn () => self::preview($extension))->middleware('throttle:60,1')->name('paywarr-seasons.preview');
+                ->middleware('throttle:10,1,paywarr-seasons-vote')->name('paywarr-seasons.vote');
+            Route::get('/paywarr-seasons/preview', fn () => self::preview($extension))->middleware('throttle:60,1,paywarr-seasons-preview')->name('paywarr-seasons.preview');
         });
 
         // Paywarr's theme has a place right under the top of the front page; other themes get the card where they show pages.home.

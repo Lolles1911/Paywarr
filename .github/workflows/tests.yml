@@ -49,6 +49,7 @@ jobs:
           for f in $(find extensions/Others themes/paywarr -name '*.php'); do php -l "$f"; done
           node --check extensions/Others/PaywarrSeasons/seasons.js
           node --check tests/seasons/integration/browser.cjs
+          node --check tests/seasons/integration/events.cjs
           node -e 'JSON.parse(require("fs").readFileSync("public/paywarr/manifest.json")); console.log("manifest ok")'
 
   # Static analysis (PHPStan with Larastan), inside the Paymenter image the

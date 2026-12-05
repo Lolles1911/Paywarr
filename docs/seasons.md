@@ -55,11 +55,50 @@ Dates follow the shop's time zone (Paymenter's own setting).
 | **Christmas calendar** | A door a day in December for subscribers (off by default) → [Christmas calendar](christmas-calendar.md) |
 | **Let visitors turn it off** | The button in the bottom left corner (on by default) |
 
+## Event cards
+
+Paywarr → **Event cards** (in the *Events* tab): a card with a title, a few
+words, an emoji and an optional button (a page in the shop such as
+`/paywarr/help`, or an `https://` address, which opens in a new tab). Choose
+**where** it shows: the shop (right under the top of the front page in
+Paywarr's theme; where other themes show the front page's extras), the
+customer's dashboard (where the Christmas calendar's card is), or both. It
+shows from **Starts** to **Ends** in the shop's time zone and goes away by
+itself. When several overlap, the one that started last shows. An event card
+is for now; for news customers can find again, use Paywarr → What's new.
+
+The list says whether each is *Planned*, *Showing now* or *Over*. **Copy**
+makes the same card for another time (next year by default).
+
+## Planned effects
+
+Paywarr → **Effects**: an effect for a period, e.g. confetti on your birthday
+or snow for a weekend, on the pages you choose (or the pages from the
+settings). While it runs it wins over the **Effect** setting; afterwards the
+setting is back by itself. The list shows what is planned and running, with
+**Copy** for next year.
+
+**Preview** shows a sample page at a phone's, a tablet's or a computer's
+width with the effect a chosen date has (or one you pick) and the amount, and
+says why that effect: planned, by date, or the setting. It also plays when
+your own device asks for less motion or you turned the effect off. Only
+admins can open it.
+
+## Votes
+
+Paywarr → **Votes**: a question with 2 to 6 answers, e.g. "Which costume
+should the waffle wear?". While it runs it is on the dashboard of signed-in
+customers; with **Only customers with an active subscription** only those
+subscription can answer. Each customer votes once (also with several clicks
+at the same moment) and sees what they voted. The result shows when the vote
+has closed, for as many days as you choose (14 by default). The list shows the
+votes so far; once someone has voted, only the times can be changed.
+
 ## Moving from the separate Paywarr Seasons repo
 
 Nothing to do: the extension has the same folder and name, so its settings and
 the calendar's doors are kept. Its version goes on from 1.3.0. Paywarr Seasons
-is only made here now: 1.6.0 (in Paywarr 2.25.0) has everything from the
+is only made here now: 1.6.0 (in Paywarr 2.25.0) and later have everything from the
 separate repo and more, so that repo and its image are no longer needed. A
 calendar plan from before stays and is used for every year until a year gets
 its own.

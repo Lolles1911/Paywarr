@@ -85,7 +85,12 @@ trait Dashboard
         $services = $this->dashboardServices($user);
         $subscribed = count($services) > 0;
 
-        $html = self::DASHBOARD_CSS . $this->dashboardStaffBar($user) . $this->dashboardActionsHtml(self::dashboardActions($user, $services, $this->dashboardInvoices($user), $now));
+        $actions = self::dashboardActions($user, $services, $this->dashboardInvoices($user), $now);
+        if (($unseen = $this->unseenNewsFor($user)) > 0) {
+            $actions[] = ['📰', $unseen === 1 ? self::t('1 piece of news since your last visit.') : self::t(':count pieces of news since your last visit.', ['count' => $unseen]),
+                [self::t('See what\'s new'), $this->whatsNewUrl()], 'info'];
+        }
+        $html = self::DASHBOARD_CSS . $this->dashboardStaffBar($user) . $this->dashboardActionsHtml($actions);
         $html .= $this->renderChecklist()['view'] ?? '';
 
         if (!$subscribed) {

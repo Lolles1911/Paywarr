@@ -165,6 +165,7 @@ results="$(cat "$WORK"/vote.* | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 pass "five votes at the same moment by one customer: one counted, the others told they voted"
 [ "$(it events.php IT_STEP=vote IT_USER="$user" IT_VOTE="$vote" IT_OPTION=9)" = option ] || fail "an answer that doesn't exist"
 artisan tinker --execute='\App\Models\User::where("email", "calendar@example.com")->first()->properties()->where("key", "like", "seasons_vote_%")->delete();' >/dev/null
+[ -n "$(it events.php IT_STEP=news)" ] || fail "news setup"
 BASE="$BASE" VOTE="$vote" node "$HERE/events.cjs" || fail "the event browser test (above)"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme"], ["value" => "paywarr"]); \Illuminate\Support\Facades\Cache::flush();' >/dev/null
 home="$(curl -fsS "$BASE/")"

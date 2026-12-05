@@ -62,7 +62,7 @@ class ChristmasCalendar
         Route::middleware(['web', 'auth'])->group(function () {
             Route::get('/christmas-calendar', [self::class, 'page'])->name('seasons.calendar');
             Route::post('/christmas-calendar/open/{day}', [self::class, 'openDoor'])
-                ->whereNumber('day')->middleware('throttle:20,1')->name('seasons.calendar.open');
+                ->whereNumber('day')->middleware('throttle:20,1,paywarr-seasons-calendar')->name('seasons.calendar.open');
         });
 
         Event::listen('navigation.dashboard', fn () => [

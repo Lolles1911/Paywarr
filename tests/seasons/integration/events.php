@@ -4,6 +4,7 @@
 //   IT_STEP=setup   a card (shop and dashboard), a planned New Year effect on the front page, an open vote and a closed one with votes
 //   IT_STEP=vote    customer IT_USER votes IT_OPTION in IT_VOTE (at IT_AT, to line up parallel votes); prints the result
 //   IT_STEP=counts  the votes in IT_VOTE per answer
+//   IT_STEP=news    a news item for "What's new" (Paywarr), published now
 use App\Models\User;
 use Paymenter\Extensions\Others\PaywarrSeasons\Events;
 use Paymenter\Extensions\Others\PaywarrSeasons\EventStore;
@@ -36,5 +37,9 @@ switch (getenv('IT_STEP')) {
         $counts = EventStore::counts((string) getenv('IT_VOTE'));
         ksort($counts);
         echo json_encode($counts), "\n";
+        break;
+    case 'news':
+        $item = \Paymenter\Extensions\Servers\Wizarr\Wizarr::saveNews(['title' => 'New guide <for Apple TV>', 'text' => 'How to watch on Apple TV.', 'link' => '/paywarr/help', 'published' => $now]);
+        echo $item['id'], "\n";
         break;
 }

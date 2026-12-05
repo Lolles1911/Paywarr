@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.25.0',
+    version: '2.26.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -123,6 +123,7 @@ class Wizarr extends Server
     use Concerns\TracearrExtras;
     use Concerns\ShowAlerts;
     use Concerns\Help;
+    use Concerns\WhatsNew;
     use Concerns\Checklist;
     use Concerns\SwitchServer;
     use Concerns\CartReminder;
@@ -1295,6 +1296,8 @@ class Wizarr extends Server
             if (Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
                 $children[] = ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report'), 'spa' => false];
             }
+            $unseen = $this->unseenNewsFor($user);
+            $children[] = ['name' => $unseen > 0 ? self::t('What\'s new (:count)', ['count' => $unseen]) : self::t('What\'s new'), 'url' => $this->whatsNewUrl(), 'spa' => false];
             $children[] = ['name' => self::t('Service status'), 'url' => $this->statusPageUrl(), 'spa' => false];
             $items[] = ['name' => $nb(self::t('My :name', ['name' => $this->siteName()])), 'url' => $this->hubUrl(), 'children' => $children, 'spa' => false, 'icon' => 'ri-apps-2', 'priority' => 8];
             if ($this->requestKinds($user) !== []) {

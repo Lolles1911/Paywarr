@@ -3,6 +3,41 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.26.0 (2026-12-05)
+
+Paywarr Seasons 1.7.0, What's new for customers, and a QR code to the guides.
+
+- **Event cards** (Paywarr → Event cards): a card with a title, a few words,
+  an emoji and a button, for a period you choose. It shows right under the
+  top of the front page, on the customer's dashboard, or both, and goes away
+  by itself. A button may only lead to a page in the shop or an `https://`
+  address.
+- **Planned effects** (Paywarr → Effects): an effect for a period on the
+  pages you choose, e.g. confetti on your birthday; afterwards the normal
+  effect is back by itself. **Preview** shows a sample page at a phone's,
+  tablet's or computer's width with the effect a date has and the amount, and
+  says why (admins only).
+- **Votes** (Paywarr → Votes): a question with 2 to 6 answers on the
+  dashboard. Signed-in customers (or only those with an active subscription)
+  vote once, also with several clicks at the same moment; the result shows
+  when the vote has closed.
+- Event cards, effects and votes are planned with a start and an end, show
+  whether they are planned, showing or over, and can be copied to next year.
+- **What's new** (Paywarr → What's new): news for customers, newest first,
+  on `/paywarr/whats-new` and under **My <site name>** in the menu. What came
+  since the customer last looked is marked new, and the dashboard and the
+  menu say how much. Unlike an event card, news stays to be found again.
+- **On a new device**: the help page has a QR code per media server the
+  customer has, to that server's guides on `/paywarr/guide/…`. The code is
+  only a link to the guides, with nothing about the customer in it, and the
+  guide page opens on a phone without signing in.
+- **Fixed: "Too many requests" on a page the customer had hardly used.**
+  Laravel counted every rate-limited page of Paywarr and Paywarr Seasons
+  together per customer, so a customer who had clicked around (the dashboard,
+  requests, the calendar's doors) could be refused elsewhere. Each page now
+  has its own count, with the same limits as before.
+- Tested in a real Paymenter on MariaDB and SQLite, also in a browser.
+
 ## 2.25.0 (2026-12-05)
 
 Paywarr Seasons 1.6.0: the Christmas calendar made safer and easier to run.

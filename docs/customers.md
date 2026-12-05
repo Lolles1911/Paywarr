@@ -175,9 +175,26 @@ asked questions, a search, and "Didn't help?" with Report a problem and a
 ticket. Paywarr's own texts, in the customer's language, until you edit them
 under Paywarr → Help page.
 
+**On a new device** at the top of the help page has a QR code per media
+server the customer has. Pointed at with a phone's camera it opens that
+server's guides (`/paywarr/guide/jellyfin`, `emby`, `plex`, `silo` or `all`)
+on the phone. The code is only a link to the guides: nothing about the
+customer, no user and no password, and the guide page opens without signing in
+(search engines are asked not to list it).
+
 New customers (their first 30 days) see **Getting started** on the dashboard:
 create your user, watch something, connect Discord, ask for a movie or show,
 get the app. Steps tick themselves; the customer can hide it.
+
+## What's new
+
+**What's new** under **My <site name>** in the menu (`/paywarr/whats-new`):
+the news you write under Paywarr → What's new, newest first. What came since
+the customer last looked is marked **New**, the menu says how many (e.g.
+"What's new (2)"), and the dashboard has a line with **See what's new**. Once
+the customer has looked it is no longer new. New customers start from their
+sign-up, so older news isn't new to them. Unlike an event card, news stays to
+be found again.
 
 ## Changing media server
 
