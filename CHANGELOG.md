@@ -3,6 +3,11 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.21.2 (2026-12-05)
+
+- **Fixed:** the price cards on the front page didn't show the media servers
+  (Plex, Jellyfin, Emby, Silo) of servers saved with **Connection type**.
+
 ## 2.21.1 (2026-12-05)
 
 - **Fixed:** the front page answered with an error (500) when a subscription

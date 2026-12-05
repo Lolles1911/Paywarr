@@ -45,6 +45,11 @@ trait Storefront
     /** The media server type of a Paymenter server's settings ('' = not set up). */
     public static function serverType(array $settings): string
     {
+        // Saved by the "Connection type" field; older servers have backend and media_type.
+        $connection = strtolower(trim((string) ($settings['connection_type'] ?? '')));
+        if (in_array($connection, ['plex', 'jellyfin', 'emby', 'silo'], true)) {
+            return $connection;
+        }
         $backend = (string) ($settings['backend'] ?? '');
         if ($backend === 'silo') {
             return 'silo';
