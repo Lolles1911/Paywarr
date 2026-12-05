@@ -37,6 +37,9 @@ jobs:
           npx playwright install --with-deps chromium
           bash run.sh
 
+      - name: install.sh on a made-up Paymenter folder
+        run: bash tests/install-test.sh
+
       - name: Scripts parse
         run: |
           bash -n install.sh
