@@ -123,6 +123,24 @@ same(['percent' => 25, 'until' => $now + 5], Calendar::betterDiscount(['percent'
 same(['percent' => 10, 'until' => $now + 5], Calendar::betterDiscount(['percent' => 50, 'until' => $now - 1], 10, $now + 5, $now), 'an expired one is replaced');
 same([90.0, 0.0, 6.69, 99.99], [Calendar::discounted(100, 10), Calendar::discounted(10, 100), Calendar::discounted(9.99, 33), Calendar::discounted(99.99, 0)], 'a discounted price, in cents');
 
+// Which invoice lines take a door's discount.
+$line = ['in_transaction' => true, 'paywarr' => true, 'price' => 50.0, 'invoice_status' => 'pending', 'same_user' => true,
+    'service_status' => 'active', 'due' => '2027-01-05', 'expires' => '2027-01-05'];
+ok(Calendar::discountLine($line), 'the renewal: due the day the subscription runs out');
+ok(Calendar::discountLine(['service_status' => 'pending', 'due' => '2026-12-12', 'expires' => ''] + $line), 'the first order');
+foreach ([
+    'outside a transaction (could not be marked used with it)' => ['in_transaction' => false],
+    'another extension\'s product' => ['paywarr' => false],
+    'a free line' => ['price' => 0.0],
+    'a paid invoice' => ['invoice_status' => 'paid'],
+    'another customer\'s invoice' => ['same_user' => false],
+    'an upgrade or a line by hand (not due at the renewal)' => ['due' => '2026-12-20'],
+    'a suspended subscription' => ['service_status' => 'suspended'],
+    'an active subscription without a renewal date' => ['due' => '', 'expires' => ''],
+] as $what => $change) {
+    ok(!Calendar::discountLine($change + $line), 'no discount on ' . $what);
+}
+
 // The page with the doors.
 $url = fn (int $d) => '/christmas-calendar/open/' . $d;
 $opened = [3 => ['type' => 'friend', 'amount' => 25, 'text' => 'For <b>a friend</b>', 'code' => 'XMAS-AB12-CD34']];

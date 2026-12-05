@@ -30,7 +30,8 @@ use Throwable;
  *   the plan              model "paywarr-seasons" 0, key "calendar-plan"
  *   who and which gifts   model "paywarr-seasons" 0, key "calendar-rules"
  *   doors a customer opened  on the user, key "seasons_calendar_<year>"
- *   a discount waiting    on the user, key "seasons_calendar_discount"
+ *   a discount            on the user, key "seasons_calendar_discount"
+ *                         (waiting, or used: then with the invoice it went on)
  */
 class ChristmasCalendar
 {
@@ -72,7 +73,7 @@ class ChristmasCalendar
         ]);
         Event::listen('pages.dashboard', fn () => self::card());
 
-        // The next invoice of a customer with a discount from a door is cheaper, once.
+        // The next invoice of a customer with a discount from a door is cheaper, once. Never stops the invoice.
         Event::listen(InvoiceItemCreating::class, function (InvoiceItemCreating $event) {
             try {
                 self::discountItem($event->invoiceItem);
@@ -165,15 +166,46 @@ class ChristmasCalendar
         return ['doors' => $counts, 'people' => $people];
     }
 
-    /** @return array{percent: int, until: int}|null */
-    public static function pendingDiscount(User $user, ?int $now = null): ?array
+    /**
+     * The discount waiting for the customer's next invoice; null when there
+     * is none, it ran out or it was used. $lock: read it locked, in a transaction.
+     *
+     * @return array{percent: int, until: int}|null
+     */
+    public static function pendingDiscount(User $user, ?int $now = null, bool $lock = false): ?array
     {
-        $decoded = json_decode((string) $user->properties()->where('key', self::DISCOUNT_KEY)->value('value'), true);
-        if (!is_array($decoded) || (int) ($decoded['until'] ?? 0) <= ($now ?? time()) || (int) ($decoded['percent'] ?? 0) < 1) {
+        $decoded = self::storedDiscount($user, $lock);
+        if ($decoded === null || isset($decoded['used_at']) || (int) ($decoded['until'] ?? 0) <= ($now ?? time()) || (int) ($decoded['percent'] ?? 0) < 1) {
             return null;
         }
 
         return ['percent' => (int) $decoded['percent'], 'until' => (int) $decoded['until']];
+    }
+
+    /**
+     * The customer's last discount from a door as stored, with its state:
+     * waiting, used (on which invoice) or expired. Null: none.
+     *
+     * @return array{percent: int, until: int, state: string, used_at?: int, invoice_id?: int}|null
+     */
+    public static function discountStatus(User $user, ?int $now = null): ?array
+    {
+        $stored = self::storedDiscount($user);
+        if ($stored === null) {
+            return null;
+        }
+        $state = isset($stored['used_at']) ? 'used' : ((int) ($stored['until'] ?? 0) <= ($now ?? time()) ? 'expired' : 'waiting');
+
+        return ['percent' => (int) ($stored['percent'] ?? 0), 'until' => (int) ($stored['until'] ?? 0), 'state' => $state]
+            + array_map('intval', array_intersect_key($stored, ['used_at' => 1, 'invoice_id' => 1]));
+    }
+
+    private static function storedDiscount(User $user, bool $lock = false): ?array
+    {
+        $query = $user->properties()->where('key', self::DISCOUNT_KEY);
+        $decoded = json_decode((string) ($lock ? $query->lockForUpdate() : $query)->value('value'), true);
+
+        return is_array($decoded) ? $decoded : null;
     }
 
     private static function storeGet(string $key): ?array
@@ -279,8 +311,12 @@ class ChristmasCalendar
     }
 
     /**
-     * Opens door $day for a customer and gives what is behind it. One at a
-     * time per customer; a door opened before gives nothing again.
+     * Opens door $day for a customer and gives what is behind it. All in one
+     * database transaction with the customer's row locked: two opens at the
+     * same time wait for each other, and the gift (free days, requests, a
+     * discount, a code) and the record of the door are kept together or not
+     * at all. A door opened before gives nothing again. Seerr hears of free
+     * requests only once everything is saved.
      *
      * @return string what the customer got
      *
@@ -294,7 +330,8 @@ class ChristmasCalendar
         }
         $year = (int) $now->format('Y');
 
-        return Cache::lock('seasons:calendar:' . $user->id, 30)->block(10, function () use ($user, $day, $now, $year) {
+        return $user->getConnection()->transaction(function () use ($user, $day, $now, $year) {
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
             if (isset(self::opened($user, $year)[$day])) {
                 throw new CalendarRefused('opened');
             }
@@ -315,7 +352,7 @@ class ChristmasCalendar
             $opened = self::opened($user, $year);
             $opened[$day] = ['type' => $gift['type'], 'amount' => $gift['amount'], 'rarity' => Calendar::rarity($gift), 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null,
                 'image' => $door['image'] ?? null, 'link' => $door['link'] ?? null, 'link_text' => $door['link_text'] ?? null,
-                'surprise' => $door['type'] === 'surprise', 'at' => $now->getTimestamp()];
+                'surprise' => $door['type'] === 'surprise', 'at' => $now->getTimestamp(), 'service_id' => $got['service_id'] ?? $service?->id];
             $opened[$day] = array_filter($opened[$day], fn ($v) => $v !== null && $v !== false);
             ksort($opened);
             $user->properties()->updateOrCreate(['key' => self::OPENED_KEY . $year], ['name' => 'Christmas calendar ' . $year, 'value' => json_encode($opened)]);
@@ -328,7 +365,7 @@ class ChristmasCalendar
     /**
      * Gives one gift ($gift from Calendar::pick: days and requests only with a subscription).
      *
-     * @return array{text: string, code?: string}
+     * @return array{text: string, code?: string, service_id?: int}
      */
     private static function give(User $user, ?Service $service, array $gift, int $now): array
     {
@@ -340,8 +377,8 @@ class ChristmasCalendar
         switch ($gift['type']) {
             case 'requests':
                 $wizarr = new Wizarr([]);
-                if (method_exists($wizarr, 'giftExtraRequests') && $wizarr->giftExtraRequests($user->id, $amount, Calendar::REQUEST_DAYS, null, $now) !== null) {
-                    return ['text' => PaywarrSeasons::t(':n free requests, to use within :days days.', ['n' => $amount, 'days' => Calendar::REQUEST_DAYS])];
+                if (method_exists($wizarr, 'giftExtraRequests') && ($target = $wizarr->giftExtraRequests($user->id, $amount, Calendar::REQUEST_DAYS, null, $now)) !== null) {
+                    return ['service_id' => (int) $target->id, 'text' => PaywarrSeasons::t(':n free requests, to use within :days days.', ['n' => $amount, 'days' => Calendar::REQUEST_DAYS])];
                 }
                 // No request package with a limit: a day instead.
                 $service = self::giveDays($service, 1);
@@ -406,23 +443,42 @@ class ChristmasCalendar
     }
 
     /**
-     * InvoiceItem "creating": a renewal of a Paywarr subscription for a
-     * customer with a discount from a door is cheaper, once.
+     * InvoiceItem "creating": the renewal (or first order) of a Paywarr
+     * subscription for a customer with a discount from a door is cheaper,
+     * once (Calendar::discountLine says which lines). The discount is marked
+     * used on that invoice in the same transaction as the line, with the
+     * customer's row locked: two invoices made at the same time cannot both
+     * take it, and an invoice that is rolled back leaves it waiting.
      */
     public static function discountItem($item, ?int $now = null): void
     {
-        if (($item->reference_type ?? null) !== Service::class || !($service = $item->reference) || (float) $item->price <= 0
-            || ($service->product?->server?->extension ?? null) !== 'Wizarr' || !($user = $service->user)) {
+        if (($item->reference_type ?? null) !== Service::class || (float) $item->price <= 0 || !($service = $item->reference)
+            || !($user = $service->user) || !($invoice = $item->invoice)) {
             return;
         }
-        $discount = self::pendingDiscount($user, $now);
+        $day = fn ($date) => $date ? date('Y-m-d', strtotime((string) $date)) : '';
+        if (!Calendar::discountLine([
+            'in_transaction' => $item->getConnection()->transactionLevel() > 0,
+            'paywarr' => ($service->product?->server?->extension ?? null) === 'Wizarr',
+            'price' => (float) $item->price,
+            'invoice_status' => (string) $invoice->status,
+            'same_user' => (int) $invoice->user_id === (int) $user->id,
+            'service_status' => (string) $service->status,
+            'due' => $day($invoice->due_at),
+            'expires' => $day($service->expires_at),
+        ])) {
+            return;
+        }
+        $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
+        $discount = self::pendingDiscount($user, $now, true);
         if ($discount === null) {
             return;
         }
+        $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount',
+            'value' => json_encode($discount + ['used_at' => $now ?? time(), 'invoice_id' => (int) $invoice->id])]);
         $item->price = Calendar::discounted((float) $item->price, $discount['percent']);
         $item->description = trim((string) $item->description) . ' (' . PaywarrSeasons::t('Christmas calendar') . ': -' . $discount['percent'] . '%)';
-        $user->properties()->where('key', self::DISCOUNT_KEY)->delete();
-        Log::info('Paywarr Seasons: Christmas calendar discount of ' . $discount['percent'] . '% on service ' . $service->id . '.');
+        Log::info('Paywarr Seasons: Christmas calendar discount of ' . $discount['percent'] . '% on invoice ' . $invoice->id . ' (service ' . $service->id . ').');
     }
 
     /* ---------------- pages ---------------- */

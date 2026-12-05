@@ -394,6 +394,30 @@ class Calendar
         return ['percent' => (int) $pending['percent'], 'until' => (int) $pending['until']];
     }
 
+    /**
+     * Whether an invoice line may take a door's discount: a line for the
+     * customer's own Paywarr subscription, made inside a transaction (so the
+     * discount is marked used together with it), on a pending invoice of
+     * the same customer, and either the renewal (the subscription is active
+     * and the invoice is due the day it expires, as Paymenter's daily run
+     * makes it) or the first order (the subscription is still pending).
+     * Upgrades, lines added by hand and free lines are left alone.
+     *
+     * @param  array{in_transaction: bool, paywarr: bool, price: float, invoice_status: string, same_user: bool, service_status: string, due: string, expires: string}  $line
+     */
+    public static function discountLine(array $line): bool
+    {
+        if (!$line['in_transaction'] || !$line['paywarr'] || $line['price'] <= 0 || $line['invoice_status'] !== 'pending' || !$line['same_user']) {
+            return false;
+        }
+
+        return match ($line['service_status']) {
+            'active' => $line['due'] !== '' && $line['due'] === $line['expires'],
+            'pending' => true,
+            default => false,
+        };
+    }
+
     /** A discount applied to a price: rounded to cents, never below 0. */
     public static function discounted(float $price, int $percent): float
     {
