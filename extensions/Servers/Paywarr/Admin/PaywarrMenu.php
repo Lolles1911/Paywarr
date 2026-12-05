@@ -18,34 +18,39 @@ use Throwable;
  */
 final class PaywarrMenu
 {
-    /** Group => [what it is for, its pages (Paymenter's own resources only on the dashboard)]. */
+    /**
+     * Group => [what it is for, its pages (Paymenter's own resources only on
+     * the dashboard)]. Pages of Paywarr Stats and Paywarr Seasons are named
+     * by class, as they may not be installed; they ask groupOf() and sortOf().
+     */
     public const GROUPS = [
         'Customers' => [
             'Manage customer access, send invitations and review media accounts.',
             [P\PaywarrCustomers::class, P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrFree::class,
                 P\PaywarrPaid::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrAtRisk::class, P\PaywarrPrices::class],
         ],
-        'Servers and products' => [
-            'Connect media servers, choose product libraries and set up requests.',
-            [ServerResource::class, ProductResource::class, P\PaywarrSettings::class, P\PaywarrLibraries::class,
-                P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class],
+        'Viewing' => [
+            'What customers watch: per customer, per server, rankings and trends (Paywarr Stats).',
+            [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends'],
         ],
-        'Mail and help' => [
-            'Manage automatic emails, find a sent email and edit the customer help page.',
+        'Mail and offers' => [
+            'Automatic emails, messages and the help page; promotions, referrals, movie nights, the Christmas calendar and feedback.',
             [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class,
-                P\PaywarrMailDesign::class, P\PaywarrHelp::class],
+                P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrCampaigns::class, P\PaywarrCodes::class,
+                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, P\PaywarrSatisfaction::class,
+                'Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\SeasonsCalendar'],
         ],
-        'Offers and events' => [
-            'Manage promotions, referrals, movie nights and customer feedback.',
-            [P\PaywarrCampaigns::class, P\PaywarrCodes::class, P\PaywarrReferrals::class, P\PaywarrParties::class,
-                P\PaywarrChallenges::class, P\PaywarrSatisfaction::class],
-        ],
-        'Status and maintenance' => [
-            'Check connections, the customers\' status page, capacity and download queues, or open updates, backups and reports.',
-            [P\PaywarrStatus::class, P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class,
+        'Setup and status' => [
+            'Connect media servers, choose product libraries and requests; check connections, capacity and downloads; updates, backups and reports.',
+            [ServerResource::class, ProductResource::class, P\PaywarrSettings::class, P\PaywarrLibraries::class,
+                P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class, P\PaywarrStatus::class,
+                P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class,
                 P\PaywarrUpdates::class, P\PaywarrBackup::class, P\PaywarrReports::class],
         ],
     ];
+
+    /** Where Paywarr Stats' admin pages are. */
+    private const STATS = 'Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\';
 
     public const PREFIX = 'Paywarr: ';
 
@@ -78,6 +83,9 @@ final class PaywarrMenu
 
     private static function canOpen(string $page): bool
     {
+        if (!class_exists($page)) {
+            return false; // Paywarr Stats or Seasons isn't installed.
+        }
         try {
             return is_subclass_of($page, Page::class) ? $page::canAccess() : $page::canViewAny();
         } catch (Throwable) {

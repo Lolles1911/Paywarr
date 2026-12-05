@@ -1,15 +1,14 @@
 # Admin: the Paywarr pages
 
-Paymenter's admin gets five Paywarr groups, in the sidebar and as links on
+Paymenter's admin gets four Paywarr groups, in the sidebar and as links on
 the admin dashboard (the same groups, always open):
 
 | Group | Pages |
 |---|---|
 | **Paywarr: Customers** | Customers, Invitations, Media server users, Free access, Moved to paid, Streams and sharing, Waiting list, At risk, Price changes |
-| **Paywarr: Servers and products** | Paywarr settings, Libraries per product, Checks, Plex share audit, Most wanted (and Paymenter's Servers and Products) |
-| **Paywarr: Mail and help** | Automatic mails, Recipients, Message customers, Sent, Design, Help page |
-| **Paywarr: Offers and events** | Campaigns, Discount codes, Invite a friend, Movie nights, Challenges, Satisfaction |
-| **Paywarr: Status and maintenance** | Connection status, Status page, Capacity, Media operations, Paywarr updates, Backup, Monthly reports |
+| **Paywarr: Viewing** | Stats overview, Viewing per customer, Viewing per server, Rankings and trends (with [Paywarr Stats](https://github.com/Lolles1911/Paywarr-stats)) |
+| **Paywarr: Mail and offers** | Automatic mails, Recipients, Message customers, Sent, Design, Help page, Campaigns, Discount codes, Invite a friend, Movie nights, Challenges, Satisfaction, Christmas calendar (with Paywarr Seasons) |
+| **Paywarr: Setup and status** | Paymenter's Servers and Products, Paywarr settings, Libraries per product, Checks, Plex share audit, Most wanted, Connection status, Status page, Capacity, Media operations, Paywarr updates, Backup, Monthly reports |
 
 Below, "Paywarr → X" is the page X in one of them ("Paywarr → Settings" is
 **Paywarr settings**). Staff who may view services see them; the
@@ -132,7 +131,7 @@ doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 
 ## Media operations
 
-Open **Paywarr → Media operations** (Status and maintenance) to review Sonarr and Radarr
+Open **Paywarr → Media operations** (Setup and status) to review Sonarr and Radarr
 queue warnings, blocked imports, stalled downloads and disk space. Paywarr
 checks queue progress hourly and flags downloads with no measured progress
 across two hours of checks. The page uses the connections in

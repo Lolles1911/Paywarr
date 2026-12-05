@@ -25,7 +25,7 @@ use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Throwable;
 
 /**
- * Paywarr: Offers and events → Christmas calendar: who opens doors and which
+ * Paywarr: Mail and offers → Christmas calendar: who opens doors and which
  * gifts are on, the 24 doors (a ready plan, each door can be changed, with a
  * picture and a link) and how many customers opened each.
  */
@@ -35,9 +35,24 @@ class SeasonsCalendar extends Page implements HasTable
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-gift-line';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Offers and events';
+    protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Mail and offers';
 
-    protected static ?int $navigationSort = 1390;
+    protected static ?int $navigationSort = 1290;
+
+    /** Its group and place in Paywarr's menu (PaywarrMenu); the defaults above without it. */
+    public static function getNavigationGroup(): string|\UnitEnum|null
+    {
+        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
+
+        return (class_exists($menu) ? $menu::groupOf(static::class) : null) ?? parent::getNavigationGroup();
+    }
+
+    public static function getNavigationSort(): ?int
+    {
+        $menu = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
+
+        return (class_exists($menu) ? $menu::sortOf(static::class) : null) ?? parent::getNavigationSort();
+    }
 
     protected static ?string $navigationLabel = 'Christmas calendar';
 

@@ -3,6 +3,19 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.22.0 (2026-12-05)
+
+- **A tidier admin menu: four Paywarr groups instead of seven.**
+  - **Paywarr: Customers**, as before.
+  - **Paywarr: Viewing**: Paywarr Stats' pages, once (they were in both
+    "Paywarr: Operations" and "Paywarr Stats"). Needs Paywarr Stats 1.18.0.
+  - **Paywarr: Mail and offers**: mail and help, offers and events, and the
+    Christmas calendar.
+  - **Paywarr: Setup and status**: servers and products, status and
+    maintenance.
+  - The same groups are the links on the admin dashboard. See
+    [docs/admin.md](docs/admin.md).
+
 ## 2.21.2 (2026-12-05)
 
 - **Fixed:** the price cards on the front page didn't show the media servers
