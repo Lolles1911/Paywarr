@@ -7,17 +7,22 @@
 #   - a door's discount goes on a renewal line once: not when the invoice is
 #     rolled back, not on a line made outside a transaction, once when two
 #     renewals are made at the same time, and on Paymenter's own daily run;
-#   - each year has its own plan, and the plan from before carries on.
+#   - each year has its own plan, and the plan from before carries on;
+#   - in a browser (browser.cjs): the customer's page, copying a code, a door
+#     opened with the keyboard (in December), the effect script and its
+#     settings, and the admin page's year, preview and customer's gifts.
 #
 #   bash tests/seasons/integration/run.sh [image]   (default ghcr.io/lolles1911/paywarr:latest)
 #
-# Needs Docker and jq (GitHub: .github/workflows/tests.yml).
+# Needs Docker, jq, and Node with Playwright and Chromium (GitHub: .github/workflows/tests.yml).
 set -euo pipefail
 IMAGE="${1:-ghcr.io/lolles1911/paywarr:latest}"
 DB="${DB:-mariadb}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../../.." && pwd)"
 NAME="seasons-it-$$"
+PORT="${PORT:-8897}"
+BASE="http://127.0.0.1:$PORT"
 WORK="$(mktemp -d)"
 cleanup() {
   docker logs "$NAME" > "${LOG:-/dev/null}" 2>&1 || true
@@ -45,7 +50,7 @@ if [ "$DB" = mariadb ]; then
   done
   db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
 fi
-docker run -d --name "$NAME" --network "$NAME" -e APP_URL=http://127.0.0.1 -e SITE_NAME='Calendar test' "${db[@]}" \
+docker run -d --name "$NAME" --network "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Calendar test' "${db[@]}" \
   -v "$ROOT/extensions/Others/PaywarrSeasons:/app/extensions/Others/PaywarrSeasons:ro" \
   -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" -v "$HERE:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
@@ -135,6 +140,12 @@ echo "Plans per year"
 failed="$(it plan.php)"
 [ "$failed" = '[]' ] || fail "plans per year: $failed"
 pass "the old plan carries on, next year's is made ready apart, copied and reset per year"
+
+echo "In a browser"
+docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Calendar-pass-12345' 1 >/dev/null
+[ "$(it open.php IT_USER="$user" IT_DOOR=5)" = opened ] || fail "door 5 (a friend code) did not open"
+artisan tinker --execute='$e = \App\Models\Extension::where("extension", "PaywarrSeasons")->first(); foreach (["effect" => "winter", "pages" => "no_billing", "visitor_toggle" => "1"] as $k => $v) { $e->settings()->updateOrCreate(["key" => $k], ["value" => $v]); } \Illuminate\Support\Facades\Cache::flush();' >/dev/null
+BASE="$BASE" node "$HERE/browser.cjs" || fail "the browser test (above)"
 
 if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR\|discount not given" | grep -v "api.paymenter.org\|cURL error\|Could not resolve" | sed -n '1,5p' | grep .; then
   fail "errors in Paymenter's log (above)"

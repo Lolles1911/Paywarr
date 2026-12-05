@@ -15,6 +15,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
@@ -226,6 +227,13 @@ class SeasonsCalendar extends Page implements HasTable
                     $this->previewDay = null;
                     $this->resetTable();
                 }),
+        ];
+    }
+
+    /** The year's plan and the looks into it, in a row above the doors (it wraps; the header has room for two). */
+    private function tools(): array
+    {
+        return [
             Action::make('copy')->label('Copy a plan')->icon('ri-file-copy-line')->color('gray')
                 ->visible(fn () => $this->editable())
                 ->schema([Select::make('from')->label(fn () => 'Copy into ' . $this->year() . ' the plan of')
@@ -282,6 +290,7 @@ class SeasonsCalendar extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
+            Actions::make($this->tools()),
             Section::make(fn () => 'Preview: December ' . $this->previewDay . ', ' . $this->year())
                 ->visible(fn () => $this->previewDay !== null)
                 ->schema([Html::make(fn () => new HtmlString(CalendarReport::preview(ChristmasCalendar::plan($this->year()), ChristmasCalendar::rules(), (int) $this->previewDay)))]),
