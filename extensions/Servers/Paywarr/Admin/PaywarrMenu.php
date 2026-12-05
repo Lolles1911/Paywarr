@@ -83,13 +83,26 @@ final class PaywarrMenu
 
     private static function canOpen(string $page): bool
     {
+        return self::urlOf($page) !== null;
+    }
+
+    /**
+     * The page's address when the signed-in admin may open it; null when not,
+     * or when its extension (Paywarr Stats, Seasons) isn't installed or is off.
+     */
+    private static function urlOf(string $page): ?string
+    {
         if (!class_exists($page)) {
-            return false; // Paywarr Stats or Seasons isn't installed.
+            return null;
         }
         try {
-            return is_subclass_of($page, Page::class) ? $page::canAccess() : $page::canViewAny();
+            if (!(is_subclass_of($page, Page::class) ? $page::canAccess() : $page::canViewAny())) {
+                return null;
+            }
+
+            return $page::getUrl(); // throws when the page has no route: its extension is off
         } catch (Throwable) {
-            return false;
+            return null;
         }
     }
 
@@ -114,8 +127,8 @@ final class PaywarrMenu
         foreach (self::GROUPS as $title => [$description, $pages]) {
             $links = [];
             foreach ($pages as $page) {
-                if (self::canOpen($page)) {
-                    $links[] = ['label' => $page::getNavigationLabel(), 'url' => $page::getUrl()];
+                if (($url = self::urlOf($page)) !== null) {
+                    $links[] = ['label' => $page::getNavigationLabel(), 'url' => $url];
                 }
             }
             if ($links) {

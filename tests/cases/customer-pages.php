@@ -143,6 +143,14 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     ok(str_contains($calendar, '$menu::groupOf(static::class)') && str_contains($calendar, '$menu::sortOf(static::class)'), 'the calendar takes its place from the menu');
     ok($M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrPrices') < $M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrSettings'), 'groups in order');
     same(null, $M::groupOf('Nobody'), 'not ours');
+    $urlOf = new ReflectionMethod($M, 'urlOf');
+    eval('class MenuPageOff { public static function canViewAny() { return true; } public static function getUrl() { throw new RuntimeException("Route [x] not defined."); } }'
+        . ' class MenuPageOn { public static function canViewAny() { return true; } public static function getUrl() { return "/admin/on"; } }'
+        . ' class MenuPageNotYours { public static function canViewAny() { return false; } public static function getUrl() { return "/admin/no"; } }');
+    same('/admin/on', $urlOf->invoke(null, 'MenuPageOn'), 'a page that can be opened');
+    same(null, $urlOf->invoke(null, 'MenuPageOff'), 'an extension that is installed but off: no link, no error');
+    same(null, $urlOf->invoke(null, 'MenuPageNotYours'), 'not allowed: no link');
+    same(null, $urlOf->invoke(null, 'Paymenter\\Extensions\\Others\\NotInstalled\\Page'), 'not installed: no link');
 });
 test('admin: nothing is folded away; sections and lists are always open', function () {
     $folded = [];
