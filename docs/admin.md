@@ -15,7 +15,7 @@ Below, "Paywarr → X" is the page X in one of them ("Paywarr → Settings" is
 buttons need the right to edit services (products for the libraries). The
 pages query the media servers at most once a minute.
 
-![Paywarr customers](../screenshots/admin-customers.png)
+![Paywarr customers](../screenshots/admin-customers.jpg)
 
 ## Customers
 
