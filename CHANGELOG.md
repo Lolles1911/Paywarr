@@ -3,6 +3,41 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 2.25.0 (2026-12-05)
+
+Paywarr Seasons 1.6.0: the Christmas calendar made safer and easier to run.
+
+- **A door gives its gift once, also when something fails.** Opening a door,
+  giving its gift and recording it happen together in one database
+  transaction under a lock per customer. If anything fails on the way, nothing
+  is kept and the customer can try again; six clicks at the same moment still
+  give one gift. Free requests reach Seerr only once the door is saved.
+- **The calendar's discount goes on the right invoice line, once.** Only on
+  the line Paymenter makes for a renewal (or the first order) of the
+  customer's own Paywarr subscription, and it is marked used together with
+  that invoice: an invoice that isn't saved leaves the discount waiting, and
+  two invoices made at the same time can't both take it.
+- **The customer's page:** a **Copy code** button on codes, a **Go to today's
+  door** link, how many ready doors are from earlier days, and the date on
+  each closed door.
+- **A plan per year.** **Year** on the admin page shows last year's, this
+  year's or a coming year's plan, so next December can be made ready now.
+  A year without its own plan uses the one before it, so the plan you have
+  carries on. **Copy a plan** and **Use the ready plan** work per year.
+- **Preview** shows the doors open on a given day in December and what a
+  customer can expect by then. **Customer's gifts** shows one customer's
+  doors, gifts, codes, the subscription they went to and their discount
+  (waiting, used with its invoice, or expired), and where it is stored.
+- **The effect script is its own file** the browser keeps, and a new
+  **Pages** setting shows the effect on every page, every page except paying
+  (cart, checkout, invoices and so on) or the front page only.
+- `install.sh` puts a new folder in place only once it is fully copied, and
+  puts the old one back if copying fails.
+- Tested in a real Paymenter on MariaDB and SQLite, also in a browser, on
+  every change (GitHub Actions).
+- Paywarr Seasons is only made here now; the separate Paywarr Seasons repo
+  and its image are no longer needed. Settings and doors are kept.
+
 ## 2.24.0 (2026-12-05)
 
 - **The media server's own user ID is kept.** Next to each customer's media
