@@ -38,16 +38,16 @@ trait News
         }
         Cache::put('paywarr:news:sent', date('Y-m-d', $now), 8 * 86400);
         if ($items === null) {
-            $tracearr = $this->tracearrOrAny();
-            if ($tracearr === null) {
-                Log::info('Paywarr: "New on the server" needs Tracearr on a Wizarr server.');
+            $source = $this->playSource();
+            if ($source === null) {
+                Log::info('Paywarr: "New on the server" needs Tracearr or Tautulli (Settings -> Connections).');
 
                 return null;
             }
             try {
-                $items = $tracearr->recentlyAdded($now - 7 * 86400);
+                $items = $source->recentlyAdded($now - 7 * 86400);
             } catch (Throwable $e) {
-                Log::warning('Paywarr: "New on the server" not sent, Tracearr: ' . $e->getMessage());
+                Log::warning('Paywarr: "New on the server" not sent, ' . $source->name() . ': ' . $e->getMessage());
                 Cache::forget('paywarr:news:sent');
 
                 return null;

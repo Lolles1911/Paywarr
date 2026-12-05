@@ -7,21 +7,32 @@ use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Wizarr\TautulliClient;
+use Paymenter\Extensions\Servers\Wizarr\TracearrClient;
 use Throwable;
 
 /**
  * Posters: "Continue watching", "New on the server" and "Popular now" on the
  * customer's My page, and for visitors (with "Show the selection to
  * visitors") a wall of posters without titles on the front page and on
- * /catalog. From Tracearr (Plex, Jellyfin, Emby) and Silo. The images are
+ * /catalog. From Tracearr (Plex, Jellyfin, Emby) or Tautulli (Plex), and Silo. The images are
  * served by Paywarr (/paywarr/poster/{key}), only those it has listed, so
- * Tracearr and the media servers are never exposed. Part of Wizarr.
+ * Tracearr, Tautulli and the media servers are never exposed. Part of Wizarr.
  */
 trait Posters
 {
-    /** Tracearr's image proxy path for a title from /recently-added; null without an ID. */
+    /** A poster path Tracearr or Tautulli gave, which Paywarr may list. */
+    public static function isPosterPath(string $path): bool
+    {
+        return TracearrClient::isPosterPath($path) || TautulliClient::isPosterPath($path);
+    }
+
+    /** The poster path for a title from recentlyAdded() (Tracearr's image proxy, or Tautulli's own); null without an ID. */
     public static function addedPosterPath(array $row): ?string
     {
+        if (TautulliClient::isPosterPath((string) ($row['poster_url'] ?? ''))) {
+            return (string) $row['poster_url'];
+        }
         $id = (string) ($row['rating_key'] ?? '');
         $server = (string) ($row['server_id'] ?? '');
         if ($id === '' || $server === '') {
@@ -91,7 +102,7 @@ trait Posters
         foreach ($plays as $p) {
             $poster = (string) ($p['poster_url'] ?? '');
             $title = (string) (($p['media_type'] ?? '') === 'episode' ? ($p['show_title'] ?? '') : ($p['media_title'] ?? ''));
-            if ($title === '' || !str_starts_with($poster, '/api/v1/images/proxy?') || ($p['media_type'] ?? '') === 'track') {
+            if ($title === '' || !self::isPosterPath($poster) || ($p['media_type'] ?? '') === 'track') {
                 continue;
             }
             $key = strtolower($title . '|' . ($p['server_id'] ?? $p['server_type'] ?? '') . '|' . ($p['library_id'] ?? ''));
@@ -125,7 +136,7 @@ trait Posters
             }
             $key = strtolower($title . '|' . ($p['server_id'] ?? $p['server_type'] ?? '') . '|' . ($p['library_id'] ?? ''));
             $who = strtolower((string) ($p['server_type'] ?? '')) . '|' . strtolower((string) ($p['user']['username'] ?? ''));
-            if (str_starts_with($poster, '/api/v1/images/proxy?')) {
+            if (self::isPosterPath($poster)) {
                 $titles[$key] ??= ['title' => $title, 'type' => ($p['media_type'] ?? '') === 'episode' ? 'show' : 'movie',
                     'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'server_id' => $p['server_id'] ?? null,
                 'library_id' => $p['library_id'] ?? null, 'path' => $poster, 'id' => self::titleId($p)];
@@ -173,8 +184,8 @@ trait Posters
     public function recommendations($user): array
     {
         return Cache::remember('paywarr:recs:v2:' . $user->id, 3600, function () use ($user) {
-            $tracearr = $this->tracearrOrAny();
-            if ($tracearr === null) {
+            $source = $this->playSource();
+            if ($source === null) {
                 return ['seed' => null, 'items' => []];
             }
             $accounts = [];
@@ -188,7 +199,7 @@ trait Posters
                 return ['seed' => null, 'items' => []];
             }
             try {
-                $plays = Cache::remember('paywarr:recs:v2:plays', 6 * 3600, fn () => $tracearr->history(time() - 90 * 86400, 20000));
+                $plays = Cache::remember('paywarr:recs:v2:plays', 6 * 3600, fn () => $source->history(time() - 90 * 86400, 20000));
             } catch (Throwable $e) {
                 return ['seed' => null, 'items' => []];
             }
@@ -221,10 +232,10 @@ trait Posters
         return Cache::remember('paywarr:shelves:v2', 3600, function () {
             $new = [];
             $popular = [];
-            $tracearr = $this->tracearrOrAny();
-            if ($tracearr !== null) {
+            $source = $this->playSource();
+            if ($source !== null) {
                 try {
-                    foreach ($tracearr->recentlyAdded(time() - 45 * 86400, 120) as $row) {
+                    foreach ($source->recentlyAdded(time() - 45 * 86400, 120) as $row) {
                         if (($path = self::addedPosterPath($row)) !== null) {
                             $new[] = ['title' => (string) ($row['title'] ?? ''), 'year' => $row['year'] ?? null, 'type' => (string) $row['media_type'],
                                 'server_type' => strtolower((string) ($row['server_type'] ?? '')), 'server_id' => $row['server_id'] ?? null,
@@ -235,7 +246,7 @@ trait Posters
                     // Without new titles.
                 }
                 try {
-                    $popular = self::popularTitles($tracearr->history(time() - 7 * 86400, 3000));
+                    $popular = self::popularTitles($source->history(time() - 7 * 86400, 3000));
                 } catch (Throwable $e) {
                     // Without popular titles.
                 }
@@ -269,9 +280,9 @@ trait Posters
                     }
                 }
             }
-            if ($accounts && ($tracearr = $this->tracearrOrAny()) !== null) {
+            if ($accounts && ($source = $this->playSource()) !== null) {
                 try {
-                    foreach ($tracearr->history(time() - 30 * 86400, 3000) as $p) {
+                    foreach ($source->history(time() - 30 * 86400, 3000) as $p) {
                         $account = strtolower((string) ($p['server_type'] ?? '')) . '|' . strtolower((string) ($p['user']['username'] ?? ''));
                         if (!isset($accounts[$account])) {
                             continue;
@@ -279,7 +290,7 @@ trait Posters
                         $poster = (string) ($p['poster_url'] ?? '');
                         $plays[] = ['title' => (string) ($p['media_title'] ?? ''), 'show' => (string) ($p['show_title'] ?? ''), 'type' => (string) ($p['media_type'] ?? ''),
                             'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'percent' => (float) ($p['percent_complete'] ?? 0), 'watched' => !empty($p['watched']),
-                            'path' => str_starts_with($poster, '/api/v1/images/proxy?') ? $poster : '', 'id' => (string) ($p['rating_key'] ?? ''), 'at' => strtotime((string) ($p['started_at'] ?? '')) ?: 0];
+                            'path' => self::isPosterPath($poster) ? $poster : '', 'id' => (string) ($p['rating_key'] ?? ''), 'at' => strtotime((string) ($p['started_at'] ?? '')) ?: 0];
                     }
                 } catch (Throwable $e) {
                     // Without Tracearr's plays.
@@ -316,7 +327,7 @@ trait Posters
                 [, $server, $item] = explode(':', $path, 3);
                 $found = $this->instanceForServer((int) $server)->client()->poster($item);
             } else {
-                $found = $this->tracearrOrAny()?->poster($path);
+                $found = $this->playSource()?->poster($path);
             }
 
             return $found ? ['type' => $found['type'], 'body' => base64_encode($found['body'])] : false;

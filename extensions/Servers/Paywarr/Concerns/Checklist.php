@@ -75,9 +75,9 @@ trait Checklist
     private function hasWatched($user, array $accounts, array $services): bool
     {
         try {
-            $tracearr = $this->tracearrOrAny();
-            if ($tracearr !== null && $accounts) {
-                foreach ($tracearr->history(time() - 31 * 86400, 2000) as $play) {
+            $source = $this->playSource();
+            if ($source !== null && $accounts) {
+                foreach ($source->history(time() - 31 * 86400, 2000) as $play) {
                     if (in_array(strtolower(($play['server_type'] ?? '') . '|' . ($play['user']['username'] ?? '')), $accounts, true)) {
                         return true;
                     }

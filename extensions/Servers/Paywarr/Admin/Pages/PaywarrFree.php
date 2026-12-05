@@ -83,7 +83,7 @@ class PaywarrFree extends Page implements HasTable
             $last = $wizarr->lastPlays($members, max(90, $rules['days'] + $rules['warn_days'] + 7));
         } catch (Throwable $e) {
             $last = [];
-            Notification::make()->title('Tracearr can\'t be read')->body($e->getMessage())->warning()->send();
+            Notification::make()->title('Watch data can\'t be read')->body($e->getMessage())->warning()->send();
         }
 
         return $this->rows = $wizarr->freeRows($members, $last);

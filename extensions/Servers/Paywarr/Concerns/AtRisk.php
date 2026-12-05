@@ -61,11 +61,11 @@ trait AtRisk
     /** The paying subscriptions and their last play in 60 days (Tracearr; kept 10 minutes). */
     public function atRiskNow(): array
     {
-        $tracearr = $this->tracearrOrAny();
+        $source = $this->playSource();
         $since = time() - 60 * 86400;
-        $last = $tracearr ? Cache::remember('paywarr:risk:last', 600, function () use ($tracearr, $since) {
+        $last = $source ? Cache::remember('paywarr:risk:last', 600, function () use ($source, $since) {
             try {
-                return self::lastPlayPer($tracearr->history($since, 20000));
+                return self::lastPlayPer($source->history($since, 20000));
             } catch (Throwable $e) {
                 return [];
             }

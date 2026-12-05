@@ -166,7 +166,9 @@ account); the subscription is not changed. **Synchronise** refreshes the audit a
 ## Streams and sharing
 
 With **Tracearr URL** and **API key** under Paywarr → Settings (Tracearr:
-Settings → Data & API → API), Paywarr knows what is streaming:
+Settings → Data & API → API), Paywarr knows what is streaming. For Plex,
+Tautulli can do it instead (**Watch data**: Tautulli; see
+[Media servers](media-servers.md#tautulli-instead-of-tracearr-plex)):
 
 - **Max streams at once** on a product: checked every minute. More at the same
   time on one subscription, and the newest are stopped (Plex shows the reason
@@ -178,7 +180,8 @@ Settings → Data & API → API), Paywarr knows what is streaming:
   its customer; the menu shows how many in the last 7 days. The customer card
   shows them too.
 
-Silo is not in Tracearr, so Silo subscriptions have no stream limit.
+Silo is not in Tracearr, so Silo subscriptions have no stream limit. Tautulli
+has no rules of its own: with it, the page lists stream limits only.
 
 ## Messages, service status and reports
 
@@ -329,8 +332,8 @@ again.
 ## Settings
 
 **Paywarr → Settings** (Operations): every setting for the whole shop, in
-tabs: Shop, Reminders, Loyalty, Discord, Connections (Seerr, Tracearr, Plex,
-Sonarr, Radarr) and Alerts and clean-up. Configure each media connection’s addresses and credentials under Servers.
+tabs: Shop, Reminders, Loyalty, Discord, Connections (Seerr, Watch data, Tracearr,
+Tautulli, Plex, Sonarr, Radarr) and Alerts and clean-up. Configure each media connection’s addresses and credentials under Servers.
 Keys, secrets and tokens are kept encrypted and are never shown on the page:
 their fields stay empty, and an empty field keeps the stored one. Updating from 1.36 or older moves the
 values from the server(s) here once, by themselves (the first server with a

@@ -30,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 import stub_jellyfin
+import stub_tautulli
 import stub_silo
 
 API_KEY = "stub-key"
@@ -198,6 +199,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if path.startswith("/_test/"):
             return self.handle_test(path, body)
+
+        if path == "/tautulli/api/v2":
+            query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+            status, payload, extra = stub_tautulli.handle(STATE, query)
+            return self.send_raw(status, payload, extra)
 
         plex = self.handle_plex(method, path, body)
         if plex:
@@ -756,6 +762,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/_test/state":
             return self.send_json(200, STATE)
+
+        if path == "/_test/tautulli":
+            STATE.setdefault("tautulli", stub_tautulli.fresh()).update(body)
+            return self.send_json(200, STATE["tautulli"])
 
         if path.startswith("/_test/silo-"):
             return self.send_json(200, stub_silo.handle_test(STATE, path, body))

@@ -142,11 +142,11 @@ trait MonthlyReport
 
         // Watching, from Tracearr.
         $watching = null;
-        $tracearr = $plays === null ? $this->tracearrOrAny() : null;
-        if ($plays === null && $tracearr !== null) {
+        $source = $plays === null ? $this->playSource() : null;
+        if ($plays === null && $source !== null) {
             try {
-                $plays = array_values(array_filter($tracearr->history($from, 20000), fn ($p) => (strtotime((string) ($p['started_at'] ?? '')) ?: 0) < $to));
-                $violations ??= array_values(array_filter($tracearr->violations($from), fn ($v) => (strtotime((string) ($v['created_at'] ?? '')) ?: 0) < $to));
+                $plays = array_values(array_filter($source->history($from, 20000), fn ($p) => (strtotime((string) ($p['started_at'] ?? '')) ?: 0) < $to));
+                $violations ??= array_values(array_filter($source->violations($from), fn ($v) => (strtotime((string) ($v['created_at'] ?? '')) ?: 0) < $to));
             } catch (Throwable $e) {
                 $plays = null;
             }

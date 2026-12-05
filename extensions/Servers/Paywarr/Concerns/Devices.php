@@ -75,12 +75,12 @@ trait Devices
         $user = Auth::user();
         $services = $this->deviceServices($user);
         $accounts = $this->deviceAccounts($services);
-        $tracearr = $this->tracearrOrAny();
+        $source = $this->playSource();
         $notice = $error = '';
         $streams = [];
-        if ($tracearr && $accounts) {
+        if ($source && $accounts) {
             try {
-                $streams = self::streamsFor($tracearr->streams(), $accounts);
+                $streams = self::streamsFor($source->streams(), $accounts);
             } catch (Throwable $e) {
                 Log::info('Paywarr: streams for user ' . $user->id . ' not read: ' . $e->getMessage());
             }
@@ -94,10 +94,10 @@ trait Devices
                 if (class_exists(RateLimiter::class)) {
                     RateLimiter::hit($key, 3600);
                 }
-                if (($stop = (string) request()->input('stop')) !== '' && $tracearr) {
+                if (($stop = (string) request()->input('stop')) !== '' && $source) {
                     if (in_array($stop, array_column($streams, 'id'), true)) {
                         try {
-                            $tracearr->terminate($stop, self::t('Stopped from your account.'));
+                            $source->terminate($stop, self::t('Stopped from your account.'));
                             $streams = array_values(array_filter($streams, fn ($s) => $s['id'] !== $stop));
                             $notice = self::t('Stopped.');
                             self::logAdmin($user, null, 'Stopped a stream from My devices', 'customer');
@@ -122,9 +122,9 @@ trait Devices
         }
 
         $devices = [];
-        if ($tracearr && $accounts) {
+        if ($source && $accounts) {
             try {
-                $history = Cache::remember('paywarr:devices:' . $user->id, 300, fn () => $tracearr->history(time() - 30 * 86400, 1500));
+                $history = Cache::remember('paywarr:devices:' . $user->id, 300, fn () => $source->history(time() - 30 * 86400, 1500));
                 $devices = self::devicesFrom($history, $accounts);
             } catch (Throwable $e) {
                 Log::info('Paywarr: devices for user ' . $user->id . ' not read: ' . $e->getMessage());
@@ -143,7 +143,7 @@ trait Devices
                 . '<form method="post">' . csrf_field() . '<input type="hidden" name="stop" value="' . $e($s['id']) . '"><button type="submit" class="border border-neutral rounded-lg px-3 py-1">' . $e(self::t('Stop')) . '</button></form></div>';
         }
         $html = $card(self::t('Playing now'), $now !== '' ? $now . '<p style="opacity:.7;font-size:.85rem;margin-top:.6rem">' . $e(self::t('Something you don\'t recognise? Stop it and choose a new password below.')) . '</p>'
-            : '<p style="opacity:.8">' . $e($tracearr ? self::t('Nothing is playing on your users right now.') : self::t('This isn\'t available on this server.')) . '</p>');
+            : '<p style="opacity:.8">' . $e($source ? self::t('Nothing is playing on your users right now.') : self::t('This isn\'t available on this server.')) . '</p>');
 
         $list = '';
         foreach (array_slice($devices, 0, 30) as $d) {

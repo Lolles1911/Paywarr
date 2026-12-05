@@ -908,6 +908,95 @@ test('streams: over "Max streams at once" the newest are stopped, the customer w
     same([], $warn->stopped, '"Only warn": nothing stopped');
     same([], ext()->enforceStreamLimits([$stream('a', 1), $stream('b', 1), $stream('c', 1)], [adminCustomer()], $now, fakeTracearr()), 'no limit on the product: nothing');
 });
+/* ---------- Tautulli instead of Tracearr (Plex only) ---------- */
+function tautulliExt(array $config = []): \Paymenter\Extensions\Servers\Wizarr\Wizarr
+{
+    global $STUB;
+
+    return ext($config + ['play_source' => 'tautulli', 'tautulli_url' => $STUB . '/tautulli', 'tautulli_api_key' => 'tau_test']);
+}
+test('Tautulli: chosen in settings it is the play source; Tracearr stays the default', function () {
+    global $STUB;
+    same(null, ext()->playSource(), 'nothing set up: none');
+    same('Tracearr', ext(['tracearr_url' => $STUB, 'tracearr_api_key' => 'trr_pub_x', 'tautulli_url' => $STUB . '/tautulli', 'tautulli_api_key' => 'tau_test'])->playSource()?->name(), 'both set up, not chosen: Tracearr');
+    same('Tautulli', tautulliExt(['tracearr_url' => $STUB, 'tracearr_api_key' => 'trr_pub_x'])->playSource()?->name(), 'Tautulli chosen: Tautulli');
+    same(null, ext(['play_source' => 'tautulli', 'tracearr_url' => $STUB, 'tracearr_api_key' => 'trr_pub_x'])->playSource(), 'Tautulli chosen without its URL and key: none (not Tracearr)');
+    stub('/_test/tautulli', ['connected' => false]);
+    same([['server_id' => 'tautulli', 'server_name' => 'Home Plex', 'server_type' => 'plex', 'status' => 'down', 'historical' => false]], tautulliExt()->playSource()->servers(), 'its Plex server, down');
+    same(false, tautulliExt()->tracearrHasSilo(), 'never Silo through Tautulli');
+});
+test('Tautulli: plays, new titles and libraries in Tracearr\'s fields; posters only by a title ID', function () {
+    $now = time();
+    stub('/_test/tautulli', ['history' => [
+        ['user_id' => 7, 'user' => 'mette', 'media_type' => 'episode', 'title' => 'Pilot', 'grandparent_title' => 'The Show', 'rating_key' => 101, 'grandparent_rating_key' => 100,
+            'started' => $now - 3600, 'play_duration' => 1500, 'percent_complete' => 95, 'watched_status' => 1, 'player' => 'Living Room', 'product' => 'Plex for LG', 'platform' => 'webOS'],
+        ['user_id' => 8, 'user' => 'bo', 'media_type' => 'movie', 'title' => 'Film', 'year' => 2024, 'rating_key' => 42, 'started' => $now - 7200, 'play_duration' => 60, 'percent_complete' => 3, 'watched_status' => 0],
+        ['user_id' => 8, 'user' => 'bo', 'media_type' => 'movie', 'title' => 'Old', 'rating_key' => 43, 'started' => $now - 40 * 86400, 'play_duration' => 6000, 'watched_status' => 1],
+    ], 'recent' => [
+        ['media_type' => 'episode', 'title' => 'E2', 'grandparent_title' => 'The Show', 'grandparent_rating_key' => 100, 'rating_key' => 102, 'added_at' => (string) ($now - 100), 'section_id' => 2],
+        ['media_type' => 'season', 'title' => 'Season 1', 'parent_title' => 'The Show', 'parent_rating_key' => 100, 'rating_key' => 99, 'added_at' => (string) ($now - 200), 'section_id' => 2],
+        ['media_type' => 'movie', 'title' => 'Film', 'year' => '2024', 'rating_key' => 42, 'added_at' => (string) ($now - 300), 'section_id' => 1],
+        ['media_type' => 'movie', 'title' => 'Ancient', 'rating_key' => 9, 'added_at' => (string) ($now - 30 * 86400), 'section_id' => 1],
+    ], 'libraries' => [
+        ['section_id' => '1', 'section_name' => 'Movies', 'section_type' => 'movie', 'count' => '120', 'is_active' => 1],
+        ['section_id' => '2', 'section_name' => 'TV', 'section_type' => 'show', 'count' => '30', 'child_count' => '900', 'is_active' => 1],
+        ['section_id' => '3', 'section_name' => 'Gone', 'section_type' => 'movie', 'count' => '5', 'is_active' => 0],
+    ]]);
+    $source = tautulliExt()->playSource();
+    $plays = $source->history($now - 30 * 86400);
+    same(2, count($plays), 'the last 30 days only');
+    same(['plex', 'mette', 'episode', 'Pilot', 'The Show', 1500000, true, 'Living Room', 'Plex for LG', 'tautulli:100'],
+        [$plays[0]['server_type'], $plays[0]['user']['username'], $plays[0]['media_type'], $plays[0]['media_title'], $plays[0]['show_title'], $plays[0]['duration_ms'], $plays[0]['watched'], $plays[0]['device'], $plays[0]['player'], $plays[0]['poster_url']],
+        'a play: the show\'s poster for an episode, the device and the app');
+    same([false, 2024, 'tautulli:42'], [$plays[1]['watched'], $plays[1]['year'], $plays[1]['poster_url']], 'a movie');
+    same(1, count($source->history($now - 30 * 86400, 1)), 'at most $max');
+
+    $added = $source->recentlyAdded($now - 7 * 86400);
+    same([['The Show', 'show', 'tautulli:100'], ['Film', 'movie', 'tautulli:42']], array_map(fn ($r) => [$r['title'], $r['media_type'], $r['poster_url']], $added), 'a show once (episode and season), the movie; nothing older');
+    same('tautulli:42', \Paymenter\Extensions\Servers\Wizarr\Wizarr::addedPosterPath($added[1]), 'its poster path is kept');
+    same([['E2', '100'], ['Season 1', '100']], array_map(fn ($r) => [$r['title'], $r['grandparent_rating_key']], $source->recentlyAddedEpisodes($now - 7 * 86400)), 'new episodes, by their show');
+    same(['movies' => 120, 'shows' => 30, 'episodes' => 900, 'uhd' => 0, 'bytes' => 0], \Paymenter\Extensions\Servers\Wizarr\Wizarr::libraryTotals($source->libraries()), 'the library in numbers, without removed libraries');
+
+    same('image/png', $source->poster('tautulli:42')['type'] ?? null, 'a poster');
+    same(null, $source->poster('tautulli:7'), 'no image: none (it is left out from then on)');
+    foreach (['tautulli:0', 'tautulli:42/../x', '/library/metadata/42/thumb', 'tautulli:42?cmd=get_users'] as $bad) {
+        same(null, $source->poster($bad), 'only a title ID: ' . $bad);
+    }
+    ok(\Paymenter\Extensions\Servers\Wizarr\Wizarr::isPosterPath('tautulli:42') && \Paymenter\Extensions\Servers\Wizarr\Wizarr::isPosterPath('/api/v1/images/proxy?x=1'), 'both kinds of poster may be listed');
+    same([], $source->violations($now - 86400), 'no rule breaks in Tautulli');
+});
+test('Tautulli: stream limits stop the newest Plex stream through Tautulli', function () {
+    \Illuminate\Support\Facades\Mail::$sent = [];
+    \Illuminate\Support\Facades\Cache::forget('paywarr:tautulli:seen');
+    $now = time();
+    $service = adminCustomer(true, ['max_streams' => '1']);
+    $service->loadedProperties = ['wizarr_users' => '5:Mette:plex'];
+    $session = fn (string $id) => ['session_id' => $id, 'session_key' => '1', 'user' => 'mette', 'media_type' => 'movie', 'title' => 'Film ' . $id, 'player' => 'TV ' . $id, 'product' => 'Plex'];
+    stub('/_test/tautulli', ['sessions' => [$session('first')]]);
+    $ext = tautulliExt();
+    same([], $ext->enforceStreamLimits(null, [$service], $now), 'one is fine');
+    sleep(1); // the second is seen later: it is the newest
+    stub('/_test/tautulli', ['sessions' => [$session('first'), $session('second')]]);
+    same([1 => 1], $ext->enforceStreamLimits(null, [$service], $now), 'two: one over');
+    $t = stub('/_test/tautulli', []);
+    same('second', $t['terminated'][0]['session_id'] ?? null, 'the newest stopped');
+    ok(str_contains((string) ($t['terminated'][0]['message'] ?? ''), 'stream(s) at once'), 'with a message on the screen');
+    same('Too many streams at once', mailsTo('customer1@example.com')[0]['subject'] ?? null, 'the customer warned');
+});
+test('Tautulli: a wrong key or an unreachable Tautulli never puts the key in an error', function () {
+    global $STUB;
+    $errors = [];
+    foreach ([[$STUB . '/tautulli', 'wrong-secret-key'], ['http://127.0.0.1:1', 'tau_test']] as [$url, $key]) {
+        try {
+            (new \Paymenter\Extensions\Servers\Wizarr\TautulliClient($url, $key, 2))->history(time() - 86400);
+            $errors[] = '';
+        } catch (\Paymenter\Extensions\Servers\Wizarr\WizarrException $e) {
+            $errors[] = $e->getMessage();
+        }
+    }
+    ok(str_contains($errors[0], 'rejected the API key') && !str_contains($errors[0], 'wrong-secret-key'), 'wrong key: says so, without it: ' . $errors[0]);
+    ok(str_contains($errors[1], 'Could not reach Tautulli') && !str_contains($errors[1], 'tau_test') && !str_contains($errors[1], 'apikey'), 'unreachable: without the address: ' . $errors[1]);
+});
 test('Plex: not set up says so; set up, it tests the server and never shows the token in an error', function () {
     global $STUB;
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;

@@ -6,16 +6,19 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Wizarr\PlaySource;
+use Paymenter\Extensions\Servers\Wizarr\TautulliClient;
 use Paymenter\Extensions\Servers\Wizarr\TracearrClient;
 use Throwable;
 
 /**
- * Tracearr in Paywarr: "Max streams at once" on a product (every minute:
- * the newest streams over the limit are stopped, with a message on the
- * screen, and the customer is warned), and Tracearr's own rule breaks (e.g.
- * one account streaming from two places) on the customer card and the
- * Sharing page. Plex, Jellyfin and Emby; Silo is not in Tracearr. Part of
- * Wizarr (Paywarr).
+ * Tracearr (or Tautulli, for Plex) in Paywarr: where plays, streams and
+ * new titles come from (playSource()), "Max streams at once" on a product
+ * (every minute: the newest streams over the limit are stopped, with a
+ * message on the screen, and the customer is warned), and Tracearr's own
+ * rule breaks (e.g. one account streaming from two places) on the customer
+ * card and the Sharing page. Tautulli has no rule breaks. Part of Wizarr
+ * (Paywarr).
  */
 trait Streams
 {
@@ -25,29 +28,42 @@ trait Streams
     /** Service: when the customer was last warned. */
     private const PROP_STREAMS_WARNED = 'streams_warned_at';
 
-    private ?TracearrClient $tracearr = null;
+    private ?PlaySource $playClient = null;
 
-    public function tracearrConfigured(): bool
+    /** Which tool tells Paywarr what is watched: "tracearr" (the default) or "tautulli" (Plex only). */
+    public function playSourceKind(): string
     {
-        return trim((string) ($this->config('tracearr_url') ?? '')) !== '' && trim((string) ($this->config('tracearr_api_key') ?? '')) !== '';
+        return (string) ($this->config('play_source') ?? '') === 'tautulli' ? 'tautulli' : 'tracearr';
     }
 
-    public function tracearr(): TracearrClient
+    /** Whether the chosen tool has its URL and key. */
+    public function playSourceConfigured(): bool
     {
-        return $this->tracearr ??= new TracearrClient((string) $this->config('tracearr_url'), (string) $this->config('tracearr_api_key'));
+        $kind = $this->playSourceKind();
+
+        return trim((string) ($this->config($kind . '_url') ?? '')) !== '' && trim((string) ($this->config($kind . '_api_key') ?? '')) !== '';
     }
 
-    /** This server's Tracearr, or the first Wizarr server's that has one; null when none has. */
-    public function tracearrOrAny(): ?TracearrClient
+    public function playClient(): PlaySource
     {
-        if ($this->tracearrConfigured()) {
-            return $this->tracearr();
+        $kind = $this->playSourceKind();
+        $url = (string) $this->config($kind . '_url');
+        $key = (string) $this->config($kind . '_api_key');
+
+        return $this->playClient ??= $kind === 'tautulli' ? new TautulliClient($url, $key) : new TracearrClient($url, $key);
+    }
+
+    /** Tracearr or Tautulli (as chosen), here or on the first Wizarr server that has it; null when none has. */
+    public function playSource(): ?PlaySource
+    {
+        if ($this->playSourceConfigured()) {
+            return $this->playClient();
         }
         try {
             foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
                 $ext = new static(self::serverSettings($server));
-                if ($ext->tracearrConfigured()) {
-                    return $ext->tracearr();
+                if ($ext->playSourceConfigured()) {
+                    return $ext->playClient();
                 }
             }
         } catch (Throwable $e) {
@@ -66,11 +82,11 @@ trait Streams
     {
         try {
             return (bool) Cache::remember('paywarr:tracearr:silo', 3600, function () {
-                $tracearr = $this->tracearrOrAny();
-                if ($tracearr === null) {
+                $source = $this->playSource();
+                if ($source === null) {
                     return 0;
                 }
-                foreach ($tracearr->servers() as $server) {
+                foreach ($source->servers() as $server) {
                     if (strtolower((string) ($server['server_type'] ?? $server['type'] ?? '')) === 'silo') {
                         return 1;
                     }
@@ -109,11 +125,11 @@ trait Streams
      *
      * @return array<int, int> service ID => streams over the limit
      */
-    public function enforceStreamLimits(?array $streams = null, ?iterable $services = null, ?int $now = null, ?TracearrClient $tracearr = null): array
+    public function enforceStreamLimits(?array $streams = null, ?iterable $services = null, ?int $now = null, ?PlaySource $source = null): array
     {
         $now ??= time();
-        $tracearr ??= $this->tracearrOrAny();
-        if ($tracearr === null) {
+        $source ??= $this->playSource();
+        if ($source === null) {
             return [];
         }
         $services ??= Service::where('status', 'active')
@@ -137,9 +153,9 @@ trait Streams
             return [];
         }
         try {
-            $streams ??= $tracearr->streams();
+            $streams ??= $source->streams();
         } catch (Throwable $e) {
-            Log::info('Paywarr: stream limits not checked, Tracearr: ' . $e->getMessage());
+            Log::info('Paywarr: stream limits not checked, ' . $source->name() . ': ' . $e->getMessage());
 
             return [];
         }
@@ -158,7 +174,7 @@ trait Streams
                 continue;
             }
             try {
-                $over[(int) $group['service']->id] = ($over[(int) $group['service']->id] ?? 0) + $this->forServiceServer($group['service'])->handleOverLimit($group['service'], $group['streams'], $group['max'], $now, $tracearr);
+                $over[(int) $group['service']->id] = ($over[(int) $group['service']->id] ?? 0) + $this->forServiceServer($group['service'])->handleOverLimit($group['service'], $group['streams'], $group['max'], $now, $source);
             } catch (Throwable $e) {
                 Log::warning('Paywarr: service ' . $id . ' is over its stream limit, not handled: ' . $e->getMessage());
             }
@@ -167,7 +183,7 @@ trait Streams
         return $over;
     }
 
-    private function handleOverLimit(Service $service, array $streams, int $max, int $now, TracearrClient $tracearr): int
+    private function handleOverLimit(Service $service, array $streams, int $max, int $now, PlaySource $source): int
     {
         usort($streams, fn ($a, $b) => strcmp((string) ($b['started_at'] ?? ''), (string) ($a['started_at'] ?? '')));
         $extra = array_slice($streams, 0, count($streams) - $max);
@@ -179,7 +195,7 @@ trait Streams
             $where = trim((string) ($stream['device'] ?? '') . ' · ' . (string) ($stream['product'] ?? $stream['player'] ?? ''), ' ·');
             if ($stop) {
                 try {
-                    $tracearr->terminate((string) $stream['id'], $reason);
+                    $source->terminate((string) $stream['id'], $reason);
                 } catch (Throwable $e) {
                     Log::warning('Paywarr: stream ' . ($stream['id'] ?? '?') . ' of service ' . $service->id . ' not stopped: ' . $e->getMessage());
 
@@ -192,7 +208,7 @@ trait Streams
         $log = json_decode((string) ($properties[self::PROP_STREAMS_OVER] ?? '[]'), true) ?: [];
         array_unshift($log, ['at' => $now, 'streams' => count($streams), 'max' => $max, 'stopped' => $stop, 'which' => $stopped]);
         $this->setProperty($service, self::PROP_STREAMS_OVER, 'Over the stream limit', json_encode(array_slice($log, 0, 20)));
-        self::logAdmin($service->user, (int) $service->id, count($streams) . ' streams at once (max ' . $max . ')' . ($stop && $stopped ? ', stopped: ' . implode('; ', $stopped) : ''), 'Tracearr');
+        self::logAdmin($service->user, (int) $service->id, count($streams) . ' streams at once (max ' . $max . ')' . ($stop && $stopped ? ', stopped: ' . implode('; ', $stopped) : ''), $source->name());
         Cache::forget('paywarr:admin:sharing');
 
         if ((int) ($properties[self::PROP_STREAMS_WARNED] ?? 0) < $now - 86400) {
@@ -208,15 +224,15 @@ trait Streams
      * subscription whose user it was (or null): rule, severity, at, username,
      * server, service. Kept 5 minutes.
      */
-    public function sharingRows(iterable $services, int $days = 30, ?TracearrClient $tracearr = null): array
+    public function sharingRows(iterable $services, int $days = 30, ?PlaySource $source = null): array
     {
-        $tracearr ??= $this->tracearrOrAny();
-        if ($tracearr === null) {
+        $source ??= $this->playSource();
+        if ($source === null) {
             return [];
         }
-        $violations = Cache::remember('paywarr:tracearr:violations:' . $days, 300, function () use ($days, $tracearr) {
+        $violations = Cache::remember('paywarr:tracearr:violations:' . $days, 300, function () use ($days, $source) {
             try {
-                return $tracearr->violations(time() - $days * 86400);
+                return $source->violations(time() - $days * 86400);
             } catch (Throwable $e) {
                 Log::info('Paywarr: Tracearr\'s violations could not be read: ' . $e->getMessage());
 

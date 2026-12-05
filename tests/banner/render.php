@@ -8,7 +8,7 @@
  */
 
 require __DIR__ . '/../shims.php';
-foreach (['MediaAccessClient', 'WizarrException', 'DiscordException', 'DiscordClient', 'ShopGate', 'SeerrException', 'SeerrClient', 'TracearrClient'] as $class) {
+foreach (['MediaAccessClient', 'WizarrException', 'DiscordException', 'DiscordClient', 'ShopGate', 'SeerrException', 'SeerrClient', 'PlaySource', 'TracearrClient', 'TautulliClient'] as $class) {
     require __DIR__ . '/../../extensions/Servers/Paywarr/' . $class . '.php';
 }
 foreach (glob(__DIR__ . '/../../extensions/Servers/Paywarr/Concerns/*.php') as $concern) {

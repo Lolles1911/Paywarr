@@ -11,13 +11,23 @@ use Throwable;
  * places), and what was added to the libraries. Tracearr watches Plex,
  * Jellyfin and Emby; Silo is not in it.
  */
-class TracearrClient
+class TracearrClient implements PlaySource
 {
     public function __construct(
         private readonly string $baseUrl,
         private readonly string $apiKey,
         private readonly int $timeout = 10,
     ) {}
+
+    public function name(): string
+    {
+        return 'Tracearr';
+    }
+
+    public static function isPosterPath(string $path): bool
+    {
+        return str_starts_with($path, '/api/v1/images/proxy?');
+    }
 
     /** The media servers Tracearr watches: server_name, server_type, status ("up", "down", "unknown"), historical. */
     public function servers(): array
@@ -99,7 +109,7 @@ class TracearrClient
      */
     public function poster(string $path): ?array
     {
-        if (!str_starts_with($path, '/api/v1/images/proxy?')) {
+        if (!self::isPosterPath($path)) {
             return null;
         }
         try {
