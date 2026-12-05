@@ -934,3 +934,26 @@ test('dashboard: staff get "Open admin" at the top, customers never', function (
     $html = $bar((object) ['id' => 2, 'role_id' => 1]);
     ok(str_contains($html, 'Open admin') && str_contains($html, '/admin'), 'staff: a button into admin');
 });
+test('front page: each subscription\'s servers, screens, trial, requests and the most popular', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same('silo', $W::serverType(['backend' => 'silo']), 'Silo');
+    same('plex', $W::serverType(['backend' => 'own', 'media_type' => 'plex']), 'Plex directly');
+    same('jellyfin', $W::serverType(['backend' => 'own']), 'Jellyfin when no type is chosen');
+    same('', $W::serverType([]), 'not set up');
+    $set = fn (array $values) => $values; // the test shim reads settings as an array
+    $products = [
+        (object) ['id' => 1, 'server_id' => 10, 'settings' => $set(['max_streams' => '2', 'trial_days' => '7', 'seerr_included' => '1', 'additional_server_ids' => '11'])],
+        (object) ['id' => 2, 'server_id' => 11, 'settings' => $set(['extra_users_max' => '3'])],
+        (object) ['id' => 3, 'server_id' => 10, 'settings' => $set(['extra_requests' => '5'])],
+        (object) ['id' => 4, 'server_id' => 10, 'settings' => $set(['gift_months' => '3'])],
+    ];
+    $rows = $W::storefrontRows($products, [10 => 'plex', 11 => 'silo'], [1 => 4, 2 => 9, 3 => 50]);
+    same([1, 2], array_keys($rows), 'top-ups and gift cards are not on the front page');
+    same(['types' => ['plex', 'silo'], 'streams' => 2, 'trial_days' => 7, 'requests' => true, 'extra_users' => 0, 'popular' => false], $rows[1], 'everything a product includes');
+    same([true, 3], [$rows[2]['popular'], $rows[2]['extra_users']], 'the most customers, among the subscriptions');
+    same(false, $W::storefrontRows([$products[0]], [10 => 'plex'], [1 => 4])[1]['popular'], 'no "most popular" without a choice');
+    $home = file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/home.blade.php');
+    ok(str_contains($home, "->where('hidden', false)"), 'hidden products stay hidden');
+    ok(str_contains($home, "prefers-reduced-motion: reduce"), 'nothing moves for visitors who asked for less motion');
+    ok(!str_contains($home, '<details') && !preg_match('/->collaps/', $home), 'the questions are all open');
+});

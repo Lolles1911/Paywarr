@@ -15,8 +15,12 @@ It builds on Paymenter's default theme: a page that is not in
 `themes/paywarr/views` comes from the default theme, with the Paywarr look
 from the stylesheet. The theme's own pages:
 
-- **Front page:** the headline, "How to get started" in three steps, and the
-  subscriptions as tiles.
+- **Front page:** the headline with moving light, a card for signing in (or
+  Open and the dashboard, for customers), "How to get started", the
+  subscriptions as price cards (price, media servers, screens, requests,
+  extra users, trial, Most popular; from Paywarr), "Watch anywhere" with the
+  apps, and short answers. Cards tilt and light up under the pointer and the
+  sections slide in; nothing moves when the device asks for less motion.
 - **Shop:** the category page, the product page, the checkout and the cart.
 - **Client area:** the dashboard (Paywarr's customer home on top, the
   account compact below; the logo opens it for signed-in customers), services, invoices, tickets and the account page, with the
